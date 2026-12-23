@@ -15,3 +15,5 @@ UI: `/app/control/integracoes`.
 | Object storage (`@verasjuris/storage`) | `STORAGE_PROVIDER=supabase` + `SUPABASE_*` | `SupabaseStorageProvider` (bucket privado) | `NOT_CONFIGURED` |
 
 Deploy e variáveis: `docs/PRODUCTION_DEPLOY.md`. Comunicação omnichannel ainda usa contratos em `@verasjuris/ai` (canais); o e-mail de identidade/auth usa `@verasjuris/email`.
+
+Central Universal de Integrações (conectores declarativos): `docs/INTEGRATION_HUB.md`.
