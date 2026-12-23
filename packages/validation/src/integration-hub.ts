@@ -1,4 +1,5 @@
 import {
+  FILING_PURPOSES,
   INTEGRATION_ACCESS_MODES,
   INTEGRATION_AUTH_TYPES,
   INTEGRATION_CATEGORIES,
@@ -328,7 +329,13 @@ const code = (label: string) =>
     .trim()
     .regex(/^\d{1,12}$/, `Informe ${label}.`);
 
+const cnjNumber = z
+  .string()
+  .transform((value) => value.replace(/\D/g, ""))
+  .refine((value) => value.length === 20, "O número do processo tem 20 dígitos.");
+
 const filingBase = {
+  purpose: z.enum(FILING_PURPOSES).default("peticao"),
   connectorKey: slug,
   title: z.string().trim().min(3, "Dê um nome a este protocolo.").max(200),
   documentTypeCode: code("o código do tipo de petição"),
@@ -343,14 +350,13 @@ export const createFilingSchema = z
     z.object({
       kind: z.literal("intermediate"),
       ...filingBase,
-      processNumber: z
-        .string()
-        .transform((value) => value.replace(/\D/g, ""))
-        .refine((value) => value.length === 20, "O número do processo tem 20 dígitos."),
+      processNumber: cnjNumber,
     }),
     z.object({
       kind: z.literal("initial"),
       ...filingBase,
+      /** Processo de origem do recurso ou ação de que este depende. */
+      relatedProcessNumber: cnjNumber.or(z.literal("")).default(""),
       classCode: code("o código da classe processual"),
       subjectCode: code("o código do assunto principal"),
       extraSubjectCodes: z.array(code("um código de assunto")).max(10).default([]),
@@ -367,6 +373,14 @@ export const createFilingSchema = z
     message: "Informe o código do tipo de anexo.",
     path: ["attachmentTypeCode"],
   });
+
+/** Desfecho conferido no tribunal quando a resposta do envio se perdeu. */
+export const resolveFilingSchema = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("received"), protocol: z.string().trim().min(3).max(60) }),
+  z.object({ outcome: z.literal("not_received") }),
+]);
+
+export const addCourtSchema = z.object({ court: slug });
 
 export const sendFilingSchema = z.object({
   /** Autorização expressa do advogado responsável. */

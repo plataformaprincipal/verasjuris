@@ -35,7 +35,7 @@
     "@verasjuris/types": "workspace:*",
     "@verasjuris/validation": "workspace:*",
     "drizzle-orm": "0.45.3",
-    "fastify": "5.12.5",
+    "fastify": "5.12.10",
     "pino": "10.3.1",
     "postgres": "3.4.9",
     "zod": "3.25.76"

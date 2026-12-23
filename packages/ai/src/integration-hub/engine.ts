@@ -5,7 +5,7 @@ import {
   type IntegrationOperation,
   type IntegrationOperationParam,
 } from "@verasjuris/types";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
 import {
   assertSafeHubUrl,
@@ -214,10 +214,20 @@ function brasiliaTimestamp(now = new Date()): string {
     .replace(/\D/g, "");
 }
 
+/** Projudi/TJPR: a senha do dia é o MD5 do código seguido da data (AAAAMMDD, Brasília). */
+function withDailyPassword(credentials: HubCredentials): HubCredentials {
+  if (!credentials.senha) return credentials;
+  const day = brasiliaTimestamp().slice(0, 8);
+  return {
+    ...credentials,
+    senha_diaria: createHash("md5").update(`${credentials.senha}${day}`).digest("hex"),
+  };
+}
+
 export function buildHubRequest(call: HubCall): HubHttpRequest {
   const scope: Scope = {
     param: { sys_timestamp: brasiliaTimestamp(), ...call.params },
-    cred: call.credentials,
+    cred: withDailyPassword(call.credentials),
   };
   const base = assertSafeHubUrl(call.baseUrl);
   const path = fill(call.operation.path, scope, encodeURIComponent);
@@ -227,6 +237,10 @@ export function buildHubRequest(call: HubCall): HubHttpRequest {
   const url = new URL(`${base.origin}${base.pathname.replace(/\/$/, "")}${path}`);
   if (url.origin !== base.origin) {
     throw new AppError("VALIDATION_ERROR", "A operação sai do endereço base da integração.");
+  }
+  // eproc identifica o serviço na query do próprio endereço (`?srv=intercomunicacao2.2`).
+  for (const [key, value] of base.searchParams) {
+    if (key.toLowerCase() !== "wsdl") url.searchParams.set(key, value);
   }
   for (const source of [call.operation.query, call.auth.query]) {
     for (const [key, template] of Object.entries(source ?? {})) {

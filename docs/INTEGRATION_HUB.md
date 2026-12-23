@@ -56,11 +56,26 @@ O atesto só é aceito se `peticionar` já foi aprovado em teste e se há consul
 4. Resposta perdida vira "uncertain": não há reenvio automático, porque o tribunal pode ter recebido.
 5. Recibo e andamento são consultados por clique.
 
-O endereço MNI e as credenciais são por tribunal: duplique o conector-base e homologue cada um.
+Regras que evitam erro irreversível:
+
+- **Peça repetida:** tribunal + processo + conteúdo do PDF formam uma impressão digital única por escritório (índice no banco). A mesma peça não sai duas vezes, nem por outro rascunho ou por cliques simultâneos.
+- **Certificado:** precisa ser e-CPF ICP-Brasil, dentro da validade e no nome do advogado que autoriza. A revogação (LCR/OCSP) é conferida pelo tribunal, não aqui.
+- **Resposta perdida:** o advogado confere no tribunal e registra se entrou ou não. Só então o reenvio é liberado.
+- **Histórico:** cada protocolo mostra a trilha de auditoria.
+
+Recursos, contestações, manifestações e juntadas usam a mesma operação MNI; o que muda é o código do tipo de documento do tribunal. Recurso protocolado direto no tribunal é um processo novo com o processo de origem vinculado.
+
+### Tribunais
+
+`packages/ai/src/integration-hub/courts.ts` traz os endereços publicados pelos tribunais e a fonte de cada um. Em `/admin/integracoes`, "Adicionar tribunal" cria o conector pronto para receber a credencial. `pattern` marca endereço provável, ainda não confirmado. TJPR (Projudi) usa senha diária, `{{cred.senha_diaria}}`.
 
 ## Importação documental
 
-Vale para os sistemas sem API liberada. O usuário envia o arquivo e a leitura é local, sem IA nem chamada externa: tipo do documento, CPF, CNPJ, número CNJ (com dígito verificador), datas, valores e vínculos do CNIS. PDF digitalizado sem texto retorna `needs_ocr`.
+Vale para os sistemas sem API liberada. O usuário envia o arquivo e a leitura é local, sem IA nem chamada externa: tipo do documento, CPF, CNPJ, número CNJ (com dígito verificador), datas, valores e vínculos do CNIS. Se há um único cliente (CPF/CNPJ) ou processo (número CNJ) correspondente, o documento é vinculado a ele; na dúvida, só sugere.
+
+### OCR
+
+PDF digitalizado e foto são lidos no aparelho do usuário (pdf.js + Tesseract em português), com arquivos servidos por `/ocr/` no próprio domínio. O resultado é gravado em `document_pages` e fica disponível para a IA e a busca. Limite de 100 páginas. Manuscrito não é suportado.
 
 ## Homologação das públicas
 

@@ -187,13 +187,15 @@ export const MNI_OPERATIONS: IntegrationOperation[] = [
       `<ser:entregarManifestacaoProcessual>` +
         `<tip:idManifestante>{{cred.login}}</tip:idManifestante>` +
         `<tip:senhaManifestante>{{cred.senha}}</tip:senhaManifestante>` +
-        `<tip:dadosBasicos classeProcessual="{{param.classe}}" codigoLocalidade="{{param.localidade}}"` +
+        `<tip:dadosBasicos numero="${"0".repeat(20)}" classeProcessual="{{param.classe}}" codigoLocalidade="{{param.localidade}}"` +
         ` nivelSigilo="{{param.sigilo}}"{{#param.competencia}} competencia="{{param.competencia}}"{{/param.competencia}}>` +
         partyXml("autores", "AT") +
         partyXml("reus", "PA") +
         `<int:assunto principal="true"><int:codigoNacional>{{param.assunto}}</int:codigoNacional></int:assunto>` +
         `{{#each param.outros_assuntos}}<int:assunto principal="false">` +
         `<int:codigoNacional>{{item.codigo}}</int:codigoNacional></int:assunto>{{/each}}` +
+        `{{#param.processo_vinculado}}<int:processoVinculado numeroProcesso="{{param.processo_vinculado}}"` +
+        ` vinculo="{{param.vinculo}}"/>{{/param.processo_vinculado}}` +
         `<int:valorCausa>{{param.valor_causa}}</int:valorCausa>` +
         `</tip:dadosBasicos>` +
         petitionXml +
@@ -228,6 +230,23 @@ export const MNI_OPERATIONS: IntegrationOperation[] = [
         required: true,
         pattern: "\\d{1,12}\\.\\d{2}",
         help: "Use ponto nos centavos, como 1500.00.",
+      },
+      {
+        key: "processo_vinculado",
+        label: "Processo de origem ou vinculado (20 dígitos)",
+        type: "string",
+        required: false,
+        pattern: "\\d{20}",
+        help: "Use em recursos e ações dependentes. São 20 dígitos, sem pontos.",
+      },
+      {
+        key: "vinculo",
+        label: "Tipo de vínculo",
+        type: "string",
+        required: false,
+        default: "OR",
+        options: ["OR", "DP", "CX", "CT", "AR"],
+        help: "OR origem, DP dependência, CX conexão, CT continência, AR rescisória.",
       },
       { key: "autores", label: "Autores (JSON)", type: "json", required: true },
       { key: "reus", label: "Réus (JSON)", type: "json", required: true },

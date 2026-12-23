@@ -14,6 +14,7 @@ import {
   FormField,
   Input,
   LoadingState,
+  Select,
   Textarea,
 } from "@verasjuris/ui";
 import { useCallback, useEffect, useState } from "react";
@@ -25,6 +26,7 @@ import {
   matchesSearch,
   money,
   type HubAdminConnector,
+  type HubCourt,
   type HubHomologationReport,
   type HubRequest,
   type HubUsage,
@@ -90,7 +92,20 @@ export function AdminConnectors() {
         />
       ) : (
         <>
+          <p>
+            <strong>{items.filter((item) => item.status === "operational").length}</strong> no ar,{" "}
+            <strong>{items.filter((item) => item.status === "homologated").length}</strong>{" "}
+            homologadas,{" "}
+            <strong>{items.filter((item) => item.status === "configured").length}</strong> em teste,
+            de {items.length} no total.
+          </p>
           <PublicHomologation onDone={() => void load()} />
+          <CourtDirectory
+            onCreated={(key) => {
+              setSelected(key);
+              void load();
+            }}
+          />
           <NewConnector
             onCreated={(key) => {
               setSelected(key);
@@ -184,6 +199,71 @@ function PublicHomologation({ onDone }: { onDone: () => void }) {
         </ul>
       ) : null}
     </section>
+  );
+}
+
+function CourtDirectory({ onCreated }: { onCreated: (key: string) => void }) {
+  const [courts, setCourts] = useState<HubCourt[]>([]);
+  const [selected, setSelected] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void hubAdmin.courts().then((res) => {
+      if (!isApiFailure(res)) setCourts(res.items);
+    });
+  }, []);
+  const court = courts.find((item) => item.key === selected);
+
+  async function add() {
+    setBusy(true);
+    setError(null);
+    const res = await hubAdmin.addCourt(selected);
+    setBusy(false);
+    if (isApiFailure(res)) setError(hubError(res));
+    else onCreated(res.connector.key);
+  }
+
+  return (
+    <form
+      className="vj-card vj-stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void add();
+      }}
+    >
+      <h2 className="vj-card-title">Tribunais</h2>
+      <p className="vj-hint">
+        O endereço técnico já vem preenchido. Falta só a credencial do tribunal, o teste e a
+        homologação.
+      </p>
+      <FormField id="court" label="Tribunal">
+        <Select id="court" required value={selected} onChange={(e) => setSelected(e.target.value)}>
+          <option value="">Selecione</option>
+          {courts.map((item) => (
+            <option key={item.key} value={item.key} disabled={item.status !== null}>
+              {item.name}
+              {item.status === null ? "" : " (já adicionado)"}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      {court ? (
+        <p className="vj-hint">
+          {court.access}{" "}
+          {court.evidence === "pattern" ? "Endereço provável, a confirmar com o tribunal. " : ""}
+          {court.queryOnly ? "Só consulta, por enquanto. " : ""}
+          <a href={court.source} target="_blank" rel="noopener noreferrer">
+            Ver fonte
+          </a>
+        </p>
+      ) : null}
+      {error ? <Alert tone="error" title={error} /> : null}
+      <div className="vj-form-actions">
+        <Button type="submit" variant="secondary" loading={busy}>
+          Adicionar tribunal
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -390,9 +470,10 @@ export function AdminUsage() {
   }
   return (
     <div className="vj-stack">
+      <h2 className="vj-section-title">Consumo deste mês</h2>
       <div className="vj-table-wrap" style={{ overflowX: "auto" }}>
         <table className="vj-table">
-          <caption>Consumo deste mês</caption>
+          <caption className="vj-visually-hidden">Consumo deste mês</caption>
           <thead>
             <tr>
               <th scope="col">Integração</th>
@@ -408,12 +489,49 @@ export function AdminUsage() {
             {usage.totals.map((row) => (
               <tr key={row.key}>
                 <th scope="row">{row.name}</th>
-                <td>{row.calls}</td>
-                <td>{row.failed + row.uncertain}</td>
-                <td>{row.credits}</td>
-                <td>{money(row.costCents)}</td>
-                <td>{money(row.priceCents)}</td>
-                <td>{money(row.priceCents - row.costCents)}</td>
+                <td data-label="Chamadas">{row.calls}</td>
+                <td data-label="Falhas">{row.failed + row.uncertain}</td>
+                <td data-label="Créditos">{row.credits}</td>
+                <td data-label="Custo">{money(row.costCents)}</td>
+                <td data-label="Preço">{money(row.priceCents)}</td>
+                <td data-label="Margem">{money(row.priceCents - row.costCents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h2 className="vj-section-title">Disponibilidade nos últimos 30 dias</h2>
+      <p className="vj-hint">Conta só chamadas reais, inclusive os testes do Admin.</p>
+      <div className="vj-table-wrap" style={{ overflowX: "auto" }}>
+        <table className="vj-table">
+          <caption className="vj-visually-hidden">Disponibilidade nos últimos 30 dias</caption>
+          <thead>
+            <tr>
+              <th scope="col">Integração</th>
+              <th scope="col">Sucesso</th>
+              <th scope="col">Tempo mediano</th>
+              <th scope="col">Escritórios</th>
+              <th scope="col">Último sucesso</th>
+              <th scope="col">Última falha</th>
+            </tr>
+          </thead>
+          <tbody>
+            {usage.health.map((row) => (
+              <tr key={row.key}>
+                <th scope="row">{row.name}</th>
+                <td data-label="Sucesso">
+                  {Math.round((row.succeeded / row.calls) * 100)}% de {row.calls}
+                </td>
+                <td data-label="Tempo mediano">
+                  {row.medianMs === null ? "—" : `${row.medianMs} ms`}
+                </td>
+                <td data-label="Escritórios">{row.organizations}</td>
+                <td data-label="Último sucesso">
+                  {row.lastSuccessAt ? dateTime(row.lastSuccessAt) : "—"}
+                </td>
+                <td data-label="Última falha">
+                  {row.lastFailureAt ? dateTime(row.lastFailureAt) : "—"}
+                </td>
               </tr>
             ))}
           </tbody>

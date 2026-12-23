@@ -1,6 +1,6 @@
 "use client";
 
-import type { IntegrationFilingKind } from "@verasjuris/types";
+import { FILING_PURPOSE_LABELS, type IntegrationFilingKind } from "@verasjuris/types";
 import { Alert, Button, FormField, Input, Select } from "@verasjuris/ui";
 import { useState } from "react";
 import type { DocumentSummary } from "../../lib/documents";
@@ -40,6 +40,8 @@ const EMPTY = {
   connectorKey: "",
   title: "",
   processNumber: "",
+  purpose: "peticao",
+  relatedProcessNumber: "",
   classCode: "",
   subjectCode: "",
   extraSubjects: "",
@@ -90,6 +92,7 @@ export function FilingForm({
     const strip = ({ id: _id, ...party }: Party) => party;
     const res = await hub.createFiling(orgId, {
       kind,
+      purpose: form.purpose,
       connectorKey: form.connectorKey,
       title: form.title,
       documentTypeCode: form.documentTypeCode,
@@ -100,6 +103,7 @@ export function FilingForm({
       ...(kind === "intermediate"
         ? { processNumber: form.processNumber }
         : {
+            relatedProcessNumber: form.relatedProcessNumber,
             classCode: form.classCode,
             subjectCode: form.subjectCode,
             extraSubjectCodes: form.extraSubjects.split(/[\s,;]+/).filter(Boolean),
@@ -134,16 +138,31 @@ export function FilingForm({
       <p className="vj-hint">
         Isto cria um rascunho. Nada vai ao tribunal antes da autorização do advogado responsável.
       </p>
-      <FormField id="fil-kind" label="Tipo">
+      <FormField id="fil-kind" label="Destino">
         <Select
           id="fil-kind"
           value={kind}
           onChange={(e) => setKind(e.target.value as IntegrationFilingKind)}
         >
-          <option value="intermediate">Petição em processo existente</option>
-          <option value="initial">Petição inicial</option>
+          <option value="intermediate">Processo existente</option>
+          <option value="initial">Processo novo (inicial ou recurso ao tribunal)</option>
         </Select>
       </FormField>
+      <FormField id="fil-purpose" label="Peça">
+        <Select {...bind("purpose")}>
+          {Object.entries(FILING_PURPOSE_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      {form.purpose === "recurso" ? (
+        <Alert tone="info" title="Confira prazo e preparo">
+          O VerasJuris não calcula custas. Anexe as guias pagas, se houver, e use o código de
+          recurso do tribunal.
+        </Alert>
+      ) : null}
       <FormField id="fil-connectorKey" label="Tribunal">
         <Select {...bind("connectorKey")} required>
           <option value="">Selecione</option>
@@ -167,6 +186,16 @@ export function FilingForm({
           <p className="vj-hint">
             Os códigos vêm das tabelas do CNJ e do próprio tribunal. Confira no portal dele.
           </p>
+          <FormField
+            id="fil-relatedProcessNumber"
+            label="Processo de origem ou dependente (opcional)"
+          >
+            <Input
+              {...bind("relatedProcessNumber")}
+              inputMode="numeric"
+              required={form.purpose === "recurso"}
+            />
+          </FormField>
           <div className="vj-feature-grid">
             {code("classCode", "Classe")}
             {code("subjectCode", "Assunto principal")}

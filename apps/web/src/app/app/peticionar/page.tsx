@@ -2,6 +2,7 @@
 
 import {
   FILING_OPERATIONS,
+  FILING_PURPOSE_LABELS,
   INTEGRATION_FILING_STATUS_LABELS,
   type IntegrationFilingStatus,
 } from "@verasjuris/types";
@@ -29,6 +30,7 @@ import {
   readBase64,
   type HubConnector,
   type HubFiling,
+  type HubFilingEvent,
 } from "../../../lib/integration-hub";
 import { useOrgContext } from "../../../lib/use-org-context";
 
@@ -198,7 +200,8 @@ function FilingCard({
         <Badge tone={TONES[filing.status]}>{INTEGRATION_FILING_STATUS_LABELS[filing.status]}</Badge>
       </div>
       <p className="vj-meta">
-        {filing.kind === "initial" ? "Petição inicial" : "Petição intercorrente"} ·{" "}
+        {FILING_PURPOSE_LABELS[filing.purpose]} ·{" "}
+        {filing.kind === "initial" ? "processo novo" : "processo existente"} ·{" "}
         {filing.connectorName} · {filing.attachments} anexo(s)
       </p>
       {filing.processNumber ? <p>Processo {formatProcessNumber(filing.processNumber)}</p> : null}
@@ -244,6 +247,14 @@ function FilingCard({
         </details>
       ) : null}
       {error ? <Alert tone="error" title={error} /> : null}
+      <History orgId={orgId} filing={filing} />
+      {filing.status === "uncertain" && lawyer ? (
+        <ResolveForm
+          filing={filing}
+          busy={busy}
+          onResolve={(body) => void act(() => hub.resolveFiling(orgId, filing.id, body))}
+        />
+      ) : null}
 
       {pending && lawyer && price ? (
         <SendForm orgId={orgId} filing={filing} lawyer={lawyer} price={price} onSent={onChanged} />
@@ -295,6 +306,71 @@ function FilingCard({
         </form>
       ) : null}
     </article>
+  );
+}
+
+function History({ orgId, filing }: { orgId: string; filing: HubFiling }) {
+  const [items, setItems] = useState<HubFilingEvent[] | null>(null);
+  async function open() {
+    const res = await hub.filingHistory(orgId, filing.id);
+    if (!isApiFailure(res)) setItems(res.items);
+  }
+  return (
+    <details onToggle={(event) => (event.currentTarget.open ? void open() : undefined)}>
+      <summary>Histórico de auditoria</summary>
+      <ul>
+        {(items ?? []).map((item) => (
+          <li key={item.id}>
+            {dateTime(item.at)}: {item.label}
+            {item.result ? ` (${item.result})` : ""}, por {item.by ?? "sistema"}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** A resposta do tribunal se perdeu: o advogado confere e registra o desfecho. */
+function ResolveForm({
+  filing,
+  busy,
+  onResolve,
+}: {
+  filing: HubFiling;
+  busy: boolean;
+  onResolve: (body: unknown) => void;
+}) {
+  const [protocol, setProtocol] = useState("");
+  const id = `res-${filing.id}`;
+  return (
+    <form
+      className="vj-stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onResolve({ outcome: "received", protocol });
+      }}
+    >
+      <p>Abra o processo no site do tribunal e veja se a petição entrou.</p>
+      <FormField id={id} label="Se entrou, número do protocolo">
+        <Input id={id} required value={protocol} onChange={(e) => setProtocol(e.target.value)} />
+      </FormField>
+      <div className="vj-form-actions">
+        <Button type="submit" loading={busy}>
+          Registrar protocolo
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm("Você conferiu que a petição NÃO entrou no tribunal?")) {
+              onResolve({ outcome: "not_received" });
+            }
+          }}
+        >
+          Não entrou
+        </Button>
+      </div>
+    </form>
   );
 }
 

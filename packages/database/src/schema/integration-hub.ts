@@ -335,9 +335,16 @@ export const hubFilings = pgTable(
     resultReference: text("result_reference"),
     trackingReference: text("tracking_reference"),
     lastTrackedAt: instant("last_tracked_at"),
+    /** Tribunal + processo + conteúdo da petição: impede protocolar a mesma peça duas vezes. */
+    fingerprint: text("fingerprint"),
     ...timestamps,
   },
-  (table) => [index("hub_filings_org_created_idx").on(table.organizationId, table.createdAt)],
+  (table) => [
+    index("hub_filings_org_created_idx").on(table.organizationId, table.createdAt),
+    uniqueIndex("hub_filings_fingerprint_unique")
+      .on(table.organizationId, table.fingerprint)
+      .where(sql`${table.status} in ('sending', 'protocolled', 'uncertain')`),
+  ],
 );
 
 /** Leitura de documentos baixados dos sites oficiais. */

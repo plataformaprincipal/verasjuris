@@ -1,4 +1,9 @@
-import { INTEGRATION_CATALOG, SHARED_PLATFORM_CREDENTIAL } from "@verasjuris/ai";
+import {
+  COURT_PRESETS,
+  courtConnector,
+  INTEGRATION_CATALOG,
+  SHARED_PLATFORM_CREDENTIAL,
+} from "@verasjuris/ai";
 import { recordAudit } from "@verasjuris/audit";
 import type { SessionAccount } from "@verasjuris/auth";
 import {
@@ -17,7 +22,7 @@ import type {
   reviewIntegrationRequestSchema,
   updateIntegrationConnectorSchema,
 } from "@verasjuris/validation";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { RequestMeta } from "../auth/service.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
@@ -471,6 +476,78 @@ export async function upsertConnection(
   });
 }
 
+export async function listCourts(ctx: HubContext, account: SessionAccount) {
+  read(account);
+  await ensureHubCatalog(ctx.db);
+  const rows = await ctx.db
+    .select({ key: hubConnectors.key, status: hubConnectors.status })
+    .from(hubConnectors)
+    .where(
+      inArray(
+        hubConnectors.key,
+        COURT_PRESETS.map((court) => court.key),
+      ),
+    );
+  const existing = new Map(rows.map((row) => [row.key, row.status]));
+  return {
+    items: COURT_PRESETS.map((court) => ({
+      key: court.key,
+      name: court.name,
+      baseUrl: court.baseUrl,
+      evidence: court.evidence,
+      source: court.source,
+      access: court.access,
+      queryOnly: court.queryOnly ?? false,
+      status: existing.get(court.key) ?? null,
+    })),
+  };
+}
+
+/** Cria o conector do tribunal já com endereço e operações. Continua sujeito à homologação. */
+export async function addCourt(
+  ctx: HubContext,
+  account: SessionAccount,
+  key: string,
+  meta: RequestMeta,
+) {
+  manage(account);
+  const court = COURT_PRESETS.find((item) => item.key === key);
+  if (!court) throw new AppError("NOT_FOUND", "Tribunal não encontrado no diretório.");
+  await ensureHubCatalog(ctx.db);
+  const model = await loadConnector(ctx.db, court.system);
+  const { operations, limitations } = courtConnector(court);
+  return createConnector(
+    ctx,
+    account,
+    {
+      key: court.key,
+      name: court.name,
+      baseUrl: court.baseUrl,
+      ownerOrganizationId: null,
+      category: model.category,
+      modules: model.modules,
+      purpose: model.purpose,
+      accessMode: model.accessMode,
+      protocol: model.protocol,
+      officialUrl: court.source,
+      docsUrl: model.docsUrl,
+      auth: model.auth,
+      credentialScope: model.credentialScope,
+      operations: operations as z.output<typeof createIntegrationConnectorSchema>["operations"],
+      limitations,
+      creditsPerCall: model.creditsPerCall,
+      costCents: model.costCents,
+      priceCents: model.priceCents,
+      cacheTtlSeconds: model.cacheTtlSeconds,
+      timeoutMs: model.timeoutMs,
+      monthlyLimitOrg: model.monthlyLimitOrg,
+      monthlyLimitUser: model.monthlyLimitUser,
+      planLimits: model.planLimits,
+    },
+    meta,
+  );
+}
+
 /** Só metadados de uso: parâmetros e resultados dos clientes não aparecem ao Admin. */
 export async function getHubUsage(ctx: HubContext, account: SessionAccount) {
   read(account);
@@ -492,6 +569,30 @@ export async function getHubUsage(ctx: HubContext, account: SessionAccount) {
     .where(and(eq(hubExecutions.mode, "live"), sql`${hubExecutions.startedAt} >= ${month}`))
     .groupBy(hubConnectors.key, hubConnectors.name)
     .orderBy(desc(sql`count(*)`));
+  // Disponibilidade medida só por chamadas reais dos últimos 30 dias, testes incluídos.
+  const answered = sql`${hubExecutions.status} in ('succeeded', 'failed', 'uncertain')`;
+  const health = await ctx.db
+    .select({
+      key: hubConnectors.key,
+      name: hubConnectors.name,
+      calls: sql<number>`(count(*) filter (where ${answered}))::int`,
+      succeeded: sql<number>`(count(*) filter (where ${hubExecutions.status} = 'succeeded'))::int`,
+      medianMs: sql<
+        number | null
+      >`(percentile_cont(0.5) within group (order by ${hubExecutions.latencyMs}) filter (where ${answered}))::int`,
+      lastSuccessAt: sql<
+        string | null
+      >`to_char(max(${hubExecutions.startedAt}) filter (where ${hubExecutions.status} = 'succeeded') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+      lastFailureAt: sql<
+        string | null
+      >`to_char(max(${hubExecutions.startedAt}) filter (where ${hubExecutions.status} in ('failed', 'uncertain')) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+      organizations: sql<number>`count(distinct ${hubExecutions.organizationId})::int`,
+    })
+    .from(hubExecutions)
+    .innerJoin(hubConnectors, eq(hubConnectors.id, hubExecutions.connectorId))
+    .where(sql`${hubExecutions.startedAt} >= now() - interval '30 days'`)
+    .groupBy(hubConnectors.key, hubConnectors.name)
+    .orderBy(hubConnectors.name);
   const recent = await ctx.db
     .select({
       execution: hubExecutions,
@@ -506,6 +607,7 @@ export async function getHubUsage(ctx: HubContext, account: SessionAccount) {
     .limit(50);
   return {
     totals,
+    health: health.filter((row) => row.calls > 0),
     recent: recent.map((row) => ({
       ...serializeExecution(row.execution),
       connectorKey: row.connectorKey,

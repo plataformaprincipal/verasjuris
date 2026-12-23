@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "VerasJuris — fundação do ecossistema jurídico digital",
+  "description": "VerasJuris \u2014 funda\u00e7\u00e3o do ecossistema jur\u00eddico digital",
   "packageManager": "pnpm@10.18.3",
   "engines": {
     "node": ">=24"
@@ -28,7 +28,12 @@
   "pnpm": {
     "overrides": {
       "drizzle-orm": "0.45.3",
-      "postgres": "3.4.9"
+      "postgres": "3.4.9",
+      "fast-uri@3": "^3.1.9",
+      "fast-uri@4": "^4.2.3",
+      "semver@7": "^7.8.6",
+      "fflate@0.8": "^0.8.3",
+      "source-map-js": "^1.2.2"
     }
   }
 }

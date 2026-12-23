@@ -3,6 +3,7 @@
 import { Alert, Badge, Button, FormField } from "@verasjuris/ui";
 import { useCallback, useEffect, useState } from "react";
 import { createDocumentWithFile } from "../../lib/documents";
+import { ocrDocument } from "../../lib/ocr";
 import {
   dateTime,
   formatDay,
@@ -19,6 +20,7 @@ export function ImportPanel({ orgId, connector }: { orgId: string; connector: Hu
   const [file, setFile] = useState<File | null>(null);
   const [items, setItems] = useState<HubImport[]>([]);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("Lendo o documento");
   const [error, setError] = useState<string | null>(null);
   const [inputKey, setInputKey] = useState(0);
 
@@ -31,6 +33,7 @@ export function ImportPanel({ orgId, connector }: { orgId: string; connector: Hu
   async function submit() {
     if (!file) return;
     setBusy(true);
+    setProgress("Lendo o documento");
     setError(null);
     const created = await createDocumentWithFile(
       orgId,
@@ -47,7 +50,15 @@ export function ImportPanel({ orgId, connector }: { orgId: string; connector: Hu
       setError(hubError(created));
       return;
     }
-    const res = await hub.importDocument(orgId, connector.key, created.document.id);
+    let res = await hub.importDocument(orgId, connector.key, created.document.id);
+    if (!isApiFailure(res) && res.import.result?.status === "needs_ocr") {
+      const ocr = await ocrDocument(orgId, created.document.id, created.version.id, (step) =>
+        setProgress(`Reconhecendo texto: página ${step.page} de ${step.pages}`),
+      );
+      res = isApiFailure(ocr)
+        ? ocr
+        : await hub.importDocument(orgId, connector.key, created.document.id);
+    }
     setBusy(false);
     if (isApiFailure(res)) {
       setError(hubError(res));
@@ -70,21 +81,26 @@ export function ImportPanel({ orgId, connector }: { orgId: string; connector: Hu
         <h3 className="vj-card-title">Importar documento</h3>
         <p className="vj-hint">
           Baixe o documento no site oficial e envie aqui. O VerasJuris guarda o arquivo, identifica
-          o tipo e confere números e datas, sem custo. Revise os dados antes de usar.
+          o tipo, confere números e datas e vincula ao cliente ou processo citado, sem custo.
+          Documento digitalizado é lido no seu aparelho. Revise os dados antes de usar.
         </p>
-        <FormField id="import-file" label="Arquivo" hint="PDF com texto, TXT ou CSV, até 10 MB.">
+        <FormField
+          id="import-file"
+          label="Arquivo"
+          hint="PDF (inclusive digitalizado), foto JPG ou PNG, TXT ou CSV, até 10 MB."
+        >
           <input
             key={inputKey}
             id="import-file"
             type="file"
-            accept="application/pdf,text/plain,text/csv"
+            accept="application/pdf,image/jpeg,image/png,text/plain,text/csv"
             required
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         </FormField>
         {error ? <Alert tone="error" title={error} /> : null}
         <div className="vj-form-actions">
-          <Button type="submit" loading={busy} loadingLabel="Lendo o documento" disabled={!file}>
+          <Button type="submit" loading={busy} loadingLabel={progress} disabled={!file}>
             Enviar e ler
           </Button>
         </div>
@@ -124,6 +140,17 @@ function ImportResult({ item }: { item: HubImport }) {
       <p className="vj-meta">{dateTime(item.createdAt)}</p>
       {!result ? (
         <p className="vj-hint">Documento restrito: abra o arquivo para consultar.</p>
+      ) : null}
+      {item.link?.linked ? (
+        <p>
+          Vinculado ao {item.link.linked.type === "client" ? "cliente" : "processo"}{" "}
+          <strong>{item.link.linked.label}</strong>.
+        </p>
+      ) : item.link && item.link.candidates.length > 0 ? (
+        <p className="vj-hint">
+          Pode ser de: {item.link.candidates.map((target) => target.label).join(", ")}. Vincule na
+          página do documento.
+        </p>
       ) : null}
       {result?.warnings.map((text) => (
         <Alert key={text} tone="warning" title={text} />

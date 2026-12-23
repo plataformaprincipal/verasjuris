@@ -6,6 +6,7 @@ import type {
   IntegrationConnectorStatus,
   IntegrationCredentialField,
   IntegrationCredentialScope,
+  FilingPurpose,
   IntegrationExecutionStatus,
   IntegrationFilingKind,
   IntegrationFilingStatus,
@@ -173,12 +174,42 @@ export type HubUsage = {
     costCents: number;
     priceCents: number;
   }>;
+  health: Array<{
+    key: string;
+    name: string;
+    calls: number;
+    succeeded: number;
+    medianMs: number | null;
+    lastSuccessAt: string | null;
+    lastFailureAt: string | null;
+    organizations: number;
+  }>;
   recent: HubExecutionRow[];
+};
+
+export type HubCourt = {
+  key: string;
+  name: string;
+  baseUrl: string;
+  evidence: "published" | "pattern";
+  source: string;
+  access: string;
+  queryOnly: boolean;
+  status: string | null;
+};
+
+export type HubFilingEvent = {
+  id: string;
+  at: string;
+  by: string | null;
+  label: string;
+  result: string | null;
 };
 
 export type HubFiling = {
   id: string;
   kind: IntegrationFilingKind;
+  purpose: FilingPurpose;
   status: IntegrationFilingStatus;
   title: string;
   connectorName: string;
@@ -224,7 +255,13 @@ export type HubImport = {
   title?: string;
   createdAt: string;
   result: HubImportResult | null;
+  link?: {
+    linked: HubLinkTarget | null;
+    candidates: HubLinkTarget[];
+  };
 };
+
+export type HubLinkTarget = { type: "judicial_process" | "client"; id: string; label: string };
 
 export type HubHomologationReport = {
   items: Array<{
@@ -251,6 +288,8 @@ export function readBase64(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+export { api as hubRequest };
 
 async function api<T>(path: string, method = "GET", body?: unknown): Promise<T | ApiFailure> {
   let response: Response;
@@ -356,6 +395,10 @@ export const hub = {
     api<{ filing: HubFiling }>(org(orgId, `/filings/${id}/send`), "POST", body),
   trackFiling: (orgId: string, id: string, body: unknown) =>
     api<{ filing: HubFiling }>(org(orgId, `/filings/${id}/track`), "POST", body),
+  resolveFiling: (orgId: string, id: string, body: unknown) =>
+    api<{ filing: HubFiling }>(org(orgId, `/filings/${id}/resolve`), "POST", body),
+  filingHistory: (orgId: string, id: string) =>
+    api<{ items: HubFilingEvent[] }>(org(orgId, `/filings/${id}/history`)),
   deleteFiling: (orgId: string, id: string) =>
     api<{ deleted: boolean }>(org(orgId, `/filings/${id}`), "DELETE"),
   receiptUrl: (orgId: string, id: string) => `/api/v1${org(orgId, `/filings/${id}/receipt`)}`,
@@ -400,6 +443,8 @@ export const hubAdmin = {
   removeCredentials: (key: string) => api<One>(root(`/connectors/${key}/credentials`), "DELETE"),
   test: (key: string, operation: string, body: unknown) =>
     api<HubTestResult>(root(`/connectors/${key}/operations/${operation}/test`), "POST", body),
+  courts: () => api<{ items: HubCourt[] }>(root("/courts")),
+  addCourt: (court: string) => api<One>(root("/courts"), "POST", { court }),
   homologatePublic: () => api<HubHomologationReport>(root("/homologate-public"), "POST", {}),
   usage: () => api<HubUsage>(root("/usage")),
   requests: () => api<{ items: HubRequest[] }>(root("/requests")),

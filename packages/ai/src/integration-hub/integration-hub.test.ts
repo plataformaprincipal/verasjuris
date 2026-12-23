@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import {
   assertSafeHubUrl,
   buildHubRequest,
+  COURT_PRESETS,
+  courtConnector,
   executeHubCall,
   HubTransportError,
   INTEGRATION_CATALOG,
@@ -446,5 +448,31 @@ describe("importação de documentos", () => {
     });
     expect(image.status).not.toBe("processed");
     expect(image.fields.cpfs).toEqual([]);
+  });
+
+  it("diretório de tribunais: endereços seguros, eproc com serviço e senha diária", () => {
+    expect(new Set(COURT_PRESETS.map((court) => court.key)).size).toBe(COURT_PRESETS.length);
+    const request = (key: string) => {
+      const court = COURT_PRESETS.find((item) => item.key === key)!;
+      return buildHubRequest({
+        baseUrl: court.baseUrl,
+        auth: { type: "none", fields: [] },
+        operation: courtConnector(court).operations[0]!,
+        params: { numero: "08000012220268150001" },
+        credentials: { login: "u", senha: "codigo" },
+        timeoutMs: 1_000,
+      });
+    };
+    expect(request("tjmrs-eproc-1g").url).toBe(
+      "https://eproc1g.tjmrs.jus.br/eproc/ws/controlador_ws.php?srv=intercomunicacao2.2",
+    );
+    const projudi = String(request("tjpr-projudi-1g").body);
+    expect(projudi).toMatch(/senhaConsultante>[0-9a-f]{32}</);
+    expect(projudi).not.toContain("codigo");
+    expect(String(request("tjpb-pje-1g").body)).toContain("senhaConsultante>codigo<");
+    for (const court of COURT_PRESETS) {
+      const mutating = courtConnector(court).operations.some((item) => item.mutating);
+      expect(mutating, court.key).toBe(!court.queryOnly);
+    }
   });
 });

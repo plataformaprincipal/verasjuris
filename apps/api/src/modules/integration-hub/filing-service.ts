@@ -1,6 +1,16 @@
+import { createHash } from "node:crypto";
 import { recordAudit } from "@verasjuris/audit";
 import type { SessionAccount } from "@verasjuris/auth";
-import { hubConnectors, hubFilings, lawyerProfiles } from "@verasjuris/database";
+import {
+  auditEvents,
+  documentVersions,
+  documents,
+  hubConnectors,
+  hubFilings,
+  isUniqueViolation,
+  lawyerProfiles,
+  users,
+} from "@verasjuris/database";
 import {
   isPdf,
   isPdfSigned,
@@ -12,10 +22,12 @@ import {
   AppError,
   FILING_OPERATIONS,
   FILING_TRACKING_OPERATION,
+  INTEGRATION_FILING_STATUS_LABELS,
   type IntegrationFilingKind,
 } from "@verasjuris/types";
 import type {
   createFilingSchema,
+  resolveFilingSchema,
   sendFilingSchema,
   trackFilingSchema,
 } from "@verasjuris/validation";
@@ -72,11 +84,66 @@ function toParams(draft: Draft, lawyer: { name: string; oab: string }): Record<s
     sigilo: String(draft.secrecyLevel),
     justica_gratuita: String(draft.freeJustice),
     valor_causa: (draft.claimValueCents / 100).toFixed(2),
+    ...(draft.relatedProcessNumber
+      ? {
+          processo_vinculado: draft.relatedProcessNumber,
+          vinculo: draft.purpose === "recurso" ? "OR" : "DP",
+        }
+      : {}),
     autores: draft.plaintiffs,
     reus: draft.defendants,
     advogado_nome: lawyer.name,
     advogado_oab: lawyer.oab,
   };
+}
+
+const words = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .split(/[^A-Z]+/)
+    .filter((word) => word.length > 2);
+
+/** O certificado precisa ser do advogado que autoriza, e de pessoa física (e-CPF). */
+function assertCertificateHolder(subject: string, lawyerName: string): void {
+  const [holder = "", document = ""] = subject.split(":");
+  if (document && document.replace(/\D/g, "").length !== 11) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Use o certificado e-CPF do advogado, não o da empresa.",
+    );
+  }
+  const owner = words(holder);
+  const lawyer = words(lawyerName);
+  if (lawyer.length === 0 || owner[0] !== lawyer[0] || !owner.includes(lawyer.at(-1)!)) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "O certificado não está no nome do advogado que autoriza. Confira o nome no perfil profissional.",
+    );
+  }
+}
+
+/** Identifica a mesma peça para o mesmo destino, ainda que em outro rascunho. */
+async function fingerprintOf(ctx: HubContext, row: Row, draft: Draft): Promise<string> {
+  const [file] = await ctx.db
+    .select({ sha256: documentVersions.sha256 })
+    .from(documents)
+    .innerJoin(documentVersions, eq(documentVersions.id, documents.currentVersionId))
+    .where(
+      and(
+        eq(documents.id, draft.petitionDocumentId),
+        eq(documents.organizationId, row.organizationId),
+      ),
+    );
+  if (!file) throw new AppError("NOT_FOUND", "A petição não tem arquivo disponível.");
+  const target =
+    draft.kind === "intermediate"
+      ? [draft.processNumber]
+      : [draft.classCode, ...[...draft.plaintiffs, ...draft.defendants].map((p) => p.nome)];
+  return createHash("sha256")
+    .update(JSON.stringify([row.connectorId, draft.kind, target, file.sha256]))
+    .digest("hex");
 }
 
 /** Número CNJ citado no comprovante de uma distribuição nova. */
@@ -131,6 +198,7 @@ async function serialize(ctx: HubContext, row: Row, connectorName: string) {
   return {
     id: row.id,
     kind: row.kind,
+    purpose: draft?.purpose ?? "peticao",
     status: row.status,
     title: row.title,
     connectorName,
@@ -309,6 +377,8 @@ export async function sendFiling(
   const certificate = input.certificate
     ? openCertificate(input.certificate.pfxBase64, input.certificate.password)
     : null;
+  if (certificate) assertCertificateHolder(certificate.summary.subject, lawyer.name);
+  const fingerprint = await fingerprintOf(ctx, filing, draft);
   const authorization: Authorization = {
     name: lawyer.name,
     oab: lawyer.oab,
@@ -323,6 +393,7 @@ export async function sendFiling(
     .update(hubFilings)
     .set({
       status: "sending",
+      fingerprint,
       message: null,
       responsibleUserId: account.user.id,
       authorizedAt: attempt,
@@ -330,7 +401,14 @@ export async function sendFiling(
       updatedAt: attempt,
     })
     .where(and(eq(hubFilings.id, id), inArray(hubFilings.status, ["draft", "rejected"])))
-    .returning();
+    .returning()
+    .catch((error: unknown) => {
+      if (!isUniqueViolation(error)) throw error;
+      throw new AppError(
+        "CONFLICT",
+        "Esta mesma petição já foi enviada para este processo. Confira a lista antes de repetir.",
+      );
+    });
   if (!claimed) throw new AppError("CONFLICT", "Este protocolo já está em envio.");
 
   let result: Awaited<ReturnType<typeof executeForOrganization>>;
@@ -344,7 +422,12 @@ export async function sendFiling(
       {
         params: toParams(draft, lawyer),
         idempotencyKey: `filing:${id}:${attempt.getTime()}`,
-        confirm: { ...input.confirm, externalEffect: true, repeat: false },
+        // Reenvio após recusa ou conferência: a impressão digital da peça já impede duplicidade.
+        confirm: {
+          ...input.confirm,
+          externalEffect: true,
+          repeat: filing.status === "rejected",
+        },
         skipCache: true,
       },
       meta,
@@ -395,6 +478,99 @@ export async function sendFiling(
     signature: authorization.signature,
   });
   return { filing: await serialize(ctx, row!, name) };
+}
+
+/** Registra o que o advogado conferiu no tribunal quando a resposta do envio se perdeu. */
+export async function resolveFiling(
+  ctx: HubContext,
+  account: SessionAccount,
+  organizationId: string,
+  id: string,
+  input: z.output<typeof resolveFilingSchema>,
+  meta: RequestMeta,
+) {
+  requireManage(account, organizationId);
+  const lawyer = await findLawyer(ctx, account);
+  if (!lawyer) {
+    throw new AppError(
+      "AUTHORIZATION_ERROR",
+      "Só um advogado com OAB pode registrar a conferência.",
+    );
+  }
+  const { name } = await loadFiling(ctx, organizationId, id);
+  const received = input.outcome === "received";
+  const [row] = await ctx.db
+    .update(hubFilings)
+    .set({
+      status: received ? "protocolled" : "rejected",
+      message: received
+        ? "Protocolo informado pelo advogado após conferência no tribunal."
+        : "O advogado conferiu que o tribunal não recebeu. Pode enviar de novo.",
+      ...(received
+        ? { resultReference: await sealSecret(ctx, { protocolo: input.protocol }) }
+        : {}),
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(hubFilings.id, id),
+        eq(hubFilings.organizationId, organizationId),
+        eq(hubFilings.status, "uncertain"),
+      ),
+    )
+    .returning();
+  if (!row) throw new AppError("CONFLICT", "Este protocolo não está aguardando conferência.");
+  await audit(ctx, account, organizationId, "resolved", id, meta, {
+    outcome: input.outcome,
+    oab: lawyer.oab,
+  });
+  return { filing: await serialize(ctx, row, name) };
+}
+
+const HISTORY_LABELS: Record<string, string> = {
+  created: "Rascunho criado",
+  sent: "Envio autorizado",
+  resolved: "Conferência registrada",
+  tracked: "Andamento consultado",
+};
+
+/** Trilha de auditoria do protocolo: quem fez, o quê e quando. */
+export async function getFilingHistory(
+  ctx: HubContext,
+  account: SessionAccount,
+  organizationId: string,
+  id: string,
+) {
+  requireRead(account, organizationId);
+  await loadFiling(ctx, organizationId, id);
+  const rows = await ctx.db
+    .select({ event: auditEvents, email: users.email })
+    .from(auditEvents)
+    .leftJoin(users, eq(users.id, auditEvents.actorUserId))
+    .where(
+      and(
+        eq(auditEvents.organizationId, organizationId),
+        eq(auditEvents.resourceType, "hub_filing"),
+        eq(auditEvents.resourceId, id),
+      ),
+    )
+    .orderBy(auditEvents.occurredAt)
+    .limit(100);
+  return {
+    items: rows.map(({ event, email }) => {
+      const action = event.action.replace("integration_hub.filing_", "");
+      const status = (
+        event.after as { status?: keyof typeof INTEGRATION_FILING_STATUS_LABELS } | null
+      )?.status;
+      return {
+        id: event.id,
+        at: event.occurredAt.toISOString(),
+        by: email,
+        label: HISTORY_LABELS[action] ?? action,
+        result: status ? INTEGRATION_FILING_STATUS_LABELS[status] : null,
+      };
+    }),
+  };
 }
 
 export async function getReceipt(
@@ -459,6 +635,7 @@ export async function trackFiling(
     .set({ trackingReference: await sealSecret(ctx, tracking), lastTrackedAt: new Date() })
     .where(eq(hubFilings.id, id))
     .returning();
+  await audit(ctx, account, organizationId, "tracked", id, meta, {});
   return { filing: await serialize(ctx, row!, name) };
 }
 

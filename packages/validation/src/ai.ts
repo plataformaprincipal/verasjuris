@@ -87,6 +87,23 @@ export const createAiPromptVersionSchema = z.object({
 
 /* ─── Inteligência documental ─── */
 
+/** Texto reconhecido no navegador do usuário, por página. */
+export const browserOcrSchema = z.object({
+  pages: z
+    .array(
+      z.object({
+        pageNumber: z.number().int().min(1).max(100),
+        text: z.string().max(60_000),
+        confidence: z.number().int().min(0).max(100),
+      }),
+    )
+    .min(1)
+    .max(100)
+    .refine((pages) => new Set(pages.map((p) => p.pageNumber)).size === pages.length, {
+      message: "Página repetida.",
+    }),
+});
+
 export const processDocumentVersionSchema = z.object({
   strategy: z.enum(["auto", "native_only", "ocr"]).default("auto"),
   force: z.boolean().default(false),
