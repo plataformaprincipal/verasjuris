@@ -18,7 +18,7 @@
     "@verasjuris/notifications": "workspace:*",
     "@verasjuris/storage": "workspace:*",
     "drizzle-orm": "0.45.3",
-    "fastify": "5.12.5",
+    "fastify": "5.12.10",
     "pino": "10.3.1",
     "postgres": "3.4.9"
   },
