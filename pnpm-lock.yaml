@@ -115,6 +115,9 @@ importers:
       '@verasjuris/security':
         specifier: workspace:*
         version: link:../../packages/security
+      '@verasjuris/types':
+        specifier: workspace:*
+        version: link:../../packages/types
       '@verasjuris/ui':
         specifier: workspace:*
         version: link:../../packages/ui

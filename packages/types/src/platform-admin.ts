@@ -40,6 +40,7 @@ export const PLATFORM_PERMISSIONS = [
   "platform.support.read",
   "platform.support.write",
   "platform.integrations.read",
+  "platform.integrations.manage",
   "platform.staff.manage",
   "platform.audit.read",
   "platform.commercial.read",
@@ -65,6 +66,8 @@ export const PLATFORM_PERMISSION_DESCRIPTIONS: Record<PlatformPermissionKey, str
   "platform.support.read": "Consultar chamados de suporte.",
   "platform.support.write": "Responder e gerenciar chamados de suporte.",
   "platform.integrations.read": "Consultar saúde de integrações externas.",
+  "platform.integrations.manage":
+    "Configurar, testar, homologar e ativar integrações externas e analisar solicitações.",
   "platform.staff.manage": "Convidar e revogar equipe administrativa.",
   "platform.audit.read": "Consultar auditoria da plataforma.",
   "platform.commercial.read": "Consultar planos, assinaturas e indicadores comerciais.",
@@ -90,6 +93,7 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<PlatformRoleKey, readonly Platfor
       "platform.support.read",
       "platform.support.write",
       "platform.integrations.read",
+      "platform.integrations.manage",
       "platform.audit.read",
     ],
     ADMIN_FINANCEIRO: [

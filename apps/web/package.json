@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@verasjuris/security": "workspace:*",
+    "@verasjuris/types": "workspace:*",
     "@verasjuris/ui": "workspace:*",
     "@verasjuris/validation": "workspace:*",
     "lucide-react": "1.48.0",

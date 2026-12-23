@@ -3,13 +3,19 @@
 import { Badge, EmptyState, ErrorState, LoadingState, PageHeader } from "@verasjuris/ui";
 import { useEffect, useState } from "react";
 import {
+  AdminConnectors,
+  AdminRequests,
+  AdminUsage,
+} from "../../../../components/integration-hub/admin-hub";
+import { Tabs } from "../../../../components/integration-hub/shared";
+import {
   fetchPlatformIntegrations,
   isApiFailure,
   platformAdminErrorMessage,
   type IntegrationHealthItem,
 } from "../../../../lib/platform-admin";
 
-export default function AdminIntegrationsPage() {
+function HealthPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<IntegrationHealthItem[]>([]);
@@ -35,10 +41,7 @@ export default function AdminIntegrationsPage() {
 
   return (
     <div className="vj-stack">
-      <PageHeader
-        title="Integrações e saúde"
-        description="Classificação honesta: presença de variável de ambiente não implica homologação."
-      />
+      <p className="vj-hint">Ter a variável de ambiente preenchida não significa homologação.</p>
       <p className="vj-meta">
         Homologação comercial auditável (checklist + aprovação DB):{" "}
         <a href="/admin/homologacao">/admin/homologacao</a>
@@ -74,6 +77,30 @@ export default function AdminIntegrationsPage() {
           </article>
         ))}
       </div>
+    </div>
+  );
+}
+
+const TABS = [
+  { id: "hub", label: "Central" },
+  { id: "requests", label: "Solicitações" },
+  { id: "usage", label: "Consumo" },
+  { id: "health", label: "Saúde da plataforma" },
+] as const;
+
+export default function AdminIntegrationsPage() {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("hub");
+  return (
+    <div className="vj-stack">
+      <PageHeader
+        title="Central de Integrações"
+        description="Configure, teste, homologue e ative cada conexão. Nada é chamado sem um pedido."
+      />
+      <Tabs label="Seções das integrações" items={TABS} current={tab} onSelect={setTab} />
+      {tab === "hub" ? <AdminConnectors /> : null}
+      {tab === "requests" ? <AdminRequests /> : null}
+      {tab === "usage" ? <AdminUsage /> : null}
+      {tab === "health" ? <HealthPanel /> : null}
     </div>
   );
 }

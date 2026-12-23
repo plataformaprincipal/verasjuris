@@ -199,6 +199,8 @@ import { registerControlRoutes } from "./modules/control/routes.js";
 import { registerAnalyticsRoutes } from "./modules/analytics/routes.js";
 import { registerWorkflowRoutes } from "./modules/workflows/routes.js";
 import { registerIntegrationRoutes } from "./modules/integrations/routes.js";
+import type { HubOptions } from "./modules/integration-hub/context.js";
+import { registerIntegrationHubRoutes } from "./modules/integration-hub/routes.js";
 import { registerSecurityRoutes } from "./modules/security/routes.js";
 import { registerPrivacyRoutes } from "./modules/privacy/routes.js";
 import {
@@ -335,6 +337,8 @@ export type BuildAppOptions = {
   jobQueue?: JobQueue;
   appEncryptionKey?: string | null;
   providerRegistry?: ProviderRegistry;
+  /** Central de Integrações. Padrão: HTTPS real, ligado por FEATURE_EXTERNAL_INTEGRATIONS. */
+  integrationHub?: HubOptions;
 };
 
 export async function buildApp(options: BuildAppOptions) {
@@ -585,6 +589,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerAnalyticsRoutes(v1, deps);
       await registerWorkflowRoutes(v1, deps);
       await registerIntegrationRoutes(v1, deps);
+      await registerIntegrationHubRoutes(v1, deps, options.integrationHub);
       await registerCourtCommunicationRoutes(v1, deps, {
         djen: options.djenProvider ?? new DjenProvider(),
         datajud: options.datajudProvider ?? null,

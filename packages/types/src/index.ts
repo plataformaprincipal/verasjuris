@@ -41,3 +41,5 @@ export {
   type PlatformPermissionKey,
   type PlatformRoleKey,
 } from "./platform-admin.js";
+
+export * from "./integration-hub.js";

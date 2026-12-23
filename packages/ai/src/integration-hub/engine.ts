@@ -1,0 +1,463 @@
+import {
+  AppError,
+  type FieldIssue,
+  type IntegrationAuthConfig,
+  type IntegrationOperation,
+  type IntegrationOperationParam,
+} from "@verasjuris/types";
+import { XMLParser } from "fast-xml-parser";
+import {
+  assertSafeHubUrl,
+  HubTransportError,
+  secureHubTransport,
+  type HubHttpRequest,
+  type HubHttpResponse,
+  type HubTransport,
+} from "./transport.js";
+
+/**
+ * Motor declarativo da Central de Integrações: monta a requisição a partir da
+ * definição do conector, executa uma vez e interpreta a resposta. Sem repetição
+ * automática e sem execução em segundo plano.
+ */
+
+export type HubCredentials = Record<string, string>;
+export type HubParams = Record<string, unknown>;
+
+export type HubCall = {
+  baseUrl: string;
+  auth: IntegrationAuthConfig;
+  operation: IntegrationOperation;
+  /** Já validados por `validateHubParams`. */
+  params: HubParams;
+  credentials: HubCredentials;
+  timeoutMs: number;
+};
+
+export type HubOutcome = {
+  status: "succeeded" | "failed" | "uncertain";
+  httpStatus: number | null;
+  /** Mensagem segura para o usuário; nunca contém URL ou credencial. */
+  message: string | null;
+  errorCode: string | null;
+  output: Record<string, unknown> | null;
+  data: unknown;
+};
+
+const TOKEN = /\{\{\s*(param|cred)\.([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g;
+const ONLY_TOKEN = /^\{\{\s*(param|cred)\.([A-Za-z][A-Za-z0-9_]*)\s*\}\}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+type Scope = { param: HubParams; cred: HubCredentials };
+
+function scalar(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+const SECTION = /\{\{#param\.([A-Za-z][A-Za-z0-9_]*)\}\}([\s\S]*?)\{\{\/param\.\1\}\}/g;
+
+/** `{{#param.x}}…{{/param.x}}` só entra na mensagem quando x foi informado. */
+function fill(template: string, scope: Scope, encode: (value: string) => string): string {
+  const visible = template.replace(SECTION, (_match, key: string, inner: string) =>
+    scalar(scope.param[key]) === "" ? "" : inner,
+  );
+  return visible.replace(TOKEN, (_match, kind: "param" | "cred", key: string) =>
+    encode(scalar(scope[kind][key])),
+  );
+}
+
+/** Modelo opcional cujo único conteúdo variável está vazio é omitido da requisição. */
+function fillOrOmit(template: string, scope: Scope): string | undefined {
+  const refs = [...template.matchAll(TOKEN)];
+  const empty = refs.some((ref) => scalar(scope[ref[1] as "param" | "cred"][ref[2]!]) === "");
+  return empty ? undefined : fill(template, scope, (v) => v);
+}
+
+function fillJson(node: unknown, scope: Scope): unknown {
+  if (typeof node === "string") {
+    const only = ONLY_TOKEN.exec(node);
+    if (only) return scope[only[1] as "param" | "cred"][only[2]!];
+    return fill(node, scope, (v) => v);
+  }
+  if (Array.isArray(node)) {
+    return node.map((item) => fillJson(item, scope)).filter((item) => item !== undefined);
+  }
+  if (node && typeof node === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(node)) {
+      const filled = fillJson(value, scope);
+      if (filled !== undefined) out[key] = filled;
+    }
+    return out;
+  }
+  return node;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function assertHeader(name: string, value: string): void {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: bloqueia injeção de cabeçalho.
+  if (!/^[A-Za-z0-9-]+$/.test(name) || /[\u0000-\u0008\u000a-\u001f\u007f]/.test(value)) {
+    throw new AppError("VALIDATION_ERROR", "A integração tem um cabeçalho inválido.");
+  }
+}
+
+function checkParam(def: IntegrationOperationParam, raw: unknown): unknown {
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  switch (def.type) {
+    case "number": {
+      const value = typeof raw === "number" ? raw : Number(scalar(raw).replace(",", "."));
+      if (!Number.isFinite(value)) throw new Error("Informe um número.");
+      return value;
+    }
+    case "boolean":
+      if (raw === true || raw === "true") return true;
+      if (raw === false || raw === "false") return false;
+      throw new Error("Informe sim ou não.");
+    case "json":
+      if (typeof raw === "object") return raw;
+      try {
+        return JSON.parse(scalar(raw)) as unknown;
+      } catch {
+        throw new Error("Informe um JSON válido.");
+      }
+    default: {
+      if (typeof raw === "object") throw new Error("Valor inválido.");
+      const value = scalar(raw).trim();
+      if (def.type === "date" && !DATE.test(value)) throw new Error("Informe a data (AAAA-MM-DD).");
+      if (def.type === "string" && value.length > 20_000)
+        throw new Error("O valor é longo demais.");
+      if (def.options?.length && !def.options.includes(value)) throw new Error("Opção inválida.");
+      if (def.pattern && !new RegExp(`^(?:${def.pattern})$`).test(value)) {
+        throw new Error(def.help ?? "Formato inválido.");
+      }
+      return value;
+    }
+  }
+}
+
+export function validateHubParams(operation: IntegrationOperation, input: HubParams): HubParams {
+  const issues: FieldIssue[] = [];
+  const out: HubParams = {};
+  const known = new Set(operation.params.map((p) => p.key));
+  for (const key of Object.keys(input)) {
+    if (!known.has(key)) issues.push({ path: key, message: "Campo desconhecido." });
+  }
+  for (const def of operation.params) {
+    try {
+      const value = checkParam(def, input[def.key] ?? def.default);
+      if (value !== undefined) out[def.key] = value;
+      else if (def.required) issues.push({ path: def.key, message: `Informe ${def.label}.` });
+    } catch (error) {
+      issues.push({ path: def.key, message: `${def.label}: ${(error as Error).message}` });
+    }
+  }
+  if (issues.length > 0) {
+    throw new AppError("VALIDATION_ERROR", issues[0]!.message, issues);
+  }
+  return out;
+}
+
+/** AAAAMMDDHHMMSS no horário de Brasília, formato de data-hora do MNI. */
+function brasiliaTimestamp(now = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+    timeStyle: "medium",
+  })
+    .format(now)
+    .replace(/\D/g, "");
+}
+
+export function buildHubRequest(call: HubCall): HubHttpRequest {
+  const scope: Scope = {
+    param: { sys_timestamp: brasiliaTimestamp(), ...call.params },
+    cred: call.credentials,
+  };
+  const base = assertSafeHubUrl(call.baseUrl);
+  const path = fill(call.operation.path, scope, encodeURIComponent);
+  if (path.split("/").some((part) => /^(?:\.|%2e){1,2}$/i.test(part))) {
+    throw new AppError("VALIDATION_ERROR", "O valor informado não pode ser usado no endereço.");
+  }
+  const url = new URL(`${base.origin}${base.pathname.replace(/\/$/, "")}${path}`);
+  if (url.origin !== base.origin) {
+    throw new AppError("VALIDATION_ERROR", "A operação sai do endereço base da integração.");
+  }
+  for (const source of [call.operation.query, call.auth.query]) {
+    for (const [key, template] of Object.entries(source ?? {})) {
+      const value = fillOrOmit(template, scope);
+      if (value !== undefined) url.searchParams.set(key, value);
+    }
+  }
+
+  const headers: Record<string, string> = {
+    accept: call.operation.response.format === "json" ? "application/json" : "*/*",
+    "user-agent": "VerasJuris/1.0 (+https://verasjuris.com)",
+  };
+  for (const source of [call.operation.headers, call.auth.headers]) {
+    for (const [key, template] of Object.entries(source ?? {})) {
+      const value = fillOrOmit(template, scope);
+      if (value === undefined) continue;
+      assertHeader(key, value);
+      headers[key.toLowerCase()] = value;
+    }
+  }
+  if (call.auth.type === "basic") {
+    const pair = `${call.credentials.username ?? ""}:${call.credentials.password ?? ""}`;
+    headers.authorization = `Basic ${Buffer.from(pair).toString("base64")}`;
+  }
+
+  let body: string | undefined;
+  if (call.operation.bodyType === "json" || call.operation.bodyType === "graphql") {
+    body = JSON.stringify(fillJson(call.operation.body ?? {}, scope));
+    headers["content-type"] ??= "application/json";
+  } else if (call.operation.bodyType === "form") {
+    const form = new URLSearchParams();
+    const filled = fillJson(call.operation.body ?? {}, scope) as Record<string, unknown>;
+    for (const [key, value] of Object.entries(filled)) form.set(key, scalar(value));
+    body = form.toString();
+    headers["content-type"] ??= "application/x-www-form-urlencoded";
+  } else if (call.operation.bodyType === "xml") {
+    body = fill(String(call.operation.body ?? ""), scope, escapeXml);
+    headers["content-type"] ??= "text/xml; charset=utf-8";
+  }
+
+  return {
+    method: call.operation.method,
+    url: url.toString(),
+    headers,
+    ...(body === undefined ? {} : { body }),
+    timeoutMs: call.timeoutMs,
+    ...(call.auth.clientCertificate && call.credentials.pfx_base64
+      ? {
+          clientCertificate: {
+            pfx: Buffer.from(call.credentials.pfx_base64, "base64"),
+            passphrase: call.credentials.pfx_password ?? "",
+          },
+        }
+      : {}),
+  };
+}
+
+export function readPath(data: unknown, path: string): unknown {
+  let node: unknown = data;
+  for (const part of path.split(".")) {
+    if (node === null || typeof node !== "object") return undefined;
+    node = (node as Record<string, unknown>)[part];
+  }
+  return node;
+}
+
+/** Primeira ocorrência da tag pelo nome local, em largura. */
+function findTag(data: unknown, tag: string): unknown {
+  const queue: unknown[] = [data];
+  while (queue.length > 0) {
+    const node = queue.shift();
+    if (!node || typeof node !== "object") continue;
+    if (!Array.isArray(node) && Object.hasOwn(node, tag)) {
+      return (node as Record<string, unknown>)[tag];
+    }
+    queue.push(...Object.values(node));
+  }
+  return undefined;
+}
+
+const xmlParser = new XMLParser({
+  removeNSPrefix: true,
+  ignoreAttributes: false,
+  attributeNamePrefix: "",
+  parseTagValue: false,
+  parseAttributeValue: false,
+  processEntities: true,
+});
+
+/** Respostas MTOM/XOP trazem o envelope dentro de um multipart. */
+function extractXml(body: string): string {
+  if (!body.startsWith("--")) return body;
+  const start = body.search(/<(?:\?xml|[A-Za-z0-9_-]+:Envelope)/);
+  const end = body.search(/<\/[A-Za-z0-9_-]+:Envelope>/);
+  if (start < 0 || end < 0) return body;
+  return body.slice(start, body.indexOf(">", end) + 1);
+}
+
+function failure(errorCode: string, message: string, httpStatus: number | null): HubOutcome {
+  return { status: "failed", httpStatus, message, errorCode, output: null, data: null };
+}
+
+export function interpretHubResponse(
+  operation: IntegrationOperation,
+  response: HubHttpResponse,
+): HubOutcome {
+  const { status } = response;
+  if (status >= 300 && status < 400) {
+    return failure(
+      "REDIRECT",
+      "O sistema externo redirecionou a chamada. Revise o endereço.",
+      status,
+    );
+  }
+  if (status === 401 || status === 403) {
+    return failure("AUTH_REJECTED", "O sistema externo recusou a credencial.", status);
+  }
+  if (status === 404)
+    return failure("NOT_FOUND", "O sistema externo não encontrou o registro.", status);
+  if (status === 402)
+    return failure("PAYMENT_REQUIRED", "Sem saldo no fornecedor externo.", status);
+  if (status === 429) {
+    return failure(
+      "RATE_LIMITED",
+      "O sistema externo limitou as consultas. Tente mais tarde.",
+      status,
+    );
+  }
+
+  let data: unknown = response.body;
+  try {
+    if (operation.response.format === "json") {
+      data = response.body.trim() === "" ? null : (JSON.parse(response.body) as unknown);
+    } else if (operation.response.format === "xml") {
+      data = xmlParser.parse(extractXml(response.body)) as unknown;
+    }
+  } catch {
+    data = undefined;
+  }
+
+  const xml = operation.response.format === "xml";
+  const pick = (path: string) =>
+    xml && !path.includes(".") ? findTag(data, path) : readPath(data, path);
+
+  if (xml) {
+    const fault = findTag(data, "Fault");
+    if (fault) {
+      const text = scalar(findTag(fault, "faultstring") ?? findTag(fault, "Text")).slice(0, 300);
+      return failure("SOAP_FAULT", text || "O sistema externo recusou a operação.", status);
+    }
+  }
+  if (status < 200 || status >= 300) {
+    // 5xx em operação com efeito externo não prova que nada aconteceu.
+    if (operation.mutating && status >= 500) return uncertain("HTTP_ERROR", status);
+    return failure("HTTP_ERROR", `O sistema externo respondeu com erro (${status}).`, status);
+  }
+  if (data === undefined) {
+    if (operation.mutating) return uncertain("INVALID_RESPONSE", status);
+    return failure("INVALID_RESPONSE", "O sistema externo devolveu uma resposta ilegível.", status);
+  }
+  if (operation.bodyType === "graphql") {
+    const message = readPath(data, "errors.0.message");
+    if (message) return failure("GRAPHQL_ERROR", scalar(message).slice(0, 300), status);
+  }
+
+  const { success } = operation.response;
+  if (success) {
+    const actual = pick(success.path);
+    if (scalar(actual) !== success.equals) {
+      if (actual === undefined && operation.mutating) return uncertain("UNCONFIRMED", status);
+      const detail = success.messagePath ? scalar(pick(success.messagePath)).slice(0, 300) : "";
+      return failure("REJECTED", detail || "O sistema externo não confirmou a operação.", status);
+    }
+  }
+
+  const output = operation.response.map
+    ? Object.fromEntries(
+        Object.entries(operation.response.map).map(([key, path]) => [key, pick(path) ?? null]),
+      )
+    : null;
+  const missing = (operation.response.requiredOutputs ?? []).some(
+    (key) => scalar(output?.[key]) === "",
+  );
+  if (missing) {
+    if (operation.mutating) return { ...uncertain("UNCONFIRMED", status), output, data };
+    return failure("INVALID_RESPONSE", "A resposta não trouxe os campos esperados.", status);
+  }
+  return { status: "succeeded", httpStatus: status, message: null, errorCode: null, output, data };
+}
+
+function uncertain(errorCode: string, httpStatus: number | null): HubOutcome {
+  return {
+    status: "uncertain",
+    httpStatus,
+    errorCode,
+    message:
+      "Não foi possível confirmar se a operação foi concluída. Confira no sistema oficial antes de repetir.",
+    output: null,
+    data: null,
+  };
+}
+
+async function resolveAccessToken(call: HubCall, transport: HubTransport): Promise<HubCredentials> {
+  const { auth, credentials } = call;
+  if (!auth.type.startsWith("oauth2")) return credentials;
+  const refresh = auth.type === "oauth2_refresh_token";
+  const form = new URLSearchParams({
+    grant_type: refresh ? "refresh_token" : "client_credentials",
+    client_id: credentials.client_id ?? "",
+    client_secret: credentials.client_secret ?? "",
+    ...(refresh ? { refresh_token: credentials.refresh_token ?? "" } : {}),
+    ...(auth.scope ? { scope: auth.scope } : {}),
+  });
+  const response = await transport({
+    method: "POST",
+    url: assertSafeHubUrl(auth.tokenUrl ?? "").toString(),
+    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+    body: form.toString(),
+    timeoutMs: call.timeoutMs,
+  });
+  let token: unknown;
+  try {
+    token = readPath(JSON.parse(response.body), "access_token");
+  } catch {
+    token = undefined;
+  }
+  if (response.status !== 200 || typeof token !== "string" || !token) {
+    throw new AppError(
+      "EXTERNAL_SERVICE_ERROR",
+      "O sistema externo não autorizou o acesso. Revise as credenciais.",
+    );
+  }
+  return { ...credentials, access_token: token };
+}
+
+/** Executa a operação uma única vez. Nunca lança por falha externa: devolve o desfecho. */
+export async function executeHubCall(
+  call: HubCall,
+  transport: HubTransport = secureHubTransport,
+): Promise<HubOutcome> {
+  let request: HubHttpRequest;
+  try {
+    const credentials = await resolveAccessToken(call, transport);
+    request = buildHubRequest({ ...call, credentials });
+  } catch (error) {
+    if (error instanceof AppError) return failure("NOT_SENT", error.message, null);
+    if (error instanceof HubTransportError) {
+      return failure("AUTH_UNAVAILABLE", "Não foi possível autenticar no sistema externo.", null);
+    }
+    throw error;
+  }
+  try {
+    return interpretHubResponse(call.operation, await transport(request));
+  } catch (error) {
+    if (!(error instanceof HubTransportError)) {
+      if (call.operation.mutating) return uncertain("NETWORK", null);
+      return failure("NETWORK", "Não foi possível falar com o sistema externo.", null);
+    }
+    if (error.reason === "blocked_address") {
+      return failure("BLOCKED_ADDRESS", "O endereço da integração não é público.", null);
+    }
+    if (call.operation.mutating && error.sent) return uncertain("NETWORK", null);
+    if (error.reason === "timeout") {
+      return failure("TIMEOUT", "O sistema externo demorou demais para responder.", null);
+    }
+    if (error.reason === "too_large") {
+      return failure("TOO_LARGE", "A resposta é grande demais. Restrinja a consulta.", null);
+    }
+    return failure("NETWORK", "Não foi possível falar com o sistema externo.", null);
+  }
+}

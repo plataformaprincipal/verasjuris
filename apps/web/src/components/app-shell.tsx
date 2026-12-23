@@ -22,6 +22,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu as MenuIcon,
+  Plug,
   ScrollText,
   Shield,
   SlidersHorizontal,
@@ -74,6 +75,7 @@ type NavItem = {
     | "intimacoes"
     | "inpi"
     | "procedimentos"
+    | "integracoes"
     | "ia"
     | "configuracoes-ia"
     | "oportunidades"
@@ -111,6 +113,7 @@ const icons = {
   intimacoes: Inbox,
   inpi: Tags,
   procedimentos: Scale,
+  integracoes: Plug,
   crm: Handshake,
   leads: ContactRound,
   clientes: UsersRound,

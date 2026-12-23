@@ -58,6 +58,7 @@ export * from "./assistant.js";
 export * from "./institutional.js";
 export * from "./court-communications.js";
 export * from "./inpi.js";
+export * from "./integration-hub.js";
 /** Reexport legado `legalCases` — ver matters.ts. */
 export { legalCases, legalCasesRelations } from "./cases.js";
 
@@ -1195,6 +1196,15 @@ import {
   inpiMonitoredProcessesRelations,
   inpiRpiRuns,
 } from "./inpi.js";
+import {
+  hubConnectors,
+  hubConnections,
+  hubRequests,
+  hubExecutions,
+  hubResponseCache,
+  hubWebhooks,
+  hubWebhookEvents,
+} from "./integration-hub.js";
 export const schema = {
   users,
   profiles,
@@ -2218,4 +2228,11 @@ export const schema = {
   inpiDispatchesRelations,
   inpiRpiRuns,
   benefitChecklists,
+  hubConnectors,
+  hubConnections,
+  hubRequests,
+  hubExecutions,
+  hubResponseCache,
+  hubWebhooks,
+  hubWebhookEvents,
 };
