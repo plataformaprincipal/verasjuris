@@ -7,7 +7,7 @@ export type HubHttpRequest = {
   method: string;
   url: string;
   headers: Record<string, string>;
-  body?: string;
+  body?: string | Buffer;
   timeoutMs: number;
   clientCertificate?: { pfx: Buffer; passphrase: string };
 };

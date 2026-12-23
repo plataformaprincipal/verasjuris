@@ -31,7 +31,8 @@ Só operações com teste aprovado são liberadas. Mudar endereço, autenticaç�
 ## Segurança
 
 - Credenciais, cache, comprovantes e eventos cifrados com `APP_ENCRYPTION_KEY` (AES-256-GCM) ou KMS. Sem chave, nada é salvo.
-- **Trocar ou perder `APP_ENCRYPTION_KEY` torna ilegível tudo o que foi cifrado.**
+- Com `APP_ENCRYPTION_KEY_SOURCE=env+vault`, a chave efetiva combina `APP_ENCRYPTION_KEY` com o segredo `verasjuris_app_encryption_key` do Supabase Vault. Uma parte sem a outra não decifra nada. Se o cofre falhar, a API registra o erro e não grava credenciais.
+- **Trocar ou perder qualquer parte da chave torna ilegível tudo o que foi cifrado.**
 - Só HTTPS para endereços públicos, validado na resolução usada pela conexão; sem redirecionamentos.
 - O Admin vê metadados de uso, nunca parâmetros ou respostas.
 - Conector personalizado só existe para a organização que pediu.
@@ -47,9 +48,27 @@ Só operações com teste aprovado são liberadas. Mudar endereço, autenticaç�
 
 O atesto só é aceito se `peticionar` já foi aprovado em teste e se há consulta aprovada no endereço atual. O protocolo só é confirmado quando o tribunal devolve o número. O PDF precisa chegar assinado. Petição inicial não é coberta.
 
+### Tela Peticionar (`/app/peticionar`)
+
+1. O rascunho (inicial ou intercorrente) guarda dados e referências aos PDFs. Nada é enviado.
+2. Só quem tem OAB no perfil profissional autoriza. O nome e a OAB ficam registrados.
+3. O certificado A1 ICP-Brasil assina petição e anexos na hora e não é armazenado. Sem certificado, todos os PDFs precisam já vir assinados (A3).
+4. Resposta perdida vira "uncertain": não há reenvio automático, porque o tribunal pode ter recebido.
+5. Recibo e andamento são consultados por clique.
+
+O endereço MNI e as credenciais são por tribunal: duplique o conector-base e homologue cada um.
+
+## Importação documental
+
+Vale para os sistemas sem API liberada. O usuário envia o arquivo e a leitura é local, sem IA nem chamada externa: tipo do documento, CPF, CNPJ, número CNJ (com dígito verificador), datas, valores e vínculos do CNIS. PDF digitalizado sem texto retorna `needs_ocr`.
+
+## Homologação das públicas
+
+Em `/admin/integracoes`, "Testar e ativar todas" faz uma consulta real por operação das APIs públicas gratuitas e só ativa as que devolverem o dado esperado. As demais ficam como estão, com o motivo.
+
 ## Limites do motor
 
-REST, GraphQL, SOAP e formulário. Autenticação por cabeçalho, query, Basic, OAuth2 (client credentials e refresh token) e certificado A1. Não cobre upload multipart, o botão "Conectar com Google/Microsoft" (o refresh token é informado manualmente) nem certificado A3.
+REST, GraphQL, SOAP e formulário. Autenticação por cabeçalho, query, Basic, OAuth2 (client credentials e refresh token) e certificado A1. Aceita corpo multipart e binário (Drive, OneDrive, Autentique). Não cobre o botão "Conectar com Google/Microsoft" (o refresh token é informado manualmente) nem certificado A3.
 
 ## Solicitações personalizadas
 

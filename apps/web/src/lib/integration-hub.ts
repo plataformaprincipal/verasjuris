@@ -7,6 +7,8 @@ import type {
   IntegrationCredentialField,
   IntegrationCredentialScope,
   IntegrationExecutionStatus,
+  IntegrationFilingKind,
+  IntegrationFilingStatus,
   IntegrationModule,
   IntegrationOperation,
   IntegrationOperationParam,
@@ -174,6 +176,82 @@ export type HubUsage = {
   recent: HubExecutionRow[];
 };
 
+export type HubFiling = {
+  id: string;
+  kind: IntegrationFilingKind;
+  status: IntegrationFilingStatus;
+  title: string;
+  connectorName: string;
+  processNumber: string | null;
+  attachments: number;
+  message: string | null;
+  protocol: string | null;
+  protocolledAt: string | null;
+  hasReceipt: boolean;
+  authorization: {
+    name: string;
+    oab: string;
+    signature: "a1" | "pre_signed";
+    certificate: string | null;
+  } | null;
+  authorizedAt: string | null;
+  movements: Array<{ at: string | null; description: string }>;
+  lastTrackedAt: string | null;
+  createdAt: string;
+};
+
+export type HubImportResult = {
+  status: "processed" | "needs_ocr" | "unreadable";
+  kind: { key: string; label: string; confidence: "high" | "medium" } | null;
+  matchesSource: boolean | null;
+  pageCount: number | null;
+  fields: {
+    cpfs: string[];
+    cnpjs: string[];
+    processNumbers: string[];
+    dates: string[];
+    amountsCents: number[];
+    issuedAt: string | null;
+    validationCode: string | null;
+  };
+  employment: Array<{ employer: string; cnpj: string | null; start: string; end: string | null }>;
+  warnings: string[];
+};
+
+export type HubImport = {
+  id: string;
+  documentId: string;
+  title?: string;
+  createdAt: string;
+  result: HubImportResult | null;
+};
+
+export type HubHomologationReport = {
+  items: Array<{
+    key: string;
+    name: string;
+    result: "activated" | "already_active" | "failed" | "needs_credential";
+    detail: string;
+  }>;
+};
+
+export const formatProcessNumber = (value: string) =>
+  value.length === 20
+    ? value.replace(/^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$/, "$1-$2.$3.$4.$5.$6")
+    : value;
+
+export const formatDay = (iso: string) => iso.split("-").reverse().join("/");
+
+/** Lê um arquivo local como Base64, sem o prefixo do data URL. */
+export function readBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.readAsDataURL(file);
+  });
+}
+
 async function api<T>(path: string, method = "GET", body?: unknown): Promise<T | ApiFailure> {
   let response: Response;
   try {
@@ -264,6 +342,23 @@ export const hub = {
     }),
   removeCredentials: (orgId: string, key: string) =>
     api<{ connected: boolean }>(org(orgId, `/connectors/${key}/credentials`), "DELETE"),
+  imports: (orgId: string, key: string) =>
+    api<{ items: HubImport[] }>(org(orgId, `/connectors/${key}/imports`)),
+  importDocument: (orgId: string, key: string, documentId: string) =>
+    api<{ import: HubImport }>(org(orgId, `/connectors/${key}/imports`), "POST", { documentId }),
+  filings: (orgId: string) =>
+    api<{ lawyer: { name: string; oab: string } | null; items: HubFiling[] }>(
+      org(orgId, "/filings"),
+    ),
+  createFiling: (orgId: string, body: unknown) =>
+    api<{ filing: HubFiling }>(org(orgId, "/filings"), "POST", body),
+  sendFiling: (orgId: string, id: string, body: unknown) =>
+    api<{ filing: HubFiling }>(org(orgId, `/filings/${id}/send`), "POST", body),
+  trackFiling: (orgId: string, id: string, body: unknown) =>
+    api<{ filing: HubFiling }>(org(orgId, `/filings/${id}/track`), "POST", body),
+  deleteFiling: (orgId: string, id: string) =>
+    api<{ deleted: boolean }>(org(orgId, `/filings/${id}`), "DELETE"),
+  receiptUrl: (orgId: string, id: string) => `/api/v1${org(orgId, `/filings/${id}/receipt`)}`,
   executions: (orgId: string) => api<{ items: HubExecutionRow[] }>(org(orgId, "/executions")),
   requests: (orgId: string) => api<{ items: HubRequest[] }>(org(orgId, "/requests")),
   createRequest: (orgId: string, body: unknown) =>
@@ -305,6 +400,7 @@ export const hubAdmin = {
   removeCredentials: (key: string) => api<One>(root(`/connectors/${key}/credentials`), "DELETE"),
   test: (key: string, operation: string, body: unknown) =>
     api<HubTestResult>(root(`/connectors/${key}/operations/${operation}/test`), "POST", body),
+  homologatePublic: () => api<HubHomologationReport>(root("/homologate-public"), "POST", {}),
   usage: () => api<HubUsage>(root("/usage")),
   requests: () => api<{ items: HubRequest[] }>(root("/requests")),
   review: (id: string, body: unknown) =>

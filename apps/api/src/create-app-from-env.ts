@@ -14,6 +14,7 @@ import { assertReferenceData, createDatabase } from "@verasjuris/database";
 import { createEmailProviderFromEnv } from "@verasjuris/email";
 import { createMalwareScanner, createStorageProvider } from "@verasjuris/storage";
 import type { FastifyInstance } from "fastify";
+import { resolveAppEncryptionKey } from "./app-encryption-key.js";
 import { buildApp } from "./app.js";
 
 export type AppFromEnv = {
@@ -52,8 +53,13 @@ export async function createAppFromEnv(
       : new Error("A API não iniciou porque o banco não tem os papéis de referência.");
   }
 
+  const appEncryptionKey = await resolveAppEncryptionKey(database.db, envSource, (message) =>
+    logger.error(message),
+  );
+
   const app = await buildApp({
     db: database.db,
+    appEncryptionKey,
     logger,
     webOrigin: env.WEB_ORIGIN,
     isProduction: env.NODE_ENV === "production",

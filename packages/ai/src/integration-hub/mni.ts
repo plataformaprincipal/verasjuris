@@ -27,13 +27,81 @@ const processNumber: IntegrationOperationParam = {
   help: "Informe os 20 dígitos do número CNJ, sem pontos ou traços.",
 };
 
-const documentXml = (key: string, type: string, description: string) =>
-  `<tip:documento tipoDocumento="${type}" descricao="${description}"` +
-  ` mimetype="{{param.${key}_mime}}" nivelSigilo="0">` +
-  `<int:conteudo>{{param.${key}}}</int:conteudo></tip:documento>`;
+const petitionXml =
+  `<tip:documento tipoDocumento="{{param.tipo_peticao}}" descricao="{{param.descricao}}"` +
+  ` mimetype="{{param.peticao_mime}}" nivelSigilo="0">` +
+  `<int:conteudo>{{param.peticao}}</int:conteudo></tip:documento>` +
+  `{{#each param.anexos}}<tip:documento tipoDocumento="{{param.tipo_anexo}}"` +
+  ` descricao="{{item.name}}" mimetype="{{item.mime}}" nivelSigilo="0">` +
+  `<int:conteudo>{{item.base64}}</int:conteudo></tip:documento>{{/each}}`;
 
-const attachmentXml = (key: string) =>
-  `{{#param.${key}}}${documentXml(key, "{{param.tipo_anexo}}", `{{param.${key}_name}}`)}{{/param.${key}}}`;
+const partyXml = (list: "autores" | "reus", pole: "AT" | "PA") =>
+  `<int:polo polo="${pole}">{{#each param.${list}}}` +
+  `<int:parte assistenciaJudiciaria="${pole === "AT" ? "{{param.justica_gratuita}}" : "false"}" intimacaoPendente="0">` +
+  `<int:pessoa nome="{{item.nome}}" sexo="{{item.sexo}}" tipoPessoa="{{item.tipoPessoa}}"` +
+  `{{#item.nascimento}} dataNascimento="{{item.nascimento}}"{{/item.nascimento}}` +
+  `{{#item.documento}} numeroDocumentoPrincipal="{{item.documento}}"{{/item.documento}}>` +
+  `{{#item.documento}}<int:documento codigoDocumento="{{item.documento}}"` +
+  ` emissorDocumento="Ministério da Fazenda" tipoDocumento="CMF" nome="{{item.nome}}"/>{{/item.documento}}` +
+  `{{#item.cep}}<int:endereco cep="{{item.cep}}"><int:logradouro>{{item.logradouro}}</int:logradouro>` +
+  `<int:numero>{{item.numero}}</int:numero><int:bairro>{{item.bairro}}</int:bairro>` +
+  `<int:cidade>{{item.cidade}}</int:cidade><int:estado>{{item.estado}}</int:estado></int:endereco>{{/item.cep}}` +
+  `</int:pessoa>` +
+  (pole === "AT"
+    ? `<int:advogado nome="{{param.advogado_nome}}" inscricao="{{param.advogado_oab}}"` +
+      ` numeroDocumentoPrincipal="{{cred.login}}" intimacao="true" tipoRepresentante="A"/>`
+    : "") +
+  `</int:parte>{{/each}}</int:polo>`;
+
+const petitionParams: IntegrationOperationParam[] = [
+  {
+    key: "tipo_peticao",
+    label: "Código do tipo de petição",
+    type: "string",
+    required: true,
+    pattern: "\\d{1,12}",
+    help: "Código numérico aceito pelo tribunal para este tipo de documento.",
+  },
+  { key: "descricao", label: "Descrição da petição", type: "string", required: true },
+  {
+    key: "peticao",
+    label: "Petição assinada (PDF)",
+    type: "document",
+    required: true,
+    help: "Assinada com o certificado ICP-Brasil do advogado.",
+  },
+  {
+    key: "tipo_anexo",
+    label: "Código do tipo de anexo",
+    type: "string",
+    required: false,
+    pattern: "\\d{1,12}",
+    help: "Obrigatório quando houver anexos.",
+  },
+  { key: "anexos", label: "Anexos", type: "documents", required: false },
+];
+
+const filingResponse: IntegrationOperation["response"] = {
+  format: "xml",
+  success: { path: "sucesso", equals: "true", messagePath: "mensagem" },
+  map: {
+    protocolo: "protocoloRecebimento",
+    data_operacao: "dataOperacao",
+    mensagem: "mensagem",
+    recibo: "recibo",
+    parametros: "parametro",
+  },
+  requiredOutputs: ["protocolo"],
+};
+
+const code = (key: string, label: string, required = true): IntegrationOperationParam => ({
+  key,
+  label,
+  type: "string",
+  required,
+  pattern: "\\d{1,12}",
+  help: "Código numérico da tabela do CNJ ou do tribunal.",
+});
 
 export const MNI_AUTH: IntegrationAuthConfig = {
   type: "static",
@@ -98,51 +166,76 @@ export const MNI_OPERATIONS: IntegrationOperation[] = [
         `<tip:idManifestante>{{cred.login}}</tip:idManifestante>` +
         `<tip:senhaManifestante>{{cred.senha}}</tip:senhaManifestante>` +
         `<tip:numeroProcesso>{{param.numero}}</tip:numeroProcesso>` +
-        documentXml("peticao", "{{param.tipo_peticao}}", "{{param.descricao}}") +
-        ["anexo1", "anexo2", "anexo3"].map(attachmentXml).join("") +
+        petitionXml +
+        `<tip:dataEnvio>{{param.sys_timestamp}}</tip:dataEnvio>` +
+        `</ser:entregarManifestacaoProcessual>`,
+    ),
+    params: [processNumber, ...petitionParams],
+    mutating: true,
+    response: filingResponse,
+  },
+  {
+    key: "peticao_inicial",
+    name: "Protocolar petição inicial",
+    description:
+      "Distribui um novo processo no tribunal. É um ato processual e não pode ser desfeito aqui.",
+    method: "POST",
+    path: "",
+    headers: { SOAPAction: '""' },
+    bodyType: "xml",
+    body: envelope(
+      `<ser:entregarManifestacaoProcessual>` +
+        `<tip:idManifestante>{{cred.login}}</tip:idManifestante>` +
+        `<tip:senhaManifestante>{{cred.senha}}</tip:senhaManifestante>` +
+        `<tip:dadosBasicos classeProcessual="{{param.classe}}" codigoLocalidade="{{param.localidade}}"` +
+        ` nivelSigilo="{{param.sigilo}}"{{#param.competencia}} competencia="{{param.competencia}}"{{/param.competencia}}>` +
+        partyXml("autores", "AT") +
+        partyXml("reus", "PA") +
+        `<int:assunto principal="true"><int:codigoNacional>{{param.assunto}}</int:codigoNacional></int:assunto>` +
+        `{{#each param.outros_assuntos}}<int:assunto principal="false">` +
+        `<int:codigoNacional>{{item.codigo}}</int:codigoNacional></int:assunto>{{/each}}` +
+        `<int:valorCausa>{{param.valor_causa}}</int:valorCausa>` +
+        `</tip:dadosBasicos>` +
+        petitionXml +
         `<tip:dataEnvio>{{param.sys_timestamp}}</tip:dataEnvio>` +
         `</ser:entregarManifestacaoProcessual>`,
     ),
     params: [
-      processNumber,
+      code("classe", "Classe processual"),
+      code("assunto", "Assunto principal"),
+      { key: "outros_assuntos", label: "Outros assuntos (JSON)", type: "json", required: false },
+      code("localidade", "Comarca ou localidade"),
+      code("competencia", "Competência", false),
       {
-        key: "tipo_peticao",
-        label: "Código do tipo de petição",
-        type: "string",
-        required: true,
-        pattern: "\\d{1,8}",
-        help: "Código numérico aceito pelo tribunal para este tipo de documento.",
-      },
-      { key: "descricao", label: "Descrição da petição", type: "string", required: true },
-      {
-        key: "peticao",
-        label: "Petição assinada (PDF)",
-        type: "document",
-        required: true,
-        help: "O PDF já precisa estar assinado com o certificado ICP-Brasil do advogado.",
-      },
-      {
-        key: "tipo_anexo",
-        label: "Código do tipo de anexo",
+        key: "sigilo",
+        label: "Nível de sigilo",
         type: "string",
         required: false,
-        pattern: "\\d{1,8}",
-        help: "Obrigatório quando houver anexos.",
+        default: "0",
+        options: ["0", "1", "2", "3", "4", "5"],
       },
-      { key: "anexo1", label: "Anexo 1", type: "document", required: false },
-      { key: "anexo2", label: "Anexo 2", type: "document", required: false },
-      { key: "anexo3", label: "Anexo 3", type: "document", required: false },
+      {
+        key: "justica_gratuita",
+        label: "Pede justiça gratuita",
+        type: "boolean",
+        required: false,
+        default: "false",
+      },
+      {
+        key: "valor_causa",
+        label: "Valor da causa",
+        type: "string",
+        required: true,
+        pattern: "\\d{1,12}\\.\\d{2}",
+        help: "Use ponto nos centavos, como 1500.00.",
+      },
+      { key: "autores", label: "Autores (JSON)", type: "json", required: true },
+      { key: "reus", label: "Réus (JSON)", type: "json", required: true },
+      { key: "advogado_nome", label: "Nome do advogado", type: "string", required: true },
+      { key: "advogado_oab", label: "OAB do advogado", type: "string", required: true },
+      ...petitionParams,
     ],
     mutating: true,
-    response: {
-      format: "xml",
-      success: { path: "sucesso", equals: "true", messagePath: "mensagem" },
-      map: {
-        protocolo: "protocoloRecebimento",
-        data_operacao: "dataOperacao",
-        mensagem: "mensagem",
-      },
-      requiredOutputs: ["protocolo"],
-    },
+    response: filingResponse,
   },
 ];

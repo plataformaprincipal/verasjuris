@@ -22,12 +22,14 @@ import { requirePlatformPermission } from "../platform-admin/authorize.js";
 import {
   checkCredentials,
   findConnection,
+  findPlatformConnection,
   isCallable,
   loadConnector,
   loadConnectorForOrganization,
   missingConfiguration,
   openSecret,
   sealSecret,
+  stableJson,
   type HubConnector,
   type HubContext,
 } from "./context.js";
@@ -61,16 +63,12 @@ function requireLiveCalls(ctx: HubContext): void {
   }
 }
 
-function stableJson(value: unknown): string {
-  return JSON.stringify(value, (_key, node: unknown) =>
-    node && typeof node === "object" && !Array.isArray(node)
-      ? Object.fromEntries(Object.entries(node).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : node,
-  );
-}
+export type HubFile = { base64: string; mime: string; name: string };
+/** Ajuste do arquivo logo antes do envio (ex.: assinatura digital). */
+export type FileTransform = (file: HubFile) => Promise<HubFile>;
 
-/** Troca o ID do documento pelo conteúdo, respeitando a permissão de quem pediu. */
-async function attachDocuments(
+/** Troca IDs de documentos pelo conteúdo, respeitando a permissão de quem pediu. */
+async function loadDocuments(
   ctx: HubContext,
   account: SessionAccount,
   organizationId: string,
@@ -79,15 +77,16 @@ async function attachDocuments(
 ): Promise<HubParams> {
   const out = { ...params };
   let total = 0;
-  for (const def of operation.params) {
-    const documentId = params[def.key];
-    if (def.type !== "document" || typeof documentId !== "string") continue;
-    if (!ctx.deps.storage) {
+  const load = async (documentId: string): Promise<HubFile> => {
+    if (!UUID.test(documentId)) {
+      throw new AppError("VALIDATION_ERROR", "Escolha um documento do VerasJuris.");
+    }
+    if (!ctx.deps.storage || !ctx.deps.malwareScanner) {
       throw new AppError("NOT_CONFIGURED", "O armazenamento de documentos não está configurado.");
     }
     const file = await getDocumentDownloadStream(ctx.db, account, organizationId, documentId, {
       storage: ctx.deps.storage,
-      malwareScanner: ctx.deps.malwareScanner!,
+      malwareScanner: ctx.deps.malwareScanner,
       maxUploadBytes: ctx.deps.documentMaxUploadBytes ?? MAX_DOCUMENT_BYTES,
     });
     const chunks: Buffer[] = [];
@@ -99,9 +98,51 @@ async function attachDocuments(
       }
       chunks.push(buffer);
     }
-    out[def.key] = Buffer.concat(chunks).toString("base64");
-    out[`${def.key}_mime`] = file.contentType;
-    out[`${def.key}_name`] = file.filename;
+    return {
+      base64: Buffer.concat(chunks).toString("base64"),
+      mime: file.contentType,
+      name: file.filename,
+    };
+  };
+  for (const def of operation.params) {
+    const value = params[def.key];
+    if (def.type === "document" && typeof value === "string") {
+      setFile(out, def.key, await load(value));
+    } else if (def.type === "documents" && Array.isArray(value)) {
+      const files: HubFile[] = [];
+      for (const documentId of value) files.push(await load(String(documentId)));
+      out[def.key] = files;
+    }
+  }
+  return out;
+}
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function setFile(params: HubParams, key: string, file: HubFile): void {
+  params[key] = file.base64;
+  params[`${key}_mime`] = file.mime;
+  params[`${key}_name`] = file.name;
+}
+
+async function transformDocuments(
+  operation: IntegrationOperation,
+  params: HubParams,
+  transform: FileTransform,
+): Promise<HubParams> {
+  const out = { ...params };
+  for (const def of operation.params) {
+    const value = params[def.key];
+    if (def.type === "document" && typeof value === "string") {
+      const file = {
+        base64: value,
+        mime: String(params[`${def.key}_mime`]),
+        name: String(params[`${def.key}_name`]),
+      };
+      setFile(out, def.key, await transform(file));
+    } else if (def.type === "documents" && Array.isArray(value)) {
+      out[def.key] = await Promise.all((value as HubFile[]).map(transform));
+    }
   }
   return out;
 }
@@ -209,6 +250,14 @@ async function moveCredits(
     .where(eq(jurisWorkCreditBalances.id, balance.id));
 }
 
+/** Recibos em Base64 não vão para listas: são grandes e têm download próprio. */
+export function withoutFiles(output: Record<string, unknown> | null) {
+  if (!output) return null;
+  return Object.fromEntries(
+    Object.entries(output).filter(([, value]) => typeof value !== "string" || value.length < 2_000),
+  );
+}
+
 export function serializeExecution(row: Execution) {
   return {
     id: row.id,
@@ -258,6 +307,7 @@ export async function executeForOrganization(
   operationKey: string,
   input: ExecuteInput,
   meta: RequestMeta,
+  transform?: FileTransform,
 ) {
   requireOrganizationPermission(account, organizationId, "integration.manage");
   const userId = account.user.id;
@@ -277,14 +327,14 @@ export async function executeForOrganization(
     throw new AppError("VALIDATION_ERROR", "Informe a chave de idempotência desta operação.");
   }
 
-  const params = await attachDocuments(
+  const originals = await loadDocuments(
     ctx,
     account,
     organizationId,
     operation,
     validateHubParams(operation, input.params),
   );
-  const requestHash = ctx.hash(`${connector.id}:${operation.key}:${stableJson(params)}`);
+  const requestHash = ctx.hash(`${connector.id}:${operation.key}:${stableJson(originals)}`);
 
   if (input.idempotencyKey) {
     const previous = await ctx.db.query.hubExecutions.findFirst({
@@ -361,6 +411,8 @@ export async function executeForOrganization(
       (!operation.mutating || input.confirm.externalEffect);
     if (!ok) throw confirmationError(connector, operation, credits, priceCents);
   }
+  // A repetição é detectada pelo documento original: a assinatura muda a cada vez.
+  const params = transform ? await transformDocuments(operation, originals, transform) : originals;
   // O resultado de um ato externo é guardado cifrado: sem chave, nem começa.
   if (operation.mutating) await sealSecret(ctx, {});
 
@@ -442,7 +494,7 @@ async function resolveCredentials(
     if (own) return { credentials: await openSecret(ctx, own.secretReference), own: true };
   }
   if (connector.credentialScope !== "organization") {
-    const platform = await findConnection(ctx.db, connector.id, null);
+    const platform = await findPlatformConnection(ctx.db, connector);
     if (platform) {
       return { credentials: await openSecret(ctx, platform.secretReference), own: false };
     }
@@ -665,11 +717,13 @@ export async function testOperation(
   operationKey: string,
   input: TestInput,
   meta: RequestMeta,
+  /** Prova extra do conteúdo; sem ela, uma resposta vazia não conta como teste aprovado. */
+  proves?: (outcome: HubOutcome) => boolean,
 ) {
   requirePlatformPermission(account, "platform.integrations.manage");
   const connector = await loadConnector(ctx.db, connectorKey);
   const operation = findOperation(connector, operationKey);
-  const platform = await findConnection(ctx.db, connector.id, null);
+  const platform = await findPlatformConnection(ctx.db, connector);
   const missing = missingConfiguration(connector, Boolean(platform || input.credentials));
   if (!isCallable(connector) || missing.length > 0) {
     throw new AppError("CONFLICT", `Falta configurar: ${missing.join(", ") || "modo de API"}.`);
@@ -692,15 +746,17 @@ export async function testOperation(
   }
 
   const raw: Record<string, unknown> = { ...input.params };
-  for (const [key, file] of Object.entries(input.documents)) raw[key] = file.base64;
+  for (const [key, file] of Object.entries(input.documents)) {
+    const list = operation.params.find((item) => item.key === key)?.type === "documents";
+    raw[key] = list ? [file] : file.base64;
+  }
   const params = validateHubParams(operation, raw);
   for (const [key, file] of Object.entries(input.documents)) {
-    params[`${key}_mime`] = file.mime;
-    params[`${key}_name`] = file.name;
+    if (typeof params[key] === "string") setFile(params, key, file);
   }
 
   const startedAt = new Date();
-  const outcome = await executeHubCall(
+  let outcome = await executeHubCall(
     {
       baseUrl: connector.baseUrl!,
       auth: connector.auth,
@@ -711,6 +767,14 @@ export async function testOperation(
     },
     ctx.transport,
   );
+  if (outcome.status === "succeeded" && proves && !proves(outcome)) {
+    outcome = {
+      ...outcome,
+      status: "failed",
+      errorCode: "EMPTY_SAMPLE",
+      message: "O sistema respondeu, mas sem os dados esperados na consulta de prova.",
+    };
+  }
   const finishedAt = new Date();
   await ctx.db.insert(hubExecutions).values({
     connectorId: connector.id,

@@ -102,7 +102,8 @@ export function ParamFields({
     const set = (next: string) => onChange({ ...values, [param.key]: next });
     const describedBy = param.help ? `${id}-hint` : undefined;
     let control: ReactNode;
-    if (param.type === "document") control = renderDocument(param, id);
+    if (param.type === "document" || param.type === "documents")
+      control = renderDocument(param, id);
     else if (param.type === "boolean" || param.options?.length) {
       const options =
         param.type === "boolean"

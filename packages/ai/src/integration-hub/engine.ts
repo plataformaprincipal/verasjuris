@@ -5,6 +5,7 @@ import {
   type IntegrationOperation,
   type IntegrationOperationParam,
 } from "@verasjuris/types";
+import { randomUUID } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
 import {
   assertSafeHubUrl,
@@ -57,6 +58,39 @@ function scalar(value: unknown): string {
 
 const SECTION = /\{\{#param\.([A-Za-z][A-Za-z0-9_]*)\}\}([\s\S]*?)\{\{\/param\.\1\}\}/g;
 
+const EACH = /\{\{#each param\.([A-Za-z][A-Za-z0-9_]*)\}\}([\s\S]*?)\{\{\/each\}\}/g;
+const ITEM_SECTION = /\{\{#item\.([A-Za-z][A-Za-z0-9_]*)\}\}([\s\S]*?)\{\{\/item\.\1\}\}/g;
+const ITEM = /\{\{\s*item\.([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g;
+
+/** Repete o trecho para cada item da lista; `{{item.x}}` lê o campo do item. */
+function expandLists(template: string, scope: Scope, encode: (value: string) => string): string {
+  const parts: string[] = [];
+  let last = 0;
+  for (const match of template.matchAll(EACH)) {
+    parts.push(fill(template.slice(last, match.index), scope, encode));
+    const list = scope.param[match[1]!];
+    // Trechos externos à lista (ex.: tipo do anexo) são resolvidos antes dos itens.
+    const inner = match[2]!;
+    for (const raw of Array.isArray(list) ? list : []) {
+      const item = (raw ?? {}) as Record<string, unknown>;
+      const visible = inner.replace(ITEM_SECTION, (_m, key: string, block: string) =>
+        scalar(item[key]) === "" ? "" : block,
+      );
+      parts.push(
+        visible
+          .split(ITEM)
+          .map((piece, index) =>
+            index % 2 === 0 ? fill(piece, scope, encode) : encode(scalar(item[piece])),
+          )
+          .join(""),
+      );
+    }
+    last = match.index + match[0].length;
+  }
+  parts.push(fill(template.slice(last), scope, encode));
+  return parts.join("");
+}
+
 /** `{{#param.x}}…{{/param.x}}` só entra na mensagem quando x foi informado. */
 function fill(template: string, scope: Scope, encode: (value: string) => string): string {
   const visible = template.replace(SECTION, (_match, key: string, inner: string) =>
@@ -105,7 +139,7 @@ function escapeXml(value: string): string {
 
 function assertHeader(name: string, value: string): void {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: bloqueia injeção de cabeçalho.
-  if (!/^[A-Za-z0-9-]+$/.test(name) || /[\u0000-\u0008\u000a-\u001f\u007f]/.test(value)) {
+  if (!/^[A-Za-z0-9_-]+$/.test(name) || /[\u0000-\u0008\u000a-\u001f\u007f]/.test(value)) {
     throw new AppError("VALIDATION_ERROR", "A integração tem um cabeçalho inválido.");
   }
 }
@@ -122,6 +156,9 @@ function checkParam(def: IntegrationOperationParam, raw: unknown): unknown {
       if (raw === true || raw === "true") return true;
       if (raw === false || raw === "false") return false;
       throw new Error("Informe sim ou não.");
+    case "documents":
+      if (!Array.isArray(raw)) throw new Error("Informe uma lista de documentos.");
+      return raw.length > 0 ? raw : undefined;
     case "json":
       if (typeof raw === "object") return raw;
       try {
@@ -215,7 +252,7 @@ export function buildHubRequest(call: HubCall): HubHttpRequest {
     headers.authorization = `Basic ${Buffer.from(pair).toString("base64")}`;
   }
 
-  let body: string | undefined;
+  let body: string | Buffer | undefined;
   if (call.operation.bodyType === "json" || call.operation.bodyType === "graphql") {
     body = JSON.stringify(fillJson(call.operation.body ?? {}, scope));
     headers["content-type"] ??= "application/json";
@@ -226,8 +263,16 @@ export function buildHubRequest(call: HubCall): HubHttpRequest {
     body = form.toString();
     headers["content-type"] ??= "application/x-www-form-urlencoded";
   } else if (call.operation.bodyType === "xml") {
-    body = fill(String(call.operation.body ?? ""), scope, escapeXml);
+    body = expandLists(String(call.operation.body ?? ""), scope, escapeXml);
     headers["content-type"] ??= "text/xml; charset=utf-8";
+  } else if (call.operation.bodyType === "binary") {
+    const key = String(call.operation.body ?? "");
+    body = Buffer.from(scalar(call.params[key]), "base64");
+    headers["content-type"] = scalar(call.params[`${key}_mime`]) || "application/octet-stream";
+  } else if (call.operation.bodyType === "multipart") {
+    const boundary = `verasjuris-${randomUUID()}`;
+    body = multipart((call.operation.body ?? {}) as Record<string, unknown>, scope, boundary);
+    headers["content-type"] = `multipart/form-data; boundary=${boundary}`;
   }
 
   return {
@@ -236,14 +281,44 @@ export function buildHubRequest(call: HubCall): HubHttpRequest {
     headers,
     ...(body === undefined ? {} : { body }),
     timeoutMs: call.timeoutMs,
-    ...(call.auth.clientCertificate && call.credentials.pfx_base64
-      ? {
-          clientCertificate: {
-            pfx: Buffer.from(call.credentials.pfx_base64, "base64"),
-            passphrase: call.credentials.pfx_password ?? "",
-          },
-        }
-      : {}),
+    ...certificateOf(call.auth, call.credentials),
+  };
+}
+
+function multipart(fields: Record<string, unknown>, scope: Scope, boundary: string): Buffer {
+  const chunks: Buffer[] = [];
+  const part = (headers: string, content: Buffer) =>
+    chunks.push(Buffer.from(`--${boundary}\r\n${headers}\r\n\r\n`), content, Buffer.from("\r\n"));
+  for (const [name, value] of Object.entries(fields)) {
+    const file = (value as { file?: unknown } | null)?.file;
+    if (typeof file === "string") {
+      const filename = scalar(scope.param[`${file}_name`]).replace(/["\r\n\\]/g, "_") || "arquivo";
+      const mime = scalar(scope.param[`${file}_mime`]).replace(/[^\w./+-]/g, "");
+      part(
+        `Content-Disposition: form-data; name="${name}"; filename="${filename}"\r\n` +
+          `Content-Type: ${mime || "application/octet-stream"}`,
+        Buffer.from(scalar(scope.param[file]), "base64"),
+      );
+      continue;
+    }
+    const json = typeof value === "object";
+    const text = json ? JSON.stringify(fillJson(value, scope)) : scalar(fillJson(value, scope));
+    part(
+      `Content-Disposition: form-data; name="${name}"${json ? "\r\nContent-Type: application/json" : ""}`,
+      Buffer.from(text),
+    );
+  }
+  chunks.push(Buffer.from(`--${boundary}--\r\n`));
+  return Buffer.concat(chunks);
+}
+
+function certificateOf(auth: IntegrationAuthConfig, credentials: HubCredentials) {
+  if (!auth.clientCertificate || !credentials.pfx_base64) return {};
+  return {
+    clientCertificate: {
+      pfx: Buffer.from(credentials.pfx_base64, "base64"),
+      passphrase: credentials.pfx_password ?? "",
+    },
   };
 }
 
@@ -398,31 +473,53 @@ async function resolveAccessToken(call: HubCall, transport: HubTransport): Promi
   const refresh = auth.type === "oauth2_refresh_token";
   const form = new URLSearchParams({
     grant_type: refresh ? "refresh_token" : "client_credentials",
-    client_id: credentials.client_id ?? "",
-    client_secret: credentials.client_secret ?? "",
+    ...(auth.tokenBasic
+      ? {}
+      : {
+          client_id: credentials.client_id ?? "",
+          client_secret: credentials.client_secret ?? "",
+        }),
     ...(refresh ? { refresh_token: credentials.refresh_token ?? "" } : {}),
     ...(auth.scope ? { scope: auth.scope } : {}),
   });
   const response = await transport({
     method: "POST",
     url: assertSafeHubUrl(auth.tokenUrl ?? "").toString(),
-    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+    headers: {
+      ...auth.tokenHeaders,
+      "content-type": "application/x-www-form-urlencoded",
+      accept: "application/json",
+      ...(auth.tokenBasic
+        ? {
+            authorization: `Basic ${Buffer.from(
+              `${credentials.client_id ?? ""}:${credentials.client_secret ?? ""}`,
+            ).toString("base64")}`,
+          }
+        : {}),
+    },
     body: form.toString(),
     timeoutMs: call.timeoutMs,
+    ...certificateOf(auth, credentials),
   });
-  let token: unknown;
+  let answer: Record<string, unknown> = {};
   try {
-    token = readPath(JSON.parse(response.body), "access_token");
+    answer = (JSON.parse(response.body) ?? {}) as Record<string, unknown>;
   } catch {
-    token = undefined;
+    answer = {};
   }
+  const token = answer.access_token;
   if (response.status !== 200 || typeof token !== "string" || !token) {
     throw new AppError(
       "EXTERNAL_SERVICE_ERROR",
       "O sistema externo não autorizou o acesso. Revise as credenciais.",
     );
   }
-  return { ...credentials, access_token: token };
+  const extra = Object.fromEntries(
+    Object.entries(answer).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
+  return { ...credentials, ...extra, access_token: token };
 }
 
 /** Executa a operação uma única vez. Nunca lança por falha externa: devolve o desfecho. */

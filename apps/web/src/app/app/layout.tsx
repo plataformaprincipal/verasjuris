@@ -91,7 +91,14 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
               ]
             : []),
           ...(permissions.has("integration.read")
-            ? [{ href: "/app/integracoes", label: "Integrações", icon: "integracoes" as const }]
+            ? [
+                {
+                  href: "/app/peticionar",
+                  label: "Peticionar",
+                  icon: "documentos-juridicos" as const,
+                },
+                { href: "/app/integracoes", label: "Integrações", icon: "integracoes" as const },
+              ]
             : []),
           ...([
             "ai.use",

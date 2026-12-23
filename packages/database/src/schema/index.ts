@@ -1204,6 +1204,8 @@ import {
   hubResponseCache,
   hubWebhooks,
   hubWebhookEvents,
+  hubFilings,
+  hubImports,
 } from "./integration-hub.js";
 export const schema = {
   users,
@@ -2235,4 +2237,6 @@ export const schema = {
   hubResponseCache,
   hubWebhooks,
   hubWebhookEvents,
+  hubFilings,
+  hubImports,
 };

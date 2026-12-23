@@ -9,6 +9,8 @@ import type {
   IntegrationModule,
   IntegrationProtocol,
   IntegrationCredentialScope,
+  IntegrationFilingKind,
+  IntegrationFilingStatus,
 } from "@verasjuris/types";
 import { sql } from "drizzle-orm";
 import {
@@ -23,6 +25,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { documents } from "./documents.js";
 import { organizations, users } from "./identity.js";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -299,5 +302,67 @@ export const hubWebhookEvents = pgTable(
   (table) => [
     uniqueIndex("hub_webhook_events_unique").on(table.webhookId, table.payloadHash),
     index("hub_webhook_events_received_idx").on(table.receivedAt),
+  ],
+);
+
+/** Protocolos eletrônicos. Conteúdo, recibo e andamento ficam cifrados. */
+export const hubFilings = pgTable(
+  "hub_filings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    connectorId: uuid("connector_id")
+      .notNull()
+      .references(() => hubConnectors.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<IntegrationFilingKind>().notNull(),
+    status: text("status").$type<IntegrationFilingStatus>().notNull().default("draft"),
+    title: text("title").notNull(),
+    payloadReference: text("payload_reference").notNull(),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    /** Advogado que autorizou; preenchido só no envio. */
+    responsibleUserId: uuid("responsible_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    authorizedAt: instant("authorized_at"),
+    /** Nome, OAB, IP e resumo do certificado usado. Nunca o certificado. */
+    authorizationReference: text("authorization_reference"),
+    executionId: uuid("execution_id").references(() => hubExecutions.id, { onDelete: "set null" }),
+    message: text("message"),
+    resultReference: text("result_reference"),
+    trackingReference: text("tracking_reference"),
+    lastTrackedAt: instant("last_tracked_at"),
+    ...timestamps,
+  },
+  (table) => [index("hub_filings_org_created_idx").on(table.organizationId, table.createdAt)],
+);
+
+/** Leitura de documentos baixados dos sites oficiais. */
+export const hubImports = pgTable(
+  "hub_imports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    connectorId: uuid("connector_id")
+      .notNull()
+      .references(() => hubConnectors.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    status: text("status").$type<"processed" | "needs_ocr" | "unreadable">().notNull(),
+    resultReference: text("result_reference").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("hub_imports_document_unique").on(table.connectorId, table.documentId),
+    index("hub_imports_org_idx").on(table.organizationId, table.createdAt),
   ],
 );

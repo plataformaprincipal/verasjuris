@@ -144,6 +144,10 @@ export type IntegrationAuthConfig = {
   query?: Record<string, string>;
   tokenUrl?: string;
   scope?: string;
+  /** Envia client_id/client_secret por Basic (e não no corpo) ao pedir o token. */
+  tokenBasic?: boolean;
+  /** Cabeçalhos extras do pedido de token. */
+  tokenHeaders?: Record<string, string>;
   /** Usa certificado A1 (campos pfx_base64 e pfx_password) no TLS. */
   clientCertificate?: boolean;
 };
@@ -155,6 +159,7 @@ export const INTEGRATION_PARAM_TYPES = [
   "date",
   "json",
   "document",
+  "documents",
 ] as const;
 export type IntegrationParamType = (typeof INTEGRATION_PARAM_TYPES)[number];
 
@@ -177,8 +182,12 @@ export type IntegrationOperation = {
   path: string;
   query?: Record<string, string>;
   headers?: Record<string, string>;
-  bodyType: "none" | "json" | "form" | "graphql" | "xml";
-  /** Objeto (json/form/graphql) ou texto (xml), com {{param.x}} e {{cred.x}}. */
+  bodyType: "none" | "json" | "form" | "graphql" | "xml" | "multipart" | "binary";
+  /**
+   * Objeto (json/form/graphql/multipart) ou texto (xml), com {{param.x}} e {{cred.x}}.
+   * Em multipart, `{ file: "documento" }` anexa o arquivo do parâmetro. Em binary,
+   * é a chave do parâmetro do documento.
+   */
   body?: unknown;
   params: IntegrationOperationParam[];
   /** Produz efeito fora do VerasJuris (peticionar, criar envelope). Nunca usa cache. */
@@ -234,3 +243,29 @@ export const INTEGRATION_EXECUTION_STATUS_LABELS: Record<IntegrationExecutionSta
   cached: "Resposta reaproveitada",
   uncertain: "Resultado incerto",
 };
+
+export const INTEGRATION_FILING_STATUSES = [
+  "draft",
+  "sending",
+  "protocolled",
+  "rejected",
+  "uncertain",
+] as const;
+export type IntegrationFilingStatus = (typeof INTEGRATION_FILING_STATUSES)[number];
+
+export const INTEGRATION_FILING_STATUS_LABELS: Record<IntegrationFilingStatus, string> = {
+  draft: "Aguardando autorização",
+  sending: "Enviando",
+  protocolled: "Protocolada",
+  rejected: "Não protocolada",
+  uncertain: "Conferir no tribunal",
+};
+
+export type IntegrationFilingKind = "initial" | "intermediate";
+
+/** Chaves das operações MNI usadas pelo módulo de peticionamento. */
+export const FILING_OPERATIONS: Record<IntegrationFilingKind, string> = {
+  initial: "peticao_inicial",
+  intermediate: "peticionar",
+};
+export const FILING_TRACKING_OPERATION = "consultar_processo";

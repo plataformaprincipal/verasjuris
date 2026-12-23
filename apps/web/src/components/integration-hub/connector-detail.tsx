@@ -1,6 +1,6 @@
 "use client";
 
-import { INTEGRATION_ACCESS_MODE_LABELS } from "@verasjuris/types";
+import { FILING_OPERATIONS, INTEGRATION_ACCESS_MODE_LABELS } from "@verasjuris/types";
 import { Alert, Button, FormField, Input, Select } from "@verasjuris/ui";
 import { useEffect, useRef, useState } from "react";
 import { fetchDocuments, type DocumentSummary } from "../../lib/documents";
@@ -14,6 +14,7 @@ import {
   type HubConnector,
   type HubResult,
 } from "../../lib/integration-hub";
+import { ImportPanel } from "./import-panel";
 import { CredentialFields, ParamFields, ResultView, StatusBadge } from "./shared";
 
 type Props = {
@@ -28,6 +29,7 @@ export function ConnectorDetail({ orgId, connector, permissions, onBack, onChang
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const operational = connector.status === "operational";
+  const isFiling = connector.operations.some((item) => item.key === FILING_OPERATIONS.intermediate);
 
   return (
     <div className="vj-stack">
@@ -52,9 +54,9 @@ export function ConnectorDetail({ orgId, connector, permissions, onBack, onChang
               Abrir no VerasJuris
             </a>
           ) : null}
-          {connector.accessMode === "document_import" && !connector.nativePath ? (
-            <a className="vj-button vj-button-primary" href="/app/documentos">
-              Importar documento
+          {isFiling ? (
+            <a className="vj-button vj-button-primary" href="/app/peticionar">
+              Peticionar
             </a>
           ) : null}
           {connector.officialUrl ? (
@@ -79,6 +81,9 @@ export function ConnectorDetail({ orgId, connector, permissions, onBack, onChang
 
       {connector.credential && permissions.includes("integration.credential.manage") ? (
         <Credentials orgId={orgId} connector={connector} onChanged={onChanged} />
+      ) : null}
+      {!connector.callable && permissions.includes("integration.manage") ? (
+        <ImportPanel orgId={orgId} connector={connector} />
       ) : null}
       {connector.callable && operational && permissions.includes("integration.manage") ? (
         <RunOperation orgId={orgId} connector={connector} onChanged={onChanged} />
@@ -158,7 +163,10 @@ function Credentials({ orgId, connector, onChanged }: Omit<Props, "permissions" 
 }
 
 function RunOperation({ orgId, connector, onChanged }: Omit<Props, "permissions" | "onBack">) {
-  const available = connector.operations.filter((item) => item.available);
+  // Peticionamento tem tela própria, com autorização do advogado e assinatura.
+  const available = connector.operations.filter(
+    (item) => item.available && !Object.values(FILING_OPERATIONS).includes(item.key),
+  );
   const [operationKey, setOperationKey] = useState(available[0]?.key ?? "");
   const operation = available.find((item) => item.key === operationKey);
   const [values, setValues] = useState<Record<string, string>>({});

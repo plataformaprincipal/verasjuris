@@ -1,4 +1,11 @@
-export { INTEGRATION_CATALOG, type CatalogConnector } from "./catalog.js";
+export {
+  INTEGRATION_CATALOG,
+  INTEGRATION_SAMPLES,
+  SHARED_PLATFORM_CREDENTIAL,
+  type CatalogConnector,
+  type CatalogSample,
+} from "./catalog.js";
+export { processImportedDocument, type ImportedDocument } from "./document-import.js";
 export {
   buildHubRequest,
   executeHubCall,

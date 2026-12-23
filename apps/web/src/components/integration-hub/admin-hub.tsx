@@ -25,6 +25,7 @@ import {
   matchesSearch,
   money,
   type HubAdminConnector,
+  type HubHomologationReport,
   type HubRequest,
   type HubUsage,
 } from "../../lib/integration-hub";
@@ -89,6 +90,7 @@ export function AdminConnectors() {
         />
       ) : (
         <>
+          <PublicHomologation onDone={() => void load()} />
           <NewConnector
             onCreated={(key) => {
               setSelected(key);
@@ -124,6 +126,64 @@ export function AdminConnectors() {
         </>
       )}
     </div>
+  );
+}
+
+const RESULTS: Record<
+  HubHomologationReport["items"][number]["result"],
+  { label: string; tone: "success" | "warning" | "error" }
+> = {
+  activated: { label: "Ativada", tone: "success" },
+  already_active: { label: "Já ativa", tone: "success" },
+  needs_credential: { label: "Falta credencial", tone: "warning" },
+  failed: { label: "Reprovada", tone: "error" },
+};
+
+function PublicHomologation({ onDone }: { onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<HubHomologationReport | null>(null);
+
+  async function run() {
+    setBusy(true);
+    setError(null);
+    const res = await hubAdmin.homologatePublic();
+    setBusy(false);
+    if (isApiFailure(res)) {
+      setError(hubError(res));
+      return;
+    }
+    setReport(res);
+    onDone();
+  }
+
+  return (
+    <section className="vj-card vj-stack">
+      <h2 className="vj-card-title">APIs públicas</h2>
+      <p className="vj-hint">
+        Faz uma consulta real e gratuita por operação. Só ativa quem devolver o dado esperado. Leva
+        até dois minutos.
+      </p>
+      <div className="vj-form-actions">
+        <Button loading={busy} loadingLabel="Testando as fontes" onClick={() => void run()}>
+          Testar e ativar todas
+        </Button>
+      </div>
+      {error ? <Alert tone="error" title={error} /> : null}
+      {report ? (
+        <ul className="vj-stack" aria-live="polite">
+          {report.items.map((item) => (
+            <li key={item.key}>
+              <strong>{item.name}</strong>{" "}
+              <Badge tone={RESULTS[item.result].tone}>{RESULTS[item.result].label}</Badge>
+              {item.result === "activated" || item.result === "already_active" ? null : (
+                <span className="vj-hint"> {item.detail}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 
