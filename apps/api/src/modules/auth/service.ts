@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { recordAudit } from "@verasjuris/audit";
 import {
   findSession,
@@ -11,6 +12,7 @@ import type { AppDatabase } from "@verasjuris/database";
 import {
   crmClients,
   emailVerificationTokens,
+  loginChallenges,
   isUniqueViolation,
   uniqueViolationInfo,
   lawyerProfiles,
@@ -20,6 +22,7 @@ import {
   organizations,
   partnerProfiles,
   passwordResetTokens,
+  platformStaff,
   professionalProfiles,
   profiles,
   roles,
@@ -40,6 +43,7 @@ import {
   generateSessionToken,
   hashOpaqueToken,
   hashPassword,
+  opaqueTokensEqual,
   PASSWORD_RESET_TTL_MS,
   SESSION_TTL_MS,
   verifyPasswordOrDummy,
@@ -51,7 +55,7 @@ import {
   type OnboardingPersona,
   type OnboardingRegisterInput,
 } from "@verasjuris/validation";
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { ensureCrmCatalog } from "../crm/catalog.js";
 import { ensureLegalAreasCatalog } from "../intake/catalog.js";
 import { ensureJudicialReferenceCatalog } from "../judicial/catalog.js";
@@ -82,6 +86,7 @@ async function issueSession(
   userId: string,
   meta: RequestMeta,
   now = new Date(),
+  options: { mfaVerified?: boolean } = {},
 ): Promise<{ token: string; sessionId: string }> {
   const { token, hash } = generateSessionToken();
   const [session] = await db
@@ -92,6 +97,7 @@ async function issueSession(
       expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
       ip: meta.ip,
       userAgent: meta.userAgent,
+      mfaVerifiedAt: options.mfaVerified ? now : null,
     })
     .returning({ id: sessions.id });
   if (!session) {
@@ -663,7 +669,8 @@ export async function loginAccount(
   input: { email: string; password: string },
   meta: RequestMeta,
   events: InProcessEventBus,
-): Promise<{ token: string; account: ReturnType<typeof toPublicSession> }> {
+  email: AuthEmailContext,
+): Promise<LoginResult> {
   const user = await db.query.users.findFirst({ where: eq(users.email, input.email) });
   const matches = await verifyPasswordOrDummy(input.password, user?.passwordHash ?? null);
   const eligible = Boolean(user) && matches && user?.status === "active";
@@ -679,19 +686,180 @@ export async function loginAccount(
     });
     throw new AppError("AUTHENTICATION_ERROR", LOGIN_FAILURE_MESSAGE);
   }
+  const staff = await db.query.platformStaff.findFirst({
+    where: and(
+      eq(platformStaff.userId, user.id),
+      eq(platformStaff.status, "active"),
+      eq(platformStaff.mfaRequired, true),
+    ),
+  });
+  if (staff) return startEmailCode(db, user, meta, email);
+  return openSession(db, user.id, meta, events, false);
+}
+
+const LOGIN_CODE_TTL_MS = 10 * 60 * 1000;
+const LOGIN_CODE_MAX_ATTEMPTS = 5;
+const LOGIN_CODE_MAX_SENDS = 5;
+const LOGIN_CODE_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_CODE_FAILURE = "Código inválido ou vencido. Confira o e-mail ou entre de novo.";
+
+export type LoginResult =
+  | { status: "signed_in"; token: string; account: ReturnType<typeof toPublicSession> }
+  | { status: "code_required"; challenge: string; sentTo: string; expiresInMinutes: number };
+
+const codeHash = (challenge: string, code: string) => hashOpaqueToken(`${challenge}:${code}`);
+
+function maskEmail(value: string): string {
+  const [name = "", domain = ""] = value.split("@");
+  return `${name.slice(0, 2)}${"•".repeat(Math.max(3, name.length - 2))}@${domain}`;
+}
+
+/** Senha certa: envia o código e espera. Nenhuma sessão existe até a confirmação. */
+async function startEmailCode(
+  db: AppDatabase,
+  user: { id: string; email: string },
+  meta: RequestMeta,
+  email: AuthEmailContext,
+): Promise<LoginResult> {
+  const now = new Date();
+  const { token: challenge, hash } = generateOpaqueToken();
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  await db.transaction(async (tx) => {
+    // Trava a conta: pedidos simultâneos não passam do limite de envios.
+    await tx.execute(sql`select id from users where id = ${user.id} for update`);
+    const recent = await tx.query.loginChallenges.findMany({
+      where: and(
+        eq(loginChallenges.userId, user.id),
+        gt(loginChallenges.createdAt, new Date(now.getTime() - LOGIN_CODE_WINDOW_MS)),
+      ),
+      columns: { id: true },
+    });
+    if (recent.length >= LOGIN_CODE_MAX_SENDS) {
+      throw new AppError(
+        "RATE_LIMIT",
+        "Muitos códigos pedidos em pouco tempo. Aguarde 15 minutos e entre de novo.",
+      );
+    }
+    await tx
+      .update(loginChallenges)
+      .set({ usedAt: now })
+      .where(and(eq(loginChallenges.userId, user.id), isNull(loginChallenges.usedAt)));
+    await tx.insert(loginChallenges).values({
+      userId: user.id,
+      tokenHash: hash,
+      codeHash: codeHash(challenge, code),
+      expiresAt: new Date(now.getTime() + LOGIN_CODE_TTL_MS),
+    });
+  });
+  const minutes = LOGIN_CODE_TTL_MS / 60_000;
+  const { result: sent } = await dispatchTransactionalEmail(db, email.provider, {
+    kind: "login_code",
+    to: user.email,
+    subject: "Seu código de acesso ao VerasJuris",
+    text:
+      `Seu código é ${code}.\n\nEle vale por ${minutes} minutos e só funciona uma vez. ` +
+      "Ninguém do VerasJuris pede este código.\n\n" +
+      "Se você não tentou entrar, troque sua senha: alguém pode ter acesso a ela.",
+    token: code,
+    recipientUserId: user.id,
+    idempotencyKey: `login_code:${hash.slice(0, 40)}`,
+    category: "security",
+  });
+  await recordAudit(db, {
+    actorUserId: user.id,
+    action: "auth.login_code_sent",
+    resourceType: "user",
+    resourceId: user.id,
+    source: "api",
+    requestId: meta.requestId,
+    ip: meta.ip,
+    metadata: { delivery: sent.status },
+  });
+  if (sent.status !== "sent" && sent.status !== "captured") {
+    throw new AppError(
+      "EXTERNAL_SERVICE_ERROR",
+      "Não foi possível enviar o código por e-mail. Nenhuma sessão foi aberta. Tente de novo.",
+    );
+  }
+  return {
+    status: "code_required",
+    challenge,
+    sentTo: maskEmail(user.email),
+    expiresInMinutes: minutes,
+  };
+}
+
+export async function verifyLoginCode(
+  db: AppDatabase,
+  input: { challenge: string; code: string },
+  meta: RequestMeta,
+  events: InProcessEventBus,
+): Promise<Extract<LoginResult, { status: "signed_in" }>> {
+  const now = new Date();
+  // Conta a tentativa antes de comparar: chutes em paralelo também gastam o limite.
+  const [row] = await db
+    .update(loginChallenges)
+    .set({ attempts: sql`${loginChallenges.attempts} + 1` })
+    .where(
+      and(
+        eq(loginChallenges.tokenHash, hashOpaqueToken(input.challenge)),
+        isNull(loginChallenges.usedAt),
+        gt(loginChallenges.expiresAt, now),
+        lt(loginChallenges.attempts, LOGIN_CODE_MAX_ATTEMPTS),
+      ),
+    )
+    .returning();
+  const matches = row && opaqueTokensEqual(`${input.challenge}:${input.code}`, row.codeHash);
+  const [used] = matches
+    ? await db
+        .update(loginChallenges)
+        .set({ usedAt: now })
+        .where(and(eq(loginChallenges.id, row.id), isNull(loginChallenges.usedAt)))
+        .returning({ id: loginChallenges.id })
+    : [];
+  if (!row || !used) {
+    await recordAudit(db, {
+      actorUserId: row?.userId ?? null,
+      action: "auth.login_failed",
+      resourceType: "session",
+      source: "api",
+      requestId: meta.requestId,
+      ip: meta.ip,
+      metadata: { method: "email_code", result: "rejected" },
+    });
+    throw new AppError("AUTHENTICATION_ERROR", LOGIN_CODE_FAILURE);
+  }
+  await db
+    .update(users)
+    .set({
+      mfaEnabled: true,
+      mfaStatus: "enabled",
+      emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())`,
+    })
+    .where(eq(users.id, row.userId));
+  return openSession(db, row.userId, meta, events, true);
+}
+
+async function openSession(
+  db: AppDatabase,
+  userId: string,
+  meta: RequestMeta,
+  events: InProcessEventBus,
+  mfaVerified: boolean,
+): Promise<Extract<LoginResult, { status: "signed_in" }>> {
   const now = new Date();
   const issued = await db.transaction(async (tx) => {
-    const session = await issueSession(tx, user.id, meta, now);
-    await tx.update(users).set({ lastLoginAt: now, updatedAt: now }).where(eq(users.id, user.id));
+    const session = await issueSession(tx, userId, meta, now, { mfaVerified });
+    await tx.update(users).set({ lastLoginAt: now, updatedAt: now }).where(eq(users.id, userId));
     await recordAudit(tx, {
-      actorUserId: user.id,
+      actorUserId: userId,
       action: "auth.login_succeeded",
       resourceType: "session",
       resourceId: session.sessionId,
       source: "api",
       requestId: meta.requestId,
       ip: meta.ip,
-      metadata: { method: "password" },
+      metadata: { method: mfaVerified ? "password_email_code" : "password" },
     });
     return session;
   });
@@ -702,8 +870,8 @@ export async function loginAccount(
       "Não foi possível abrir a sessão. Nenhuma sessão foi confirmada. Tente novamente.",
     );
   }
-  events.publish("auth.login_succeeded", { userId: user.id, requestId: meta.requestId });
-  return { token: issued.token, account: toPublicSession(account) };
+  events.publish("auth.login_succeeded", { userId, requestId: meta.requestId });
+  return { status: "signed_in", token: issued.token, account: toPublicSession(account) };
 }
 
 export async function logoutAccount(

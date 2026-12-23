@@ -11,6 +11,8 @@ export type EmailKind =
   | "engagement_update"
   | "juris_work_update"
   | "security_alert"
+  | "login_code"
+  | "platform_invitation"
   | "welcome"
   | "password_changed";
 

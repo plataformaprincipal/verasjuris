@@ -26,6 +26,13 @@ describe("persona-home", () => {
     expect(homeForAccount(account("partner_service"))).toBe("/app");
   });
 
+  it("leva a equipe administrativa ao painel só com o código confirmado", () => {
+    const staff = (adminReady: boolean) => ({ ...account("lawyer"), platform: { adminReady } });
+    expect(resolveAuthenticatedHome(staff(true), null)).toBe("/admin");
+    expect(resolveAuthenticatedHome(staff(true), "/app/casos")).toBe("/app/casos");
+    expect(resolveAuthenticatedHome(staff(false), null)).toBe("/app");
+  });
+
   it("respeita ?redirect= seguro e usa persona como fallback", () => {
     expect(resolveAuthenticatedHome(account("client_pf"), "/app/casos")).toBe("/app/casos");
     expect(resolveAuthenticatedHome(account("client_pf"), null)).toBe("/portal");

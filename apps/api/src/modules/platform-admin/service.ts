@@ -3,6 +3,7 @@ import type { SessionAccount } from "@verasjuris/auth";
 import { revokeAllUserSessions } from "@verasjuris/auth";
 import type { AIGateway } from "@verasjuris/ai";
 import type { AppDatabase } from "@verasjuris/database";
+import type { EmailProvider } from "@verasjuris/email";
 import {
   aiUsage,
   jurisWorkCreditBalances,
@@ -18,6 +19,7 @@ import { generateOpaqueToken, hashOpaqueToken, hashPassword } from "@verasjuris/
 import { AppError, PLATFORM_ROLE_KEYS, type PlatformRoleKey } from "@verasjuris/types";
 import { and, count, desc, eq, gte, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
+import { dispatchTransactionalEmail } from "../email/dispatch.js";
 import { requirePlatformPermission, requirePlatformStaffBootstrap } from "./authorize.js";
 
 const INVITE_TTL_DAYS_DEFAULT = 7;
@@ -25,6 +27,7 @@ const BOOTSTRAP_EMAIL = "acesseverasjuris@gmail.com";
 
 export type PlatformAdminDeps = {
   db: AppDatabase;
+  email?: { provider: EmailProvider; webOrigin: string };
   gateway?: AIGateway | null;
   emailHealth?: () => Promise<{ status: string; detail?: string; checkedAt: string }>;
   paymentHealth?: () => Promise<{ status: string; detail?: string; checkedAt: string }>;
@@ -117,6 +120,23 @@ export async function createPlatformInvite(
       expiresAt: iso(expiresAt),
       status: "pending" as const,
     },
+    emailDelivery: deps.email
+      ? (
+          await dispatchTransactionalEmail(deps.db, deps.email.provider, {
+            kind: "platform_invitation",
+            to: email,
+            subject: "Convite para administrar o VerasJuris",
+            text:
+              `Você foi convidado para a equipe administrativa do VerasJuris, na função ${roleKey}.\n\n` +
+              `Crie sua senha: ${deps.email.webOrigin}/admin/ativar?token=${token}\n\n` +
+              `O link é só seu, funciona uma vez e vale até ${expiresAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. ` +
+              "A cada login, enviaremos um código a este e-mail.",
+            token,
+            idempotencyKey: `platform_invite:${invite!.id}`,
+            category: "security",
+          })
+        ).result.status
+      : "not_configured",
     /** Token em claro — exibido uma vez ao criador; nunca persistido. */
     activationToken: token,
   };
@@ -317,9 +337,9 @@ export async function activatePlatformInvite(
     createdUser: result.createdUser,
     next: {
       loginRequired: true,
-      mfaSetupRequired: true,
+      mfaSetupRequired: false,
       message:
-        "Conta administrativa ativada. Entre com o e-mail e a senha definidos e configure a autenticação em dois fatores.",
+        "Conta administrativa ativada. Entre com o e-mail e a senha. A cada login, enviaremos um código ao seu e-mail.",
     },
   };
 }

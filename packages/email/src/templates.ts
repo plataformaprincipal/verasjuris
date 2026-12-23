@@ -94,6 +94,10 @@ function kindLabel(kind: EmailKind): string {
       return "JurisOne Work";
     case "security_alert":
       return "Alerta de segurança";
+    case "login_code":
+      return "Código de acesso";
+    case "platform_invitation":
+      return "Convite administrativo";
     case "welcome":
       return "Boas-vindas";
     case "password_changed":

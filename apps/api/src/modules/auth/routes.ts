@@ -83,6 +83,7 @@ import {
   registerSchema,
   updateProfileSchema,
   uuidSchema,
+  verifyLoginCodeSchema,
 } from "@verasjuris/validation";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
@@ -99,6 +100,7 @@ import {
   revokeOtherOwnSessions,
   revokeOwnSession,
   updateProfile,
+  verifyLoginCode,
   type AuthEmailContext,
   type RequestMeta,
 } from "./service.js";
@@ -342,7 +344,24 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: ApiDeps): P
         "Houve tentativas demais em pouco tempo. Aguarde alguns minutos. Nenhuma sessão foi aberta.",
       );
     }
-    const result = await loginAccount(deps.db, body, meta(request), deps.events);
+    const result = await loginAccount(
+      deps.db,
+      body,
+      meta(request),
+      deps.events,
+      emailContext(deps),
+    );
+    if (result.status === "code_required") {
+      const { challenge, sentTo, expiresInMinutes } = result;
+      return reply.send({ codeRequired: { challenge, sentTo, expiresInMinutes } });
+    }
+    setSessionCookie(reply, result.token, deps.secureCookies);
+    return reply.send({ account: result.account });
+  });
+
+  app.post("/auth/login/verify", async (request, reply) => {
+    const body = parseInput(verifyLoginCodeSchema, request.body ?? {});
+    const result = await verifyLoginCode(deps.db, body, meta(request), deps.events);
     setSessionCookie(reply, result.token, deps.secureCookies);
     return reply.send({ account: result.account });
   });

@@ -104,6 +104,7 @@ import {
   crmTagsRelations,
 } from "./crm.js";
 import {
+  loginChallenges,
   emailVerificationTokens,
   emailVerificationTokensRelations,
   membershipRoles,
@@ -1218,6 +1219,7 @@ export const schema = {
   rolePermissions,
   membershipRoles,
   sessions,
+  loginChallenges,
   emailVerificationTokens,
   passwordResetTokens,
   organizationInvitations,

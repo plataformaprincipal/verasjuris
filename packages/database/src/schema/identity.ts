@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   index,
+  integer,
   pgEnum,
   pgTable,
   primaryKey,
@@ -202,12 +203,37 @@ export const sessions = pgTable(
     deviceId: text("device_id"),
     ipMasked: text("ip_masked"),
     revokeReason: text("revoke_reason"),
+    /** Segundo fator confirmado ao abrir esta sessão; exigido para o painel administrativo. */
+    mfaVerifiedAt: timestamp("mfa_verified_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex("sessions_token_hash_unique").on(table.tokenHash),
     index("sessions_user_idx").on(table.userId),
     index("sessions_device_id_idx").on(table.deviceId),
+  ],
+);
+
+/** Senha conferida, aguardando o código enviado por e-mail. Ainda não é uma sessão. */
+export const loginChallenges = pgTable(
+  "login_challenges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Hash do identificador entregue ao navegador. */
+    tokenHash: text("token_hash").notNull(),
+    /** Hash do código com o identificador, que não é gravado em claro. */
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("login_challenges_token_hash_unique").on(table.tokenHash),
+    index("login_challenges_user_created_idx").on(table.userId, table.createdAt),
   ],
 );
 

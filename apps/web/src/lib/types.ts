@@ -23,6 +23,8 @@ export type Account = {
   };
   professionalVerificationStatus: "not_submitted" | "pending" | "verified" | "rejected";
   memberships: Membership[];
+  /** Presente só para a equipe administrativa. */
+  platform?: { adminReady: boolean } | null;
 };
 
 export type ApiFailure = {
