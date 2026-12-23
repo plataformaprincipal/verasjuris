@@ -3,6 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { HubHttpRequest, HubHttpResponse } from "@verasjuris/ai";
 import {
+  crmClients,
+  documentPages,
+  documents,
   hubConnectors,
   hubFilings,
   hubImports,
@@ -134,7 +137,7 @@ describe("Peticionamento e importação", () => {
       },
     });
     cookie = await registerVerified(app, email, {
-      displayName: "Lia Advogada",
+      displayName: "Advogada Teste",
       email: "lia.filing@exemplo.com",
     });
     const session = await call(app, "GET", "/v1/auth/session", undefined, cookie);
@@ -245,10 +248,10 @@ describe("Peticionamento e importação", () => {
     expect((await send(id)).statusCode).toBe(403);
     await database.db
       .insert(lawyerProfiles)
-      .values({ userId, professionalName: "Lia Advogada", oabNumber: "12345", oabUf: "PB" })
+      .values({ userId, professionalName: "Advogada Teste", oabNumber: "12345", oabUf: "PB" })
       .onConflictDoUpdate({
         target: lawyerProfiles.userId,
-        set: { professionalName: "Lia Advogada", oabNumber: "12345", oabUf: "PB" },
+        set: { professionalName: "Advogada Teste", oabNumber: "12345", oabUf: "PB" },
       });
     expect((await send(id, { authorize: false })).statusCode).toBe(400);
     const unsigned = await send(id, { certificate: undefined });
@@ -315,6 +318,8 @@ describe("Peticionamento e importação", () => {
     const person = { tipoPessoa: "fisica", documento: "529.982.247-25" };
     const id = await draft(await upload("c.pdf", makePdf("Inicial")), {
       kind: "initial",
+      purpose: "recurso",
+      relatedProcessNumber: "0800001-22.2026.8.15.0001",
       processNumber: undefined,
       classCode: "7",
       subjectCode: "10433",
@@ -332,6 +337,10 @@ describe("Peticionamento e importação", () => {
     });
     expect(String(sent[0]!.body)).toContain("<int:valorCausa>1500.00</int:valorCausa>");
     expect(String(sent[0]!.body)).toContain('inscricao="PB12345"');
+    expect(String(sent[0]!.body)).toContain(`numero="${"0".repeat(20)}"`);
+    expect(String(sent[0]!.body)).toContain(
+      `<int:processoVinculado numeroProcesso="${processNumber}" vinculo="OR"/>`,
+    );
   });
 
   it("recusa do tribunal permite corrigir e reenviar; queda fica como incerta", async () => {
@@ -345,6 +354,139 @@ describe("Peticionamento e importação", () => {
     respond = () => ({ status: 502, headers: {}, body: "" });
     expect((await send(id)).json<Json>().filing.status).toBe("uncertain");
     expect((await send(id)).statusCode).toBe(409);
+
+    // Conferido no tribunal que não chegou: volta a poder ser enviado.
+    const resolve = (body: Json) => call(app, "POST", hub(`/filings/${id}/resolve`), body, cookie);
+    expect((await resolve({ outcome: "not_received" })).json<Json>().filing.status).toBe(
+      "rejected",
+    );
+    respond = accepted;
+    expect((await send(id)).json<Json>().filing.status).toBe("protocolled");
+    expect((await resolve({ outcome: "not_received" })).statusCode).toBe(409);
+    const history = await call(app, "GET", hub(`/filings/${id}/history`), undefined, cookie);
+    expect(history.json<{ items: Json[] }>().items.map((item) => item.label)).toEqual([
+      "Rascunho criado",
+      "Envio autorizado",
+      "Envio autorizado",
+      "Conferência registrada",
+      "Envio autorizado",
+    ]);
+  });
+
+  it("não protocola a mesma peça duas vezes, nem por outro rascunho", async () => {
+    const pdf = makePdf("Peticao unica");
+    const first = await draft(await upload("u1.pdf", pdf));
+    const second = await draft(await upload("u2.pdf", pdf));
+    const results = await Promise.all([send(first), send(second)]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(sent).toHaveLength(1);
+    // A mesma peça em outro processo é legítima.
+    const other = await draft(await upload("u3.pdf", pdf), {
+      processNumber: "0800002-07.2026.8.15.0001",
+    });
+    expect((await send(other)).json<Json>().filing.status).toBe("protocolled");
+  });
+
+  it("recusa certificado de outra pessoa", async () => {
+    const id = await draft(await upload("e.pdf", makePdf("Peticao E")));
+    const name = (professionalName: string) =>
+      database.db
+        .update(lawyerProfiles)
+        .set({ professionalName })
+        .where(eq(lawyerProfiles.userId, userId));
+    await name("Outra Pessoa");
+    const refused = await send(id);
+    await name("Advogada Teste");
+    expect(refused.statusCode).toBe(400);
+    expect(refused.body).toContain("não está no nome");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("não expõe protocolos a outro escritório", async () => {
+    const id = await draft(await upload("f.pdf", makePdf("Peticao F")));
+    const outsider = await registerVerified(app, email, {
+      displayName: "Rui",
+      email: "rui.filing@exemplo.com",
+    });
+    for (const [method, path] of [
+      ["GET", "/filings"],
+      ["GET", `/filings/${id}/history`],
+      ["DELETE", `/filings/${id}`],
+      ["POST", `/filings/${id}/send`],
+    ] as const) {
+      const body = method === "POST" ? { authorize: true, confirm } : undefined;
+      const res = await call(app, method, hub(path), body, outsider);
+      expect([403, 404], res.body).toContain(res.statusCode);
+    }
+    const courts = await call(app, "GET", root("/courts"), undefined, outsider);
+    expect([403, 404]).toContain(courts.statusCode);
+  });
+
+  it("cria o conector do tribunal pelo diretório, sem liberá-lo", async () => {
+    const add = (court: string) => call(app, "POST", root("/courts"), { court }, cookie);
+    const created = await add("tjmrs-eproc-1g");
+    expect(created.statusCode, created.body).toBe(201);
+    expect(created.json<Json>().connector.status).not.toBe("operational");
+    expect((await add("tjmrs-eproc-1g")).statusCode).toBe(409);
+    const list = await call(app, "GET", root("/courts"), undefined, cookie);
+    const { items } = list.json<{ items: Json[] }>();
+    expect(items.find((item) => item.key === "tjmrs-eproc-1g")?.status).toBeTruthy();
+    expect(items.find((item) => item.key === "tjpb-pje-1g")).toMatchObject({
+      evidence: "pattern",
+      status: null,
+    });
+    for (const court of items) {
+      if (court.key !== "tjmrs-eproc-1g") {
+        expect((await add(court.key)).statusCode, court.key).toBe(201);
+      }
+    }
+  });
+
+  it("lê imagem com OCR do navegador e vincula ao cliente citado", async () => {
+    const [client] = await database.db
+      .insert(crmClients)
+      .values({
+        organizationId: orgId,
+        personType: "person",
+        fullName: "Ana Souza",
+        cpfNormalized: "52998224725",
+      })
+      .returning();
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const documentId = await upload("foto.png", png, "image/png");
+    const importIt = async () => {
+      const res = await call(app, "POST", hub("/connectors/cnis/imports"), { documentId }, cookie);
+      return res.json<Json>().import;
+    };
+    expect((await importIt()).result.status).toBe("needs_ocr");
+    const doc = await database.db.query.documents.findFirst({
+      where: eq(documents.id, documentId),
+    });
+    const text =
+      "Cadastro Nacional de Informações Sociais - CNIS\nNIT Vínculo Remuneração Competência\nCPF 529.982.247-25";
+    const ocr = await call(
+      app,
+      "POST",
+      `/v1/organizations/${orgId}/documents/${documentId}/versions/${doc!.currentVersionId}/ocr`,
+      { pages: [{ pageNumber: 1, text, confidence: 91 }] },
+      cookie,
+    );
+    expect(ocr.statusCode, ocr.body).toBe(201);
+    const read = await importIt();
+    expect(read.result).toMatchObject({ status: "processed", kind: { key: "cnis" } });
+    expect(read.link.linked).toMatchObject({ type: "client", label: "Ana Souza" });
+    expect(
+      await database.db.query.documents.findFirst({ where: eq(documents.id, documentId) }),
+    ).toMatchObject({ ownerType: "client", ownerId: client!.id, documentKind: "report" });
+    // O texto fica disponível para a IA e a busca.
+    expect(
+      await database.db.query.documentPages.findFirst({
+        where: eq(documentPages.documentVersionId, doc!.currentVersionId!),
+      }),
+    ).toMatchObject({ extractionMethod: "ocr", confidence: 91 });
   });
 
   it("lê e classifica documento importado, com o resultado cifrado", async () => {
@@ -370,7 +512,9 @@ describe("Peticionamento e importação", () => {
       "52998224725",
     );
     const list = await call(app, "GET", hub("/connectors/cnis/imports"), undefined, cookie);
-    expect(list.json<Json>().items).toHaveLength(1);
+    expect(list.json<{ items: Json[] }>().items.map((item) => item.documentId)).toContain(
+      documentId,
+    );
   });
 
   it("homologa as públicas só com prova real e reaproveita a chave do Portal", async () => {

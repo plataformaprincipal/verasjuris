@@ -677,6 +677,59 @@ export async function updateDocument(
   });
 }
 
+/** Vincula um documento solto da organização e preenche o tipo ainda não informado. */
+export async function bindDocument(
+  db: AppDatabase,
+  account: SessionAccount,
+  organizationId: string,
+  documentId: string,
+  input: {
+    owner: { type: "judicial_process" | "client"; id: string } | null;
+    documentKind?: typeof documents.$inferInsert.documentKind;
+  },
+  meta: RequestMeta,
+): Promise<boolean> {
+  const actor = requireDocumentPermission(account, organizationId, "document.update");
+  const doc = await requireDocumentInOrg(db, organizationId, documentId);
+  await assertCanReadDocument(db, account, organizationId, doc);
+  const bind = input.owner !== null && doc.ownerType === "organization" && !doc.folderId;
+  const classify = input.documentKind !== undefined && doc.documentKind === "other";
+  if (doc.status === "archived" || (!bind && !classify)) return false;
+  await db.transaction(async (tx) => {
+    if (bind) await assertOwnerBinding(tx, organizationId, input.owner!.type, input.owner!.id);
+    await tx
+      .update(documents)
+      .set({
+        ...(bind ? { ownerType: input.owner!.type, ownerId: input.owner!.id } : {}),
+        ...(classify ? { documentKind: input.documentKind } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(documents.id, documentId));
+    await appendDocumentTimeline(tx, {
+      organizationId,
+      documentId,
+      eventType: "document.updated",
+      title: bind
+        ? "Documento vinculado pela leitura automática"
+        : "Tipo definido pela leitura automática",
+      actorMembershipId: actor.membershipId,
+    });
+    await recordAudit(tx, {
+      actorUserId: account.user.id,
+      organizationId,
+      action: bind ? "document.linked" : "document.classified",
+      resourceType: "document",
+      resourceId: documentId,
+      source: "api",
+      requestId: meta.requestId,
+      ip: meta.ip,
+      before: { ownerType: doc.ownerType, documentKind: doc.documentKind },
+      after: { ownerType: input.owner?.type ?? doc.ownerType, documentKind: input.documentKind },
+    });
+  });
+  return bind;
+}
+
 export async function uploadDocumentVersion(
   db: AppDatabase,
   account: SessionAccount,

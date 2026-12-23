@@ -1,4 +1,6 @@
+import type { OCRProvider } from "@verasjuris/ai";
 import {
+  browserOcrSchema,
   classifyDocumentManualSchema,
   createDocumentMetadataSchema,
   documentPagesQuerySchema,
@@ -48,6 +50,20 @@ function intelligenceDeps(deps: ApiDeps): DocumentIntelligenceDeps {
   return { db: deps.db, storage: deps.storage, ocr: ai.ocr, gateway: ai.gateway };
 }
 
+/** OCR feito no navegador (Tesseract): o arquivo não sai do VerasJuris e não há custo. */
+function browserOcr(pages: ReturnType<typeof browserOcrSchema.parse>["pages"]): OCRProvider {
+  return {
+    id: "tesseract_browser",
+    recognize: async () => ({
+      provider: "tesseract_browser",
+      pages,
+      text: pages.map((page) => page.text).join("\n\n"),
+      providerReportedCostMicros: null,
+    }),
+    healthCheck: async () => ({ status: "ok", checkedAt: new Date().toISOString() }),
+  };
+}
+
 export async function registerDocumentIntelligenceRoutes(app: FastifyInstance, deps: ApiDeps) {
   const docBase = "/organizations/:organizationId/documents/:documentId";
 
@@ -85,6 +101,27 @@ export async function registerDocumentIntelligenceRoutes(app: FastifyInstance, d
     );
     return reply.status(result.reused ? 200 : 201).send(result);
   });
+
+  app.post(
+    `${docBase}/versions/:versionId/ocr`,
+    { bodyLimit: 8 * 1024 * 1024 },
+    async (request, reply) => {
+      const account = await requireAccount(deps, request);
+      const params = request.params as Params;
+      const { organizationId, documentId } = ids(params);
+      const { pages } = parseInput(browserOcrSchema, request.body);
+      const result = await processDocumentVersion(
+        { ...intelligenceDeps(deps), ocr: browserOcr(pages) },
+        account,
+        organizationId,
+        documentId,
+        parseInput(uuidSchema, params.versionId),
+        { strategy: "ocr", force: true },
+        meta(request),
+      );
+      return reply.status(201).send(result);
+    },
+  );
 
   app.get(`${docBase}/versions/:versionId/pages`, async (request) => {
     const account = await requireAccount(deps, request);

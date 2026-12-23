@@ -14,13 +14,13 @@ import {
   isApiFailure,
   isNotConfigured,
   metadataFieldLabel,
-  OCR_NOT_CONFIGURED_MESSAGE,
   PROCESSING_STATUS_LABELS,
   reviewDocumentProcessing,
   runDocumentProcessing,
   type DocumentPage,
   type DocumentProcessing,
 } from "../lib/ai";
+import { ocrDocument } from "../lib/ocr";
 import { JobStatusBadge, ModelConfidence, NotConfiguredNotice, ReviewBadge } from "./ai-ui";
 
 type Props = {
@@ -148,6 +148,7 @@ export function DocumentProcessingSection({
   const [notConfigured, setNotConfigured] = useState<"ai" | "ocr" | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
+  const [ocrStep, setOcrStep] = useState<string | null>(null);
   const [runMessage, setRunMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -188,6 +189,26 @@ export function DocumentProcessingSection({
     await load();
   }
 
+  async function onOcr() {
+    if (!versionId) return;
+    setOcrStep("Abrindo o arquivo");
+    setRunError(null);
+    setRunMessage(null);
+    const result = await ocrDocument(orgId, documentId, versionId, (step) =>
+      setOcrStep(`Página ${step.page} de ${step.pages}`),
+    );
+    setOcrStep(null);
+    if (isApiFailure(result)) {
+      setRunError(aiErrorMessage(result, "Não foi possível reconhecer o texto."));
+      return;
+    }
+    setNotConfigured(null);
+    setRunMessage(
+      `Texto reconhecido com confiança média de ${result.confidence}%. Confira com o original.`,
+    );
+    await load();
+  }
+
   const run = data?.run ?? null;
   const ocrMissing =
     notConfigured === "ocr" ||
@@ -216,10 +237,10 @@ export function DocumentProcessingSection({
       ) : null}
       {notConfigured === "ai" ? <NotConfiguredNotice /> : null}
       {ocrMissing ? (
-        <NotConfiguredNotice message={OCR_NOT_CONFIGURED_MESSAGE}>
-          Este documento parece digitalizado e depende de OCR para a leitura do texto. Nenhum texto
-          foi extraído.
-        </NotConfiguredNotice>
+        <Alert tone="info" title="Documento digitalizado">
+          Use “Reconhecer texto (OCR)”. A leitura é feita no seu aparelho, sem custo e sem enviar o
+          arquivo a terceiros. Letra de mão não é lida com segurança.
+        </Alert>
       ) : null}
       {!notConfigured && run?.status === "not_configured" && !ocrMissing ? (
         <NotConfiguredNotice message={AI_NOT_CONFIGURED_MESSAGE} />
@@ -360,6 +381,16 @@ export function DocumentProcessingSection({
           >
             {run ? "Reprocessar documento" : "Processar documento"}
           </Button>
+          {ocrMissing || run?.extractionMethod === "ocr" ? (
+            <Button
+              onClick={() => void onOcr()}
+              loading={ocrStep !== null}
+              loadingLabel={ocrStep ?? ""}
+              disabled={!versionId}
+            >
+              Reconhecer texto (OCR)
+            </Button>
+          ) : null}
           {!versionId ? (
             <span className="vj-meta">O documento ainda não possui arquivo disponível.</span>
           ) : null}

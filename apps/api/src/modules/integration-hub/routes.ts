@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
 import {
+  addCourtSchema,
   createFilingSchema,
   createIntegrationConnectorSchema,
   createIntegrationRequestSchema,
@@ -11,6 +12,7 @@ import {
   integrationTransitionSchema,
   parseInput,
   replyIntegrationRequestSchema,
+  resolveFilingSchema,
   reviewIntegrationRequestSchema,
   saveIntegrationConnectionSchema,
   sendFilingSchema,
@@ -129,6 +131,14 @@ export async function registerIntegrationHubRoutes(
     const input = parseInput(sendFilingSchema, request.body);
     return filings.sendFiling(ctx, account, orgId(request), id(request), input, meta(request));
   });
+  app.post(`${base}/filings/:id/resolve`, async (request) => {
+    const account = await requireAccount(deps, request);
+    const input = parseInput(resolveFilingSchema, request.body);
+    return filings.resolveFiling(ctx, account, orgId(request), id(request), input, meta(request));
+  });
+  app.get(`${base}/filings/:id/history`, async (request) =>
+    filings.getFilingHistory(ctx, await requireAccount(deps, request), orgId(request), id(request)),
+  );
   app.post(`${base}/filings/:id/track`, async (request) => {
     const account = await requireAccount(deps, request);
     const input = parseInput(trackFilingSchema, request.body ?? {});
@@ -252,6 +262,14 @@ export async function registerIntegrationHubRoutes(
       return testOperation(ctx, account, key(request), operation(request), input, meta(request));
     },
   );
+  app.get(`${root}/courts`, async (request) =>
+    admin.listCourts(ctx, await requireAccount(deps, request)),
+  );
+  app.post(`${root}/courts`, async (request, reply) => {
+    const account = await requireAccount(deps, request);
+    const { court } = parseInput(addCourtSchema, request.body);
+    return reply.status(201).send(await admin.addCourt(ctx, account, court, meta(request)));
+  });
   app.post(`${root}/homologate-public`, async (request) =>
     homologatePublicConnectors(ctx, await requireAccount(deps, request), meta(request)),
   );

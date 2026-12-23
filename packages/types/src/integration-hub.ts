@@ -263,6 +263,18 @@ export const INTEGRATION_FILING_STATUS_LABELS: Record<IntegrationFilingStatus, s
 
 export type IntegrationFilingKind = "initial" | "intermediate";
 
+export const FILING_PURPOSE_LABELS = {
+  peticao: "Petição ou manifestação",
+  contestacao: "Contestação",
+  recurso: "Recurso",
+  juntada: "Juntada de documentos",
+} as const;
+export type FilingPurpose = keyof typeof FILING_PURPOSE_LABELS;
+export const FILING_PURPOSES = Object.keys(FILING_PURPOSE_LABELS) as [
+  FilingPurpose,
+  ...FilingPurpose[],
+];
+
 /** Chaves das operações MNI usadas pelo módulo de peticionamento. */
 export const FILING_OPERATIONS: Record<IntegrationFilingKind, string> = {
   initial: "peticao_inicial",

@@ -187,6 +187,8 @@ const judicial: CatalogConnector[] = [
       ["pje", "PJe", "https://www.pje.jus.br"],
       ["eproc", "eproc", "https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/"],
       ["esaj", "e-SAJ", "https://esaj.tjsp.jus.br"],
+      ["projudi", "Projudi", "https://projudi.tjpr.jus.br/projudi/"],
+      ["seeu", "SEEU", "https://seeu.pje.jus.br/seeu/"],
     ] as const
   ).map(([key, name, url]) =>
     entry(
@@ -1580,8 +1582,62 @@ const procurement = rows("public_procurement", "licitacoes", [
     P,
     "https://www.gov.br/transferegov/pt-br",
     {
-      docsUrl: "https://docs.api.transferegov.gestao.gov.br",
-      limitations: "Cadastre as operações desejadas pela documentação oficial.",
+      docsUrl:
+        "https://www.gov.br/transferegov/pt-br/ferramentas-gestao/api-de-dados-abertos-transferegov.br",
+      baseUrl: "https://api-publica.transferegov.gestao.gov.br",
+      cacheTtlSeconds: 6 * HOUR,
+      timeoutMs: 30_000,
+      limitations:
+        "Dados abertos, atualizados uma vez ao dia. Não envia propostas nem prestações de contas.",
+      operations: [
+        get(
+          "convenio",
+          "Consultar convênio pelo número",
+          "/discricionarias/instrumento",
+          [
+            text("numero", "Número do convênio", true, {
+              pattern: "\\d{1,10}",
+              help: "Só dígitos.",
+            }),
+          ],
+          { nr_convenio: "{{param.numero}}", pagina: "1", tamanho_da_pagina: "20" },
+        ),
+        get(
+          "propostas",
+          "Propostas de convênio por UF",
+          "/discricionarias/propostas",
+          [
+            text("uf", "UF", true, { pattern: "[A-Z]{2}", help: "Sigla em maiúsculas, como PB." }),
+            text("ano", "Ano", false, { pattern: "\\d{4}", help: "Quatro dígitos." }),
+            text("ibge", "Código IBGE do município", false, {
+              pattern: "\\d{7}",
+              help: "Sete dígitos.",
+            }),
+            page(),
+          ],
+          {
+            uf_proponente: "{{param.uf}}",
+            ano_prop: "{{param.ano}}",
+            cod_munic_ibge: "{{param.ibge}}",
+            pagina: "{{param.pagina}}",
+            tamanho_da_pagina: "20",
+          },
+        ),
+        get(
+          "parcerias",
+          "Propostas de parceria por UF",
+          "/parcerias/proposta",
+          [
+            text("uf", "UF", true, { pattern: "[A-Z]{2}", help: "Sigla em maiúsculas, como PB." }),
+            page(),
+          ],
+          {
+            sg_uf_recebedor: "{{param.uf}}",
+            pagina: "{{param.pagina}}",
+            tamanho_da_pagina: "20",
+          },
+        ),
+      ],
     },
   ],
   [
@@ -2115,6 +2171,14 @@ export const INTEGRATION_SAMPLES: Readonly<Record<string, CatalogSample[]>> = Ob
     "lexml",
     [{ operation: "buscar", params: { termo: "consumidor", inicio: "1" }, expect: "total" }],
   ],
+  [
+    "transferegov",
+    [
+      { operation: "convenio", params: { numero: "900000" }, expect: "data.0.nr_convenio" },
+      { operation: "propostas", params: { uf: "PB" }, expect: "data.0.id_proposta" },
+      { operation: "parcerias", params: { uf: "PB" }, expect: "data.0.id_proposta" },
+    ],
+  ],
   ["tesouro_nacional", [{ operation: "entes", params: {}, expect: "items.0.ente" }]],
   ["tcu", [{ operation: "acordaos", params: { inicio: "0" }, expect: "0" }]],
   ckan("cvm", "companhias"),
@@ -2127,7 +2191,7 @@ export const INTEGRATION_SAMPLES: Readonly<Record<string, CatalogSample[]>> = Ob
   ckan("procons", "procon"),
   [
     "receita_cnpj",
-    [{ operation: "empresa", params: { cnpj: "00000000000191" }, expect: "company.name" }],
+    [{ operation: "empresa", params: { cnpj: "00000000000191" }, expect: "company.legalName" }],
   ],
   [
     "compras_gov",

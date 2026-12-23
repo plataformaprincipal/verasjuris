@@ -3,20 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1 --port 3000",
-    "build": "next build --webpack",
+    "dev": "node scripts/copy-ocr-assets.mjs && next dev --hostname 127.0.0.1 --port 3000",
+    "build": "node scripts/copy-ocr-assets.mjs && next build --webpack",
     "start": "next start --hostname 127.0.0.1 --port 3000",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@tesseract.js-data/por": "1.0.0",
     "@verasjuris/security": "workspace:*",
     "@verasjuris/types": "workspace:*",
     "@verasjuris/ui": "workspace:*",
     "@verasjuris/validation": "workspace:*",
     "lucide-react": "1.48.0",
     "next": "16.3.7",
+    "pdfjs-dist": "4.10.38",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
     "@types/node": "26.6.3",

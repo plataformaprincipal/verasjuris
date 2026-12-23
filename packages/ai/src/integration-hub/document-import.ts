@@ -200,8 +200,14 @@ export async function processImportedDocument(input: {
   data: Uint8Array;
   mimeType: string;
   connectorKey: string;
+  /** Texto já reconhecido por OCR, usado quando o arquivo é só imagem. */
+  ocr?: { text: string; pageCount: number } | null;
 }): Promise<ImportedDocument> {
-  const extraction = await extractDocumentText({ data: input.data, mimeType: input.mimeType });
+  const native = await extractDocumentText({ data: input.data, mimeType: input.mimeType });
+  const fromOcr = native.ocrRequired && Boolean(input.ocr?.text.trim());
+  const extraction = fromOcr
+    ? { ...native, text: input.ocr!.text, pageCount: input.ocr!.pageCount }
+    : native;
   const empty: ImportedDocument = {
     status: "unreadable",
     kind: null,
@@ -219,13 +225,13 @@ export async function processImportedDocument(input: {
     employment: [],
     warnings: [],
   };
-  if (extraction.method === "unavailable" || extraction.ocrRequired) {
+  if (!fromOcr && (extraction.method === "unavailable" || extraction.ocrRequired)) {
     return {
       ...empty,
       status: extraction.ocrRequired ? "needs_ocr" : "unreadable",
       warnings: [
         extraction.ocrRequired
-          ? "O arquivo é uma imagem digitalizada. Baixe a versão em PDF com texto no site oficial."
+          ? "O arquivo é uma imagem digitalizada e ainda não passou pelo reconhecimento de texto."
           : "Não foi possível ler o arquivo. Use PDF com texto, TXT ou CSV.",
       ],
     };
@@ -246,6 +252,7 @@ export async function processImportedDocument(input: {
   const cnpjCandidates = matches(text, /\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g).map(digits);
   const processCandidates = matches(text, /\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b/g).map(digits);
   const warnings: string[] = [];
+  if (fromOcr) warnings.push("Texto lido por OCR. Confira números e nomes com o original.");
   const invalid =
     cpfCandidates.filter((v) => !isValidCpf(v)).length +
     cnpjCandidates.filter((v) => !isValidCnpj(v)).length +
