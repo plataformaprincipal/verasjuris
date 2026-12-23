@@ -467,7 +467,11 @@ export async function buildApp(options: BuildAppOptions) {
     ssoProvider: options.ssoProvider ?? new NotConfiguredSSOProvider(),
     scimProvider: options.scimProvider ?? new NotConfiguredSCIMProvider(),
     jobQueue: options.jobQueue,
-    appEncryptionKey: options.appEncryptionKey ?? process.env.APP_ENCRYPTION_KEY ?? null,
+    // null explícito = chave indisponível; não recorre à variável isolada.
+    appEncryptionKey:
+      options.appEncryptionKey === undefined
+        ? (process.env.APP_ENCRYPTION_KEY ?? null)
+        : options.appEncryptionKey,
     providerRegistry: options.providerRegistry,
   };
   if (!deps.providerRegistry) {

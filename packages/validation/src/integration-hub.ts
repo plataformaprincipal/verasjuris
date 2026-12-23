@@ -59,6 +59,8 @@ export const integrationAuthConfigSchema = z
     query: templateMap.optional(),
     tokenUrl: httpsUrl.optional(),
     scope: z.string().max(1_000).optional(),
+    tokenBasic: z.boolean().optional(),
+    tokenHeaders: templateMap.optional(),
     clientCertificate: z.boolean().optional(),
   })
   .refine((v) => !v.type.startsWith("oauth2") || Boolean(v.tokenUrl), {
@@ -80,7 +82,7 @@ export const integrationOperationSchema = z.object({
     ),
   query: templateMap.optional(),
   headers: templateMap.optional(),
-  bodyType: z.enum(["none", "json", "form", "graphql", "xml"]),
+  bodyType: z.enum(["none", "json", "form", "graphql", "xml", "multipart", "binary"]),
   body: z.unknown().optional(),
   params: z
     .array(
@@ -151,7 +153,7 @@ const connectorFields = {
     .int()
     .min(0)
     .max(30 * 86_400),
-  timeoutMs: z.number().int().min(1_000).max(25_000),
+  timeoutMs: z.number().int().min(1_000).max(60_000),
   monthlyLimitOrg: z.number().int().min(0).max(1_000_000).nullable(),
   monthlyLimitUser: z.number().int().min(0).max(1_000_000).nullable(),
   planLimits: z.record(z.string().min(1).max(80), z.number().int().min(0).max(1_000_000)),
@@ -288,3 +290,105 @@ export const createIntegrationWebhookSchema = z.object({
     .optional(),
   signingSecret: z.string().min(8).max(1_000).optional(),
 });
+
+const party = z.object({
+  nome: z.string().trim().min(3, "Informe o nome da parte.").max(200),
+  tipoPessoa: z.enum(["fisica", "juridica"]),
+  /** CPF ou CNPJ, só dígitos. */
+  documento: z
+    .string()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => value === "" || value.length === 11 || value.length === 14, {
+      message: "Informe um CPF ou CNPJ completo.",
+    })
+    .default(""),
+  sexo: z.enum(["M", "F", "D"]).default("D"),
+  nascimento: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .transform((value) => value.replace(/-/g, ""))
+    .or(z.literal(""))
+    .default(""),
+  cep: z
+    .string()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => value === "" || value.length === 8, "O CEP tem 8 dígitos.")
+    .default(""),
+  logradouro: z.string().trim().max(200).default(""),
+  numero: z.string().trim().max(20).default(""),
+  bairro: z.string().trim().max(120).default(""),
+  cidade: z.string().trim().max(120).default(""),
+  estado: z.string().trim().max(2).default(""),
+});
+export type FilingPartyInput = z.input<typeof party>;
+
+const code = (label: string) =>
+  z
+    .string()
+    .trim()
+    .regex(/^\d{1,12}$/, `Informe ${label}.`);
+
+const filingBase = {
+  connectorKey: slug,
+  title: z.string().trim().min(3, "Dê um nome a este protocolo.").max(200),
+  documentTypeCode: code("o código do tipo de petição"),
+  description: z.string().trim().min(3).max(200),
+  petitionDocumentId: z.string().uuid("Escolha a petição."),
+  attachmentTypeCode: code("o código do tipo de anexo").or(z.literal("")).default(""),
+  attachmentDocumentIds: z.array(z.string().uuid()).max(20).default([]),
+};
+
+export const createFilingSchema = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("intermediate"),
+      ...filingBase,
+      processNumber: z
+        .string()
+        .transform((value) => value.replace(/\D/g, ""))
+        .refine((value) => value.length === 20, "O número do processo tem 20 dígitos."),
+    }),
+    z.object({
+      kind: z.literal("initial"),
+      ...filingBase,
+      classCode: code("o código da classe processual"),
+      subjectCode: code("o código do assunto principal"),
+      extraSubjectCodes: z.array(code("um código de assunto")).max(10).default([]),
+      localityCode: code("o código da comarca ou localidade"),
+      competenceCode: code("o código da competência").or(z.literal("")).default(""),
+      claimValueCents: z.number().int().min(0).max(100_000_000_000),
+      secrecyLevel: z.number().int().min(0).max(5).default(0),
+      freeJustice: z.boolean().default(false),
+      plaintiffs: z.array(party).min(1, "Informe ao menos um autor.").max(20),
+      defendants: z.array(party).min(1, "Informe ao menos um réu.").max(20),
+    }),
+  ])
+  .refine((v) => v.attachmentDocumentIds.length === 0 || v.attachmentTypeCode !== "", {
+    message: "Informe o código do tipo de anexo.",
+    path: ["attachmentTypeCode"],
+  });
+
+export const sendFilingSchema = z.object({
+  /** Autorização expressa do advogado responsável. */
+  authorize: z.literal(true, {
+    errorMap: () => ({ message: "O advogado responsável precisa autorizar o protocolo." }),
+  }),
+  confirm: z.object({ credits: z.number().int().min(0), priceCents: z.number().int().min(0) }),
+  /** Certificado A1 usado só nesta assinatura; não é gravado. */
+  certificate: z
+    .object({ pfxBase64: z.string().min(100).max(60_000), password: z.string().max(200) })
+    .optional(),
+});
+
+export const trackFilingSchema = z.object({
+  processNumber: z
+    .string()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => value.length === 20, "O número do processo tem 20 dígitos.")
+    .optional(),
+  confirm: z
+    .object({ credits: z.number().int().min(0), priceCents: z.number().int().min(0) })
+    .optional(),
+});
+
+export const importDocumentSchema = z.object({ documentId: z.string().uuid() });

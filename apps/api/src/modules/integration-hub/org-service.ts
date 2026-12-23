@@ -24,7 +24,7 @@ import {
   type HubConnector,
   type HubContext,
 } from "./context.js";
-import { serializeExecution } from "./execution.js";
+import { serializeExecution, withoutFiles } from "./execution.js";
 
 /** Visão do usuário: sem custo interno, endereço técnico ou modelo de chamada. */
 function serializeForOrganization(
@@ -187,8 +187,10 @@ export async function listExecutions(
         connectorName: row.name,
         // Comprovante de atos externos (ex.: protocolo), cifrado em repouso.
         output: row.execution.outputReference
-          ? await openSecret<Record<string, unknown>>(ctx, row.execution.outputReference).catch(
-              () => null,
+          ? withoutFiles(
+              await openSecret<Record<string, unknown>>(ctx, row.execution.outputReference).catch(
+                () => null,
+              ),
             )
           : null,
       })),

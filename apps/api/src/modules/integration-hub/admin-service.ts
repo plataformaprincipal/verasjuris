@@ -1,4 +1,4 @@
-import { INTEGRATION_CATALOG } from "@verasjuris/ai";
+import { INTEGRATION_CATALOG, SHARED_PLATFORM_CREDENTIAL } from "@verasjuris/ai";
 import { recordAudit } from "@verasjuris/audit";
 import type { SessionAccount } from "@verasjuris/auth";
 import {
@@ -25,10 +25,11 @@ import {
   baselineStatus,
   checkCredentials,
   ensureHubCatalog,
-  findConnection,
+  findPlatformConnection,
   isCallable,
   loadConnector,
   missingConfiguration,
+  sameJson,
   sealSecret,
   type HubConnector,
   type HubContext,
@@ -65,7 +66,7 @@ function serializeAdmin(row: HubConnector, hasPlatformCredential: boolean) {
 }
 
 async function present(ctx: HubContext, row: HubConnector) {
-  const platform = await findConnection(ctx.db, row.id, null);
+  const platform = await findPlatformConnection(ctx.db, row);
   return { connector: serializeAdmin(row, Boolean(platform)) };
 }
 
@@ -101,6 +102,11 @@ export async function listConnectorsAdmin(ctx: HubContext, account: SessionAccou
     }),
   ]);
   const withCredential = new Set(platform.map((item) => item.connectorId));
+  for (const row of rows) {
+    if (row.key in SHARED_PLATFORM_CREDENTIAL && (await findPlatformConnection(ctx.db, row))) {
+      withCredential.add(row.id);
+    }
+  }
   return {
     liveCalls: ctx.liveCalls,
     encryptionReady: await isEncryptionReady(ctx),
@@ -169,8 +175,7 @@ export async function updateConnector(
   manage(account);
   const current = await loadConnector(ctx.db, key);
   const technical = TECHNICAL_FIELDS.filter(
-    (field) =>
-      input[field] !== undefined && JSON.stringify(input[field]) !== JSON.stringify(current[field]),
+    (field) => input[field] !== undefined && !sameJson(input[field], current[field]),
   );
   const [updated] = await ctx.db
     .update(hubConnectors)
@@ -327,7 +332,7 @@ export async function transitionConnector(
       if (!allowed.includes(current.status)) {
         throw new AppError("CONFLICT", "Conclua a configuração antes de homologar.");
       }
-      const platform = await findConnection(ctx.db, current.id, null);
+      const platform = await findPlatformConnection(ctx.db, current);
       const missing = missingConfiguration(current, Boolean(platform));
       if (missing.length > 0) {
         throw new AppError("CONFLICT", `Falta configurar: ${missing.join(", ")}.`);

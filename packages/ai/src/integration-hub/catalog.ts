@@ -32,8 +32,23 @@ export type CatalogConnector = {
   operations: IntegrationOperation[];
   limitations: string | null;
   cacheTtlSeconds: number;
+  timeoutMs: number;
   /** Página do VerasJuris que já atende este sistema por um módulo próprio. */
   nativePath: string | null;
+};
+
+/** Consulta de prova usada na homologação assistida das fontes públicas. */
+export type CatalogSample = {
+  operation: string;
+  params: Record<string, string>;
+  /** Caminho (JSON) ou saída (mapa) que precisa vir preenchido para valer como prova. */
+  expect: string;
+};
+
+/** Conectores que reaproveitam a credencial da plataforma de outro (mesma API e mesma chave). */
+export const SHARED_PLATFORM_CREDENTIAL: Readonly<Record<string, string>> = {
+  ceis: "portal_transparencia",
+  cnep: "portal_transparencia",
 };
 
 const NO_AUTH: IntegrationAuthConfig = { type: "none", fields: [] };
@@ -66,6 +81,7 @@ function entry(
     operations: [],
     limitations: null,
     cacheTtlSeconds: 0,
+    timeoutMs: 15_000,
     nativePath: null,
     ...extra,
   };
@@ -185,10 +201,11 @@ const judicial: CatalogConnector[] = [
         docsUrl:
           "https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/comite-nacional-de-gestao-de-tecnologia-da-informacao-e-comunicacao-do-poder-judiciario/modelo-nacional-de-interoperabilidade/",
         auth: MNI_AUTH,
+        timeoutMs: 60_000,
         credentialScope: "organization",
         operations: MNI_OPERATIONS,
         limitations:
-          "Modelo: duplique para cada tribunal e informe o endereço MNI dele. Cada tribunal decide se libera o acesso, para quem e em qual versão. O peticionamento cobre processos já distribuídos; a petição inicial segue pelo portal.",
+          "Modelo: duplique para cada tribunal e informe o endereço MNI dele. Cada tribunal decide se libera o acesso, para quem e em qual versão. Códigos de classe, assunto, localidade e documento são os do tribunal.",
       },
     ),
   ),
@@ -266,6 +283,35 @@ const judicial: CatalogConnector[] = [
   ),
 ];
 
+const PORTAL_KEY = token("chave-api-dados", "{{cred.token}}", "Chave da API (gratuita)");
+const PORTAL_URL = "https://api.portaldatransparencia.gov.br/api-de-dados";
+const sanctionList = (list: "ceis" | "cnep") =>
+  get(
+    list,
+    `Consultar ${list.toUpperCase()}`,
+    `/${list}`,
+    [
+      text("documento", "CNPJ ou CPF", false, { pattern: "\\d{11}|\\d{14}", help: "Só números." }),
+      text("nome", "Nome do sancionado", false),
+      page(),
+    ],
+    {
+      codigoSancionado: "{{param.documento}}",
+      nomeSancionado: "{{param.nome}}",
+      pagina: "{{param.pagina}}",
+    },
+  );
+const sanctionConnector = (list: "ceis" | "cnep"): Extra => ({
+  docsUrl: "https://api.portaldatransparencia.gov.br",
+  baseUrl: PORTAL_URL,
+  auth: PORTAL_KEY,
+  credentialScope: "platform",
+  cacheTtlSeconds: 6 * HOUR,
+  protocol: "rest",
+  operations: [sanctionList(list)],
+  limitations: "Usa a mesma chave gratuita do conector Portal da Transparência.",
+});
+
 const government: CatalogConnector[] = [
   entry(
     "government",
@@ -289,30 +335,11 @@ const government: CatalogConnector[] = [
     {
       docsUrl: "https://api.portaldatransparencia.gov.br",
       baseUrl: "https://api.portaldatransparencia.gov.br/api-de-dados",
-      auth: token("chave-api-dados", "{{cred.token}}", "Chave da API (gratuita)"),
+      auth: PORTAL_KEY,
       credentialScope: "platform",
       modules: ["licitacoes", "compliance"],
       cacheTtlSeconds: 6 * HOUR,
-      operations: (["ceis", "cnep"] as const).map((list) =>
-        get(
-          list,
-          `Consultar ${list.toUpperCase()}`,
-          `/${list}`,
-          [
-            text("documento", "CNPJ ou CPF", false, {
-              pattern: "\\d{11}|\\d{14}",
-              help: "Só números.",
-            }),
-            text("nome", "Nome do sancionado", false),
-            page(),
-          ],
-          {
-            codigoSancionado: "{{param.documento}}",
-            nomeSancionado: "{{param.nome}}",
-            pagina: "{{param.pagina}}",
-          },
-        ),
-      ),
+      operations: [sanctionList("ceis"), sanctionList("cnep")],
     },
   ),
   entry(
@@ -328,6 +355,71 @@ const government: CatalogConnector[] = [
     },
   ),
 ];
+
+const DOCUMENT: IntegrationOperationParam = {
+  key: "documento",
+  label: "Documento (PDF)",
+  type: "document",
+  required: true,
+};
+const SIGNER_NAME = text("signatario_nome", "Nome do signatário");
+const SIGNER_EMAIL = text("signatario_email", "E-mail do signatário", true, {
+  pattern: "[^@\\s]+@[^@\\s]+\\.[^@\\s]+",
+  help: "Informe um e-mail válido.",
+});
+
+/** Operação que cria ou altera algo no fornecedor. */
+function write(
+  key: string,
+  name: string,
+  method: "POST" | "PUT" | "PATCH",
+  path: string,
+  body: unknown,
+  params: IntegrationOperationParam[],
+  map: Record<string, string>,
+  extra: Partial<IntegrationOperation> = {},
+): IntegrationOperation {
+  return {
+    key,
+    name,
+    method,
+    path,
+    bodyType: "json",
+    body,
+    params,
+    mutating: true,
+    response: { format: "json", map, requiredOutputs: Object.keys(map).slice(0, 1) },
+    ...extra,
+  };
+}
+
+const CLICKSIGN = {
+  headers: { Accept: "application/vnd.api+json", "Content-Type": "application/vnd.api+json" },
+};
+const clicksignRequirement = (key: string, name: string, attributes: Record<string, string>) =>
+  write(
+    key,
+    name,
+    "POST",
+    "/envelopes/{{param.envelope_id}}/requirements",
+    {
+      data: {
+        type: "requirements",
+        attributes,
+        relationships: {
+          document: { data: { type: "documents", id: "{{param.documento_id}}" } },
+          signer: { data: { type: "signers", id: "{{param.signatario_id}}" } },
+        },
+      },
+    },
+    [
+      text("envelope_id", "ID do envelope"),
+      text("documento_id", "ID do documento"),
+      text("signatario_id", "ID do signatário"),
+    ],
+    { requisito_id: "data.id" },
+    CLICKSIGN,
+  );
 
 const signature: CatalogConnector[] = [
   entry(
@@ -378,6 +470,66 @@ const signature: CatalogConnector[] = [
             requiredOutputs: ["envelope_id"],
           },
         },
+        write(
+          "incluir_documento",
+          "Incluir documento no envelope",
+          "POST",
+          "/envelopes/{{param.envelope_id}}/documents",
+          {
+            data: {
+              type: "documents",
+              attributes: {
+                filename: "{{param.documento_name}}",
+                content_base64: "data:application/pdf;base64,{{param.documento}}",
+              },
+            },
+          },
+          [text("envelope_id", "ID do envelope"), DOCUMENT],
+          { documento_id: "data.id" },
+          CLICKSIGN,
+        ),
+        write(
+          "incluir_signatario",
+          "Incluir signatário no envelope",
+          "POST",
+          "/envelopes/{{param.envelope_id}}/signers",
+          {
+            data: {
+              type: "signers",
+              attributes: {
+                name: "{{param.signatario_nome}}",
+                email: "{{param.signatario_email}}",
+              },
+            },
+          },
+          [text("envelope_id", "ID do envelope"), SIGNER_NAME, SIGNER_EMAIL],
+          { signatario_id: "data.id" },
+          CLICKSIGN,
+        ),
+        clicksignRequirement("exigir_assinatura", "Pedir a assinatura do signatário", {
+          action: "agree",
+          role: "sign",
+        }),
+        clicksignRequirement("exigir_token_email", "Autenticar o signatário por e-mail", {
+          action: "provide_evidence",
+          auth: "email",
+        }),
+        write(
+          "enviar_envelope",
+          "Ativar o envelope para assinatura",
+          "PATCH",
+          "/envelopes/{{param.envelope_id}}",
+          {
+            data: {
+              id: "{{param.envelope_id}}",
+              type: "envelopes",
+              attributes: { status: "running" },
+            },
+          },
+          [text("envelope_id", "ID do envelope")],
+          { situacao: "data.attributes.status" },
+          CLICKSIGN,
+        ),
       ],
     },
   ),
@@ -463,7 +615,49 @@ const signature: CatalogConnector[] = [
         query: { tokenAPI: "{{cred.token}}", cryptKey: "{{cred.crypt_key}}" },
       },
       credentialScope: "either",
-      operations: [get("listar_cofres", "Listar cofres", "/safes", [])],
+      operations: [
+        get("listar_cofres", "Listar cofres", "/safes", []),
+        write(
+          "enviar_documento",
+          "Enviar documento para um cofre",
+          "POST",
+          "/documents/{{param.cofre}}/uploadbinary",
+          {
+            base64_binary_file: "{{param.documento}}",
+            mime_type: "{{param.documento_mime}}",
+            name: "{{param.titulo}}",
+          },
+          [text("cofre", "ID do cofre"), text("titulo", "Título"), DOCUMENT],
+          { documento_id: "uuid" },
+        ),
+        write(
+          "incluir_signatario",
+          "Incluir signatário",
+          "POST",
+          "/documents/{{param.documento_id}}/createlist",
+          {
+            signers: [
+              {
+                email: "{{param.signatario_email}}",
+                act: "1",
+                foreign: "0",
+                certificadoicpbr: "0",
+              },
+            ],
+          },
+          [text("documento_id", "ID do documento"), SIGNER_EMAIL],
+          { signatario: "message.0.key_signer" },
+        ),
+        write(
+          "enviar_assinatura",
+          "Enviar para assinatura",
+          "POST",
+          "/documents/{{param.documento_id}}/sendtosigner",
+          { message: "{{param.mensagem}}", workflow: "0", skip_email: "0" },
+          [text("documento_id", "ID do documento"), text("mensagem", "Mensagem", false)],
+          { situacao: "message" },
+        ),
+      ],
     },
   ),
   entry(
@@ -493,6 +687,36 @@ const signature: CatalogConnector[] = [
           [{ key: "desde", label: "Alterados desde", type: "date", required: true }],
           { from_date: "{{param.desde}}" },
         ),
+        write(
+          "enviar_envelope",
+          "Enviar documento para assinatura",
+          "POST",
+          "/restapi/v2.1/accounts/{{cred.account_id}}/envelopes",
+          {
+            emailSubject: "{{param.assunto}}",
+            status: "sent",
+            documents: [
+              {
+                documentBase64: "{{param.documento}}",
+                name: "{{param.documento_name}}",
+                fileExtension: "pdf",
+                documentId: "1",
+              },
+            ],
+            recipients: {
+              signers: [
+                {
+                  name: "{{param.signatario_nome}}",
+                  email: "{{param.signatario_email}}",
+                  recipientId: "1",
+                  routingOrder: "1",
+                },
+              ],
+            },
+          },
+          [text("assunto", "Assunto do e-mail"), DOCUMENT, SIGNER_NAME, SIGNER_EMAIL],
+          { envelope_id: "envelopeId", situacao: "status" },
+        ),
       ],
     },
   ),
@@ -518,7 +742,6 @@ const signature: CatalogConnector[] = [
       baseUrl: "https://api.autentique.com.br/v2/graphql",
       auth: token("Authorization", "Bearer {{cred.token}}", "Token da API"),
       credentialScope: "either",
-      limitations: "O envio de documento usa upload multipart, ainda fora do motor declarativo.",
       operations: [
         {
           key: "listar_documentos",
@@ -535,6 +758,28 @@ const signature: CatalogConnector[] = [
           mutating: false,
           response: { format: "json" },
         },
+        write(
+          "criar_documento",
+          "Enviar documento para assinatura",
+          "POST",
+          "",
+          {
+            operations: {
+              query:
+                "mutation($document: DocumentInput!, $signers: [SignerInput!]!, $file: Upload!) { createDocument(document: $document, signers: $signers, file: $file) { id name } }",
+              variables: {
+                document: { name: "{{param.titulo}}" },
+                signers: [{ email: "{{param.signatario_email}}", action: "SIGN" }],
+                file: null,
+              },
+            },
+            map: { file: ["variables.file"] },
+            file: { file: "documento" },
+          },
+          [text("titulo", "Título do documento"), DOCUMENT, SIGNER_EMAIL],
+          { documento_id: "data.createDocument.id" },
+          { bodyType: "multipart" },
+        ),
       ],
     },
   ),
@@ -584,14 +829,14 @@ const documents: CatalogConnector[] = [
     "https://drive.google.com",
     {
       docsUrl: "https://developers.google.com/drive/api",
-      baseUrl: "https://www.googleapis.com/drive/v3",
+      baseUrl: "https://www.googleapis.com",
       auth: oauthRefresh("https://oauth2.googleapis.com/token"),
       credentialScope: "organization",
       operations: [
         get(
           "buscar_arquivos",
           "Buscar arquivos",
-          "/files",
+          "/drive/v3/files",
           [
             text("termo", "Nome contém", true, {
               pattern: "[^'\\\\]+",
@@ -603,6 +848,16 @@ const documents: CatalogConnector[] = [
             pageSize: "25",
             fields: "files(id,name,mimeType,modifiedTime,webViewLink)",
           },
+        ),
+        write(
+          "salvar_arquivo",
+          "Salvar documento",
+          "POST",
+          "/upload/drive/v3/files",
+          { metadata: { name: "{{param.nome}}" }, file: { file: "documento" } },
+          [text("nome", "Nome do arquivo"), DOCUMENT],
+          { arquivo_id: "id" },
+          { bodyType: "multipart", query: { uploadType: "multipart" } },
         ),
       ],
     },
@@ -680,6 +935,22 @@ const documents: CatalogConnector[] = [
         get("buscar_arquivos", "Buscar arquivos", "/me/drive/root/search(q='{{param.termo}}')", [
           text("termo", "Nome contém", true, { pattern: "[^'\\\\]+", help: "Sem aspas simples." }),
         ]),
+        write(
+          "salvar_arquivo",
+          "Salvar documento",
+          "PUT",
+          "/me/drive/root:/{{param.nome}}:/content",
+          "documento",
+          [
+            text("nome", "Nome do arquivo", true, {
+              pattern: '[^/\\\\:*?"<>|]+',
+              help: "Sem barras.",
+            }),
+            DOCUMENT,
+          ],
+          { arquivo_id: "id", link: "webUrl" },
+          { bodyType: "binary" },
+        ),
       ],
     },
   ),
@@ -898,25 +1169,99 @@ const tax = rows("tax_finance", "tax", [
   [
     "ecac",
     "Receita Federal – e-CAC",
-    "Procedimentos fiscais.",
+    "Situação fiscal, pagamentos e procedimentos, pelo Integra Contador.",
     C,
     "https://cav.receita.fazenda.gov.br",
     {
       docsUrl: "https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/",
+      baseUrl: "https://gateway.apiserpro.serpro.gov.br/integra-contador/v1",
+      protocol: "rest",
+      credentialScope: "either",
+      auth: {
+        type: "oauth2_client_credentials",
+        tokenUrl: "https://autenticacao.sapi.serpro.gov.br/authenticate",
+        tokenBasic: true,
+        tokenHeaders: { "Role-Type": "TERCEIROS" },
+        clientCertificate: true,
+        fields: [
+          { key: "client_id", label: "Consumer key", secret: false, required: true },
+          { key: "client_secret", label: "Consumer secret", secret: true, required: true },
+          { key: "cnpj_contratante", label: "CNPJ do contratante", secret: false, required: true },
+          { key: "pfx_base64", label: "e-CNPJ A1 (.pfx em Base64)", secret: true, required: true },
+          { key: "pfx_password", label: "Senha do certificado", secret: true, required: true },
+        ],
+        headers: {
+          Authorization: "Bearer {{cred.access_token}}",
+          jwt_token: "{{cred.jwt_token}}",
+        },
+      },
       limitations:
-        "A via por API é o Integra Contador, do Serpro: pago, com e-CNPJ do contratante e procuração eletrônica do contribuinte.",
+        "Serviço pago do Serpro. Exige e-CNPJ do contratante e procuração eletrônica do contribuinte.",
+      operations: [
+        {
+          key: "consultar",
+          name: "Consultar serviço do Integra Contador",
+          method: "POST",
+          path: "/Consultar",
+          bodyType: "json",
+          body: {
+            contratante: { numero: "{{cred.cnpj_contratante}}", tipo: 2 },
+            autorPedidoDados: { numero: "{{cred.cnpj_contratante}}", tipo: 2 },
+            contribuinte: { numero: "{{param.contribuinte}}", tipo: "{{param.tipo}}" },
+            pedidoDados: {
+              idSistema: "{{param.sistema}}",
+              idServico: "{{param.servico}}",
+              versaoSistema: "{{param.versao}}",
+              dados: "{{param.dados}}",
+            },
+          },
+          params: [
+            text("contribuinte", "CPF ou CNPJ do contribuinte", true, {
+              pattern: "\\d{11}|\\d{14}",
+              help: "Só números.",
+            }),
+            {
+              key: "tipo",
+              label: "Tipo (1 CPF, 2 CNPJ)",
+              type: "number",
+              required: true,
+              default: "2",
+            },
+            text("sistema", "Sistema", true, { help: "Ex.: PGDASD, DCTFWEB, SITFIS." }),
+            text("servico", "Serviço", true, {
+              help: "Código do serviço na documentação do Serpro.",
+            }),
+            text("versao", "Versão", true, { default: "1.0" }),
+            text("dados", "Dados do pedido (JSON em texto)", true, { default: "{}" }),
+          ],
+          mutating: false,
+          response: { format: "json" },
+        },
+      ],
     },
   ],
   [
     "receita_cnpj",
     "Receita Federal – CNPJ",
-    "Situação cadastral de empresas.",
-    C,
+    "Situação cadastral, sócios e atividades de empresas.",
+    P,
     "https://solucoes.receita.fazenda.gov.br",
     {
-      docsUrl: "https://apicenter.estaleiro.serpro.gov.br",
+      docsUrl: "https://cnpja.com/api/open",
+      baseUrl: "https://api.cnpja.com/v2",
+      protocol: "rest",
+      cacheTtlSeconds: 24 * HOUR,
+      modules: ["tax", "corporate"],
       limitations:
-        "A consulta por API é vendida pelo Serpro. No site da Receita, é gratuita e manual.",
+        "Usa a API aberta da CNPJá, empresa privada que republica dados da Receita. Não substitui o comprovante oficial. Confira os termos antes de uso em volume.",
+      operations: [
+        get("empresa", "Consultar CNPJ", "/establishments/{{param.cnpj}}", [
+          text("cnpj", "CNPJ", true, {
+            pattern: "[0-9A-Z]{12}\\d{2}",
+            help: "14 caracteres, sem pontuação.",
+          }),
+        ]),
+      ],
     },
   ],
   [
@@ -1153,7 +1498,32 @@ const procurement = rows("public_procurement", "licitacoes", [
     "https://www.gov.br/compras/pt-br",
     {
       docsUrl: "https://dadosabertos.compras.gov.br/swagger-ui/index.html",
-      limitations: "A API é aberta; cadastre as operações desejadas pelo Swagger oficial.",
+      baseUrl: "https://dadosabertos.compras.gov.br",
+      protocol: "rest",
+      cacheTtlSeconds: HOUR,
+      operations: [
+        get(
+          "contratacoes",
+          "Contratações publicadas",
+          "/modulo-contratacoes/1_consultarContratacoes_PNCP_14133",
+          [
+            { key: "data_inicial", label: "Publicadas desde", type: "date", required: true },
+            { key: "data_final", label: "Publicadas até", type: "date", required: true },
+            text("modalidade", "Código da modalidade", true, {
+              pattern: "\\d{1,3}",
+              help: "Ex.: 5 para pregão.",
+            }),
+            page(),
+          ],
+          {
+            dataPublicacaoPncpInicial: "{{param.data_inicial}}",
+            dataPublicacaoPncpFinal: "{{param.data_final}}",
+            codigoModalidade: "{{param.modalidade}}",
+            pagina: "{{param.pagina}}",
+            tamanhoPagina: "20",
+          },
+        ),
+      ],
     },
   ],
   [
@@ -1191,17 +1561,17 @@ const procurement = rows("public_procurement", "licitacoes", [
     "ceis",
     "CEIS",
     "Empresas inidôneas e suspensas.",
-    R,
+    P,
     "https://portaldatransparencia.gov.br/sancoes/consulta",
-    { limitations: "A consulta por API está no conector Portal da Transparência." },
+    sanctionConnector("ceis"),
   ],
   [
     "cnep",
     "CNEP",
     "Empresas punidas.",
-    R,
+    P,
     "https://portaldatransparencia.gov.br/sancoes/consulta",
-    { limitations: "A consulta por API está no conector Portal da Transparência." },
+    sanctionConnector("cnep"),
   ],
   [
     "transferegov",
@@ -1234,16 +1604,80 @@ const procurement = rows("public_procurement", "licitacoes", [
     "diarios_oficiais",
     "Diários Oficiais estaduais e municipais",
     "Atos, publicações e prazos administrativos.",
-    R,
-    null,
-    { limitations: VARIES },
+    P,
+    "https://queridodiario.ok.org.br",
+    {
+      docsUrl: "https://docs.queridodiario.ok.org.br/en/latest/using/public-api.html",
+      baseUrl: "https://api.queridodiario.ok.org.br",
+      protocol: "rest",
+      cacheTtlSeconds: 6 * HOUR,
+      limitations:
+        "Usa o Querido Diário, da Open Knowledge Brasil. Cobre os municípios já coletados pelo projeto; não substitui o diário oficial para contagem de prazo.",
+      operations: [
+        get(
+          "buscar_diarios",
+          "Buscar em diários municipais",
+          "/gazettes",
+          [
+            text("termo", "Termo"),
+            text("municipio", "Código IBGE do município", true, {
+              pattern: "\\d{7}",
+              help: "Ex.: 2507507 para João Pessoa.",
+            }),
+          ],
+          {
+            querystring: "{{param.termo}}",
+            territory_ids: "{{param.municipio}}",
+            excerpt_size: "500",
+            number_of_excerpts: "1",
+            size: "20",
+          },
+        ),
+      ],
+    },
   ],
 ]);
 
 const realEstate = rows("real_estate_environment", "imobiliario", [
   ["incra", "INCRA", "Regularização fundiária.", R, "https://www.gov.br/incra/pt-br"],
   ["sigef", "SIGEF", "Georreferenciamento de imóveis rurais.", R, "https://sigef.incra.gov.br"],
-  ["sicar", "SICAR", "Cadastro Ambiental Rural.", R, "https://www.car.gov.br"],
+  [
+    "sicar",
+    "SICAR",
+    "Cadastro Ambiental Rural.",
+    P,
+    "https://www.car.gov.br",
+    {
+      baseUrl: "https://geoserver.car.gov.br/geoserver",
+      protocol: "rest",
+      cacheTtlSeconds: 24 * HOUR,
+      limitations: "Dados públicos do imóvel. Não informa o proprietário.",
+      operations: [
+        get(
+          "imoveis_municipio",
+          "Imóveis por município",
+          "/sicar/ows",
+          [
+            text("uf", "UF (minúscula)", true, { pattern: "[a-z]{2}", help: "Ex.: pb." }),
+            text("municipio", "Município", true, {
+              pattern: "[^'\\\\]+",
+              help: "Sem aspas simples.",
+            }),
+          ],
+          {
+            service: "WFS",
+            version: "2.0.0",
+            request: "GetFeature",
+            typeNames: "sicar:sicar_imoveis_{{param.uf}}",
+            count: "20",
+            outputFormat: "application/json",
+            propertyName: "cod_imovel,status_imovel,condicao,area,municipio",
+            cql_filter: "municipio='{{param.municipio}}'",
+          },
+        ),
+      ],
+    },
+  ],
   [
     "ibama",
     "IBAMA",
@@ -1264,7 +1698,34 @@ const realEstate = rows("real_estate_environment", "imobiliario", [
     R,
     "https://www.gov.br/icmbio/pt-br",
   ],
-  ["anm", "ANM", "Processos e direitos minerários.", R, "https://www.gov.br/anm/pt-br"],
+  [
+    "anm",
+    "ANM",
+    "Processos e direitos minerários.",
+    P,
+    "https://www.gov.br/anm/pt-br",
+    {
+      baseUrl: "https://geo.anm.gov.br/arcgis/rest/services/SIGMINE/dados_anm/MapServer/0",
+      protocol: "rest",
+      cacheTtlSeconds: 24 * HOUR,
+      limitations: "Consulta o Sigmine. Vistas e protocolos seguem no site da agência.",
+      operations: [
+        get(
+          "processos_uf",
+          "Processos minerários por UF",
+          "/query",
+          [text("uf", "UF", true, { pattern: "[A-Z]{2}", help: "Ex.: PB." })],
+          {
+            where: "UF='{{param.uf}}'",
+            outFields: "PROCESSO,NUMERO,ANO,FASE,NOME,SUBS,UF",
+            returnGeometry: "false",
+            resultRecordCount: "50",
+            f: "json",
+          },
+        ),
+      ],
+    },
+  ],
   ["ana", "ANA", "Recursos hídricos e outorgas.", R, "https://www.gov.br/ana/pt-br"],
   [
     "spu",
@@ -1282,16 +1743,31 @@ const regulatory = [
       "consumidor_gov",
       "Consumidor.gov.br",
       "Reclamações e resolução de conflitos.",
-      R,
+      P,
       "https://www.consumidor.gov.br",
+      {
+        baseUrl: "https://dados.mj.gov.br",
+        protocol: "rest",
+        operations: [ckanSearch],
+        cacheTtlSeconds: 24 * HOUR,
+        limitations:
+          "A API cobre as estatísticas publicadas pelo Ministério da Justiça. Registrar reclamação é só no site.",
+      },
     ],
     [
       "procons",
       "PROCONs",
-      "Procedimentos administrativos.",
-      R,
+      "Reclamações fundamentadas e procedimentos.",
+      P,
       "https://www.gov.br/mj/pt-br/assuntos/seus-direitos/consumidor",
-      { limitations: VARIES },
+      {
+        baseUrl: "https://dados.mj.gov.br",
+        protocol: "rest",
+        operations: [ckanSearch],
+        cacheTtlSeconds: 24 * HOUR,
+        limitations:
+          "A API cobre os dados do Sindec. Cada Procon mantém canal próprio para abrir reclamação.",
+      },
     ],
   ]),
   ...rows("consumer_regulatory", "compliance", [
@@ -1311,7 +1787,20 @@ const regulatory = [
         cacheTtlSeconds: 24 * HOUR,
       },
     ],
-    ["antt", "ANTT", "Transportes terrestres.", R, "https://www.gov.br/antt/pt-br"],
+    [
+      "antt",
+      "ANTT",
+      "Transportes terrestres.",
+      P,
+      "https://www.gov.br/antt/pt-br",
+      {
+        baseUrl: "https://dados.antt.gov.br",
+        protocol: "rest",
+        operations: [ckanSearch],
+        cacheTtlSeconds: 24 * HOUR,
+        limitations: "A API cobre os dados abertos. Processos e recursos seguem no site.",
+      },
+    ],
     ["anac", "ANAC", "Aviação civil.", R, "https://www.gov.br/anac/pt-br"],
     ["susep", "SUSEP", "Seguros e previdência privada.", R, "https://www.gov.br/susep/pt-br"],
     [
@@ -1327,9 +1816,37 @@ const regulatory = [
 const legalResearch = [
   ...rows("legal_research", null, [
     ["stf", "STF", "Jurisprudência constitucional.", R, "https://jurisprudencia.stf.jus.br"],
-    ["stj", "STJ", "Jurisprudência infraconstitucional.", R, "https://scon.stj.jus.br/SCON/"],
+    [
+      "stj",
+      "STJ",
+      "Jurisprudência infraconstitucional e dados abertos.",
+      P,
+      "https://scon.stj.jus.br/SCON/",
+      {
+        baseUrl: "https://dadosabertos.web.stj.jus.br",
+        protocol: "rest",
+        operations: [ckanSearch],
+        cacheTtlSeconds: 24 * HOUR,
+        limitations:
+          "A API cobre os dados abertos, como íntegras e espelhos de acórdãos. A pesquisa livre segue no site.",
+      },
+    ],
     ["tst", "TST", "Jurisprudência trabalhista.", R, "https://jurisprudencia.tst.jus.br"],
-    ["tse", "TSE", "Jurisprudência eleitoral.", R, "https://www.tse.jus.br/jurisprudencia"],
+    [
+      "tse",
+      "TSE",
+      "Jurisprudência e dados eleitorais.",
+      P,
+      "https://www.tse.jus.br/jurisprudencia",
+      {
+        baseUrl: "https://dadosabertos.tse.jus.br",
+        protocol: "rest",
+        operations: [ckanSearch],
+        cacheTtlSeconds: 24 * HOUR,
+        limitations:
+          "A API cobre os dados abertos eleitorais. A pesquisa de jurisprudência segue no site.",
+      },
+    ],
     ["cjf", "CJF", "Temas e jurisprudência federal.", R, "https://www.cjf.jus.br/juris/unificada/"],
     [
       "tnu",
@@ -1431,9 +1948,34 @@ const legalResearch = [
       "eur_lex",
       "EUR-Lex",
       "Legislação europeia.",
-      A,
+      P,
       "https://eur-lex.europa.eu",
-      { limitations: "O web service de busca exige cadastro no EUR-Lex." },
+      {
+        docsUrl: "https://op.europa.eu/en/web/cellar/cellar-data/metadata/knowledge-graph",
+        baseUrl: "https://publications.europa.eu/webapi/rdf",
+        protocol: "rest",
+        cacheTtlSeconds: 24 * HOUR,
+        limitations:
+          "Consulta o repositório oficial Cellar pelo número CELEX. Títulos em português.",
+        operations: [
+          get(
+            "ato_celex",
+            "Consultar ato pelo CELEX",
+            "/sparql",
+            [
+              text("celex", "Número CELEX", true, {
+                pattern: "[0-9A-Z()]{6,20}",
+                help: "Ex.: 32016R0679.",
+              }),
+            ],
+            {
+              query:
+                "PREFIX cdm: <http://publications.europa.eu/ontology/cdm#> SELECT ?titulo ?data WHERE { ?obra cdm:resource_legal_id_celex ?celex . FILTER(str(?celex) = '{{param.celex}}') ?expressao cdm:expression_belongs_to_work ?obra ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/POR> ; cdm:expression_title ?titulo . OPTIONAL { ?obra cdm:work_date_document ?data } } LIMIT 5",
+              format: "application/sparql-results+json",
+            },
+          ),
+        ],
+      },
     ],
     [
       "hudoc",
@@ -1511,3 +2053,127 @@ export const INTEGRATION_CATALOG: readonly CatalogConnector[] = [
   ...legalResearch,
   ...profession,
 ];
+
+const ckan = (key: string, termo: string): [string, CatalogSample[]] => [
+  key,
+  [{ operation: "buscar_conjuntos", params: { termo }, expect: "result.results.0.name" }],
+];
+const sanction: CatalogSample["params"] = { pagina: "1" };
+
+export const INTEGRATION_SAMPLES: Readonly<Record<string, CatalogSample[]>> = Object.fromEntries([
+  [
+    "camara",
+    [
+      {
+        operation: "proposicoes",
+        params: { sigla: "PL", numero: "2338", ano: "2023" },
+        expect: "dados",
+      },
+      { operation: "tramitacoes", params: { id: "2192459" }, expect: "dados.0.dataHora" },
+    ],
+  ],
+  [
+    "senado",
+    [
+      {
+        operation: "processos",
+        params: { sigla: "PL", numero: "2338", ano: "2023" },
+        expect: "0",
+      },
+    ],
+  ],
+  [
+    "banco_central",
+    [
+      {
+        operation: "serie",
+        params: { codigo: "433", inicio: "01/01/2026", fim: "30/06/2026" },
+        expect: "0.valor",
+      },
+    ],
+  ],
+  [
+    "registro_br",
+    [{ operation: "dominio", params: { dominio: "registro.br" }, expect: "ldhName" }],
+  ],
+  [
+    "pncp",
+    [
+      {
+        operation: "propostas_abertas",
+        params: { data_final: "20271231", modalidade: "6", pagina: "1" },
+        expect: "data.0",
+      },
+      {
+        operation: "contratos",
+        params: { data_inicial: "20261201", data_final: "20261202", pagina: "1" },
+        expect: "data.0",
+      },
+    ],
+  ],
+  [
+    "lexml",
+    [{ operation: "buscar", params: { termo: "consumidor", inicio: "1" }, expect: "total" }],
+  ],
+  ["tesouro_nacional", [{ operation: "entes", params: {}, expect: "items.0.ente" }]],
+  ["tcu", [{ operation: "acordaos", params: { inicio: "0" }, expect: "0" }]],
+  ckan("cvm", "companhias"),
+  ckan("aneel", "tarifas"),
+  ckan("ibama", "autos"),
+  ckan("stj", "acordaos"),
+  ckan("tse", "candidatos"),
+  ckan("antt", "transporte"),
+  ckan("consumidor_gov", "consumidor"),
+  ckan("procons", "procon"),
+  [
+    "receita_cnpj",
+    [{ operation: "empresa", params: { cnpj: "00000000000191" }, expect: "company.name" }],
+  ],
+  [
+    "compras_gov",
+    [
+      {
+        operation: "contratacoes",
+        params: { data_inicial: "2026-12-01", data_final: "2026-12-02", modalidade: "5" },
+        expect: "resultado",
+      },
+    ],
+  ],
+  [
+    "diarios_oficiais",
+    [
+      {
+        operation: "buscar_diarios",
+        params: { termo: "licitação", municipio: "2507507" },
+        expect: "gazettes",
+      },
+    ],
+  ],
+  ["anm", [{ operation: "processos_uf", params: { uf: "PB" }, expect: "features.0.attributes" }]],
+  [
+    "sicar",
+    [
+      {
+        operation: "imoveis_municipio",
+        params: { uf: "pb", municipio: "Areia" },
+        expect: "features",
+      },
+    ],
+  ],
+  [
+    "eur_lex",
+    [
+      {
+        operation: "ato_celex",
+        params: { celex: "32016R0679" },
+        expect: "results.bindings.0.titulo.value",
+      },
+    ],
+  ],
+  [
+    "portal_transparencia",
+    (["ceis", "cnep"] as const).map((operation) => ({ operation, params: sanction, expect: "0" })),
+  ],
+  ["ceis", [{ operation: "ceis", params: sanction, expect: "0" }]],
+  ["cnep", [{ operation: "cnep", params: sanction, expect: "0" }]],
+]);

@@ -3,6 +3,7 @@ import {
   type IntegrationAuthConfig,
   type IntegrationOperation,
 } from "@verasjuris/types";
+import { XMLValidator } from "fast-xml-parser";
 import { describe, expect, it } from "vitest";
 import {
   assertSafeHubUrl,
@@ -10,6 +11,8 @@ import {
   executeHubCall,
   HubTransportError,
   INTEGRATION_CATALOG,
+  INTEGRATION_SAMPLES,
+  processImportedDocument,
   isPublicAddress,
   validateHubParams,
   type HubCall,
@@ -172,23 +175,91 @@ describe("montagem da requisição", () => {
     ).toThrow();
   });
 
-  it("monta o peticionamento MNI escapando XML e só com os anexos enviados", () => {
-    const base = call("pje", "peticionar", { ...PETITION, tipo_anexo: "3", anexo1: "QUJD" });
-    const body = buildHubRequest({
-      ...base,
-      params: {
-        ...base.params,
-        peticao_mime: "application/pdf",
-        anexo1_mime: "application/pdf",
-        anexo1_name: "rg & cpf.pdf",
-      },
-    }).body!;
+  const wellFormed = (xml: string) => expect(XMLValidator.validate(xml)).toBe(true);
+  const files = {
+    peticao_mime: "application/pdf",
+    anexos: [
+      { base64: "QUJD", mime: "application/pdf", name: "rg & cpf.pdf" },
+      { base64: "REVG", mime: "application/pdf", name: "{{cred.senha}}.pdf" },
+    ],
+  };
+
+  it("monta a petição intercorrente escapando XML, com todos os anexos", () => {
+    const base = call("pje", "peticionar", { ...PETITION, tipo_anexo: "3", anexos: files.anexos });
+    const body = String(buildHubRequest({ ...base, params: { ...base.params, ...files } }).body);
+    wellFormed(body);
     expect(body).toContain("<tip:senhaManifestante>s&amp;nha&lt;1&gt;</tip:senhaManifestante>");
     expect(body).toContain('descricao="Petição &quot;simples&quot;"');
     expect(body).toContain('descricao="rg &amp; cpf.pdf"');
-    expect(body.match(/<tip:documento /g)).toHaveLength(2);
+    // Conteúdo do usuário nunca é tratado como modelo.
+    expect(body).toContain('descricao="{{cred.senha}}.pdf"');
+    expect(body.match(/<tip:documento /g)).toHaveLength(3);
     expect(body).toMatch(/<tip:dataEnvio>\d{14}<\/tip:dataEnvio>/);
+  });
+
+  it("monta a petição inicial com partes, assuntos e valor", () => {
+    const { numero: _numero, ...petition } = PETITION;
+    const person = {
+      sexo: "F",
+      tipoPessoa: "fisica",
+      nascimento: "19900131",
+      documento: "52998224725",
+    };
+    const base = call("pje", "peticao_inicial", {
+      ...petition,
+      classe: "7",
+      assunto: "10433",
+      outros_assuntos: [{ codigo: "10439" }],
+      localidade: "2001",
+      valor_causa: "1500.00",
+      justica_gratuita: "true",
+      autores: [{ ...person, nome: "Ana <Souza>", cep: "58013420", logradouro: "Av. D. Pedro II" }],
+      reus: [{ nome: "Empresa & Cia", sexo: "D", tipoPessoa: "juridica", documento: "" }],
+      advogado_nome: "Dra. Lia",
+      advogado_oab: "PB12345",
+    });
+    const body = String(
+      buildHubRequest({ ...base, params: { ...base.params, peticao_mime: "application/pdf" } })
+        .body,
+    );
+    wellFormed(body);
     expect(body).not.toContain("{{");
+    expect(body).not.toContain("numeroProcesso>");
+    expect(body).toContain('nome="Ana &lt;Souza&gt;"');
+    expect(body).toContain('dataNascimento="19900131"');
+    expect(body).toContain('assistenciaJudiciaria="true"');
+    expect(body.match(/<int:assunto /g)).toHaveLength(2);
+    expect(body.match(/<int:advogado /g)).toHaveLength(1);
+    expect(body.match(/<int:endereco /g)).toHaveLength(1);
+    expect(body).not.toContain("competencia=");
+  });
+
+  it("envia arquivo em multipart e em binário", () => {
+    const upload = call("autentique", "criar_documento", {
+      titulo: "Contrato",
+      documento: Buffer.from("%PDF-1").toString("base64"),
+      signatario_email: "a@b.com",
+    });
+    const params = {
+      ...upload.params,
+      documento_mime: "application/pdf",
+      documento_name: 'c"1.pdf',
+    };
+    const request = buildHubRequest({ ...upload, params });
+    const text = String(request.body);
+    const boundary = /boundary=(.+)$/.exec(request.headers["content-type"]!)![1]!;
+    expect(text.split(`--${boundary}`)).toHaveLength(5);
+    expect(text).toContain('filename="c_1.pdf"');
+    expect(text).toContain("%PDF-1");
+    expect(text).toContain('"file":null');
+
+    const drive = call("onedrive", "salvar_arquivo", {
+      nome: "Minha petição.pdf",
+      documento: "JVBE",
+    });
+    const raw = buildHubRequest(drive);
+    expect(raw.url).toContain("/root:/Minha%20peti%C3%A7%C3%A3o.pdf:/content");
+    expect(raw.body).toEqual(Buffer.from("JVBE", "base64"));
   });
 });
 
@@ -269,5 +340,111 @@ describe("desfecho da chamada", () => {
     expect(outcome.status).toBe("succeeded");
     expect(seen).toHaveLength(2);
     expect(seen[1]!.headers.authorization).toBe("Bearer abc");
+  });
+
+  it("autentica no Serpro com Basic, certificado e jwt_token", async () => {
+    const seen: HubHttpRequest[] = [];
+    const base = call("ecac", "consultar", {
+      contribuinte: "00000000000191",
+      sistema: "SITFIS",
+      servico: "X",
+    });
+    await executeHubCall(
+      {
+        ...base,
+        credentials: {
+          client_id: "k",
+          client_secret: "s",
+          cnpj_contratante: "11222333000181",
+          pfx_base64: "AAAA",
+          pfx_password: "p",
+        },
+      },
+      async (request) => {
+        seen.push(request);
+        return {
+          status: 200,
+          headers: {},
+          body: '{"access_token":"t","jwt_token":"j","expires_in":9}',
+        };
+      },
+    );
+    expect(seen[0]!.headers.authorization).toBe(`Basic ${Buffer.from("k:s").toString("base64")}`);
+    expect(seen[0]!.headers["Role-Type"]).toBe("TERCEIROS");
+    expect(String(seen[0]!.body)).not.toContain("client_secret");
+    expect(seen.every((r) => r.clientCertificate?.passphrase === "p")).toBe(true);
+    expect(seen[1]!.headers.jwt_token).toBe("j");
+    expect(JSON.parse(String(seen[1]!.body)).contribuinte).toEqual({
+      numero: "00000000000191",
+      tipo: 2,
+    });
+  });
+});
+
+describe("amostras de homologação", () => {
+  it("são válidas e cobrem toda API pública com operação", () => {
+    for (const [key, samples] of Object.entries(INTEGRATION_SAMPLES)) {
+      for (const sample of samples) {
+        const definition = op(key, sample.operation);
+        expect(definition.mutating, key).toBe(false);
+        expect(() => validateHubParams(definition, sample.params), key).not.toThrow();
+      }
+    }
+    const open = INTEGRATION_CATALOG.filter(
+      (item) => item.accessMode === "public_api" && item.operations.length > 0,
+    );
+    for (const item of open) expect(INTEGRATION_SAMPLES[item.key], item.key).toBeDefined();
+  });
+});
+
+describe("importação de documentos", () => {
+  const read = (text: string, connectorKey: string) =>
+    processImportedDocument({ data: Buffer.from(text), mimeType: "text/plain", connectorKey });
+
+  it("reconhece o CNIS, valida números e lê vínculos", async () => {
+    const result = await read(
+      [
+        "INSS - CNIS - Cadastro Nacional de Informações Sociais",
+        "NIT: 123.45678.90-0 CPF: 529.982.247-25 Nome: ANA SOUZA",
+        "Vínculo Tipo Filiado Competência Remuneração",
+        "1 11.222.333/0001-81 EMPRESA MODELO LTDA 01/02/2010 31/12/2015",
+        "2 11.111.111/1111-11 OUTRA EMPRESA 05/01/2016",
+        "Emitido em 20/12/2026 R$ 1.234,56 CPF 111.111.111-11",
+      ].join("\n"),
+      "cnis",
+    );
+    expect(result).toMatchObject({
+      status: "processed",
+      kind: { key: "cnis", confidence: "high" },
+      matchesSource: true,
+    });
+    expect(result.fields).toMatchObject({
+      cpfs: ["52998224725"],
+      cnpjs: ["11222333000181"],
+      amountsCents: [123456],
+      issuedAt: "2026-12-20",
+    });
+    expect(result.employment).toEqual([
+      {
+        employer: "EMPRESA MODELO LTDA",
+        cnpj: "11222333000181",
+        start: "2010-02-01",
+        end: "2015-12-31",
+      },
+      { employer: "OUTRA EMPRESA", cnpj: null, start: "2016-01-05", end: null },
+    ]);
+    expect(result.warnings.join()).toContain("dígito verificador");
+  });
+
+  it("avisa quando o arquivo não é do sistema escolhido ou não tem texto", async () => {
+    const other = await read("Contrato social. Junta Comercial. NIRE 123. Capital social.", "cnis");
+    expect(other.matchesSource).toBe(false);
+    const image = await processImportedDocument({
+      data: Buffer.from([0x89, 0x50]),
+      mimeType: "image/png",
+      connectorKey: "cnis",
+    });
+    expect(image.status).not.toBe("processed");
+    expect(image.fields.cpfs).toEqual([]);
   });
 });

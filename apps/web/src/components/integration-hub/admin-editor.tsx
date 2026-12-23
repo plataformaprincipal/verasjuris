@@ -16,6 +16,7 @@ import {
   hubAdmin,
   hubError,
   isApiFailure,
+  readBase64,
   type HubAdminConnector,
   type HubTestResult,
 } from "../../lib/integration-hub";
@@ -238,19 +239,11 @@ function PlatformCredential({ connector, busy, save }: PanelProps) {
 
 type TestFile = { name: string; mime: string; base64: string };
 
-function readFile(file: File): Promise<TestFile> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error);
-    reader.onload = () =>
-      resolve({
-        name: file.name,
-        mime: file.type || "application/octet-stream",
-        base64: String(reader.result).split(",")[1] ?? "",
-      });
-    reader.readAsDataURL(file);
-  });
-}
+const readFile = async (file: File): Promise<TestFile> => ({
+  name: file.name,
+  mime: file.type || "application/octet-stream",
+  base64: await readBase64(file),
+});
 
 function TestPanel({
   connector,

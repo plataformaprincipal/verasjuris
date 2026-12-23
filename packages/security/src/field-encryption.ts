@@ -139,7 +139,12 @@ export function createFieldEncryptionWithFallback(options: {
   appEncryptionKey?: string | null;
 }): FieldEncryptionCodec {
   const kmsCodec = createFieldEncryption(options.kms);
-  const appKey = options.appEncryptionKey?.trim() || process.env.APP_ENCRYPTION_KEY?.trim() || "";
+  // null = chave indisponível por decisão de quem chama; só a omissão recorre ao ambiente.
+  const appKey =
+    (options.appEncryptionKey === undefined
+      ? process.env.APP_ENCRYPTION_KEY
+      : options.appEncryptionKey
+    )?.trim() ?? "";
   const appCodec = appKey ? createAppKeyFieldEncryption(appKey) : null;
 
   return {

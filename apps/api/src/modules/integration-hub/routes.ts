@@ -1,17 +1,21 @@
 import { Readable } from "node:stream";
 import {
+  createFilingSchema,
   createIntegrationConnectorSchema,
   createIntegrationRequestSchema,
   createIntegrationWebhookSchema,
   duplicateIntegrationConnectorSchema,
   executeIntegrationSchema,
+  importDocumentSchema,
   integrationRequestListQuerySchema,
   integrationTransitionSchema,
   parseInput,
   replyIntegrationRequestSchema,
   reviewIntegrationRequestSchema,
   saveIntegrationConnectionSchema,
+  sendFilingSchema,
   testIntegrationSchema,
+  trackFilingSchema,
   updateIntegrationConnectorSchema,
   uuidSchema,
 } from "@verasjuris/validation";
@@ -21,7 +25,10 @@ import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
 import * as admin from "./admin-service.js";
 import { createHubContext, type HubOptions } from "./context.js";
 import { executeForOrganization, testOperation } from "./execution.js";
+import * as filings from "./filing-service.js";
+import * as imports from "./import-service.js";
 import * as org from "./org-service.js";
+import { homologatePublicConnectors } from "./public-homologation.js";
 import * as requests from "./requests-service.js";
 
 const keySchema = z.string().trim().min(2).max(80);
@@ -81,6 +88,60 @@ export async function registerIntegrationHubRoutes(
   app.get(`${base}/executions`, async (request) =>
     org.listExecutions(ctx, await requireAccount(deps, request), orgId(request)),
   );
+
+  app.get(`${base}/connectors/:key/imports`, async (request) =>
+    imports.listImports(ctx, await requireAccount(deps, request), orgId(request), key(request)),
+  );
+  app.post(`${base}/connectors/:key/imports`, async (request, reply) => {
+    const account = await requireAccount(deps, request);
+    const { documentId } = parseInput(importDocumentSchema, request.body);
+    const result = await imports.importDocument(
+      ctx,
+      account,
+      orgId(request),
+      key(request),
+      documentId,
+      meta(request),
+    );
+    return reply.status(201).send(result);
+  });
+
+  app.get(`${base}/filings`, async (request) =>
+    filings.listFilings(ctx, await requireAccount(deps, request), orgId(request)),
+  );
+  app.post(`${base}/filings`, async (request, reply) => {
+    const account = await requireAccount(deps, request);
+    const input = parseInput(createFilingSchema, request.body);
+    const result = await filings.createFiling(ctx, account, orgId(request), input, meta(request));
+    return reply.status(201).send(result);
+  });
+  app.delete(`${base}/filings/:id`, async (request) =>
+    filings.deleteDraft(
+      ctx,
+      await requireAccount(deps, request),
+      orgId(request),
+      id(request),
+      meta(request),
+    ),
+  );
+  app.post(`${base}/filings/:id/send`, { bodyLimit: 128 * 1024 }, async (request) => {
+    const account = await requireAccount(deps, request);
+    const input = parseInput(sendFilingSchema, request.body);
+    return filings.sendFiling(ctx, account, orgId(request), id(request), input, meta(request));
+  });
+  app.post(`${base}/filings/:id/track`, async (request) => {
+    const account = await requireAccount(deps, request);
+    const input = parseInput(trackFilingSchema, request.body ?? {});
+    return filings.trackFiling(ctx, account, orgId(request), id(request), input, meta(request));
+  });
+  app.get(`${base}/filings/:id/receipt`, async (request, reply) => {
+    const account = await requireAccount(deps, request);
+    const pdf = await filings.getReceipt(ctx, account, orgId(request), id(request));
+    return reply
+      .header("content-type", "application/pdf")
+      .header("cache-control", "no-store")
+      .send(pdf);
+  });
 
   app.get(`${base}/requests`, async (request) =>
     requests.listRequests(ctx, await requireAccount(deps, request), orgId(request)),
@@ -190,6 +251,9 @@ export async function registerIntegrationHubRoutes(
       const input = parseInput(testIntegrationSchema, request.body ?? {});
       return testOperation(ctx, account, key(request), operation(request), input, meta(request));
     },
+  );
+  app.post(`${root}/homologate-public`, async (request) =>
+    homologatePublicConnectors(ctx, await requireAccount(deps, request), meta(request)),
   );
   app.get(`${root}/usage`, async (request) =>
     admin.getHubUsage(ctx, await requireAccount(deps, request)),

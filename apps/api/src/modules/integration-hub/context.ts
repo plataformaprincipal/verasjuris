@@ -3,6 +3,7 @@ import {
   INTEGRATION_CATALOG,
   NotConfiguredKeyManagementProvider,
   secureHubTransport,
+  SHARED_PLATFORM_CREDENTIAL,
   type HubTransport,
 } from "@verasjuris/ai";
 import { hubConnections, hubConnectors, type AppDatabase } from "@verasjuris/database";
@@ -69,15 +70,44 @@ export async function openSecret<T>(ctx: HubContext, reference: string): Promise
 
 const seeded = new WeakMap<AppDatabase, Promise<void>>();
 
-/** Insere só o que falta do catálogo; nunca sobrescreve o que o Admin editou. */
+async function syncCatalog(db: AppDatabase): Promise<void> {
+  await db
+    .insert(hubConnectors)
+    .values(INTEGRATION_CATALOG.map((item) => ({ ...item, source: "catalog" as const })))
+    .onConflictDoNothing({ target: hubConnectors.key });
+  // Uma versão nova do catálogo só alcança o que ninguém editou, testou ou ativou.
+  const untouched = await db.query.hubConnectors.findMany({
+    where: and(
+      eq(hubConnectors.source, "catalog"),
+      eq(hubConnectors.status, "structured"),
+      eq(hubConnectors.updatedAt, hubConnectors.createdAt),
+    ),
+  });
+  const stored = new Map(untouched.map((row) => [row.key, row]));
+  for (const item of INTEGRATION_CATALOG) {
+    const row = stored.get(item.key);
+    if (!row || Object.keys(row.operationTests).length > 0) continue;
+    const fields = Object.keys(item) as Array<keyof typeof item>;
+    if (fields.every((field) => sameJson(item[field], row[field]))) continue;
+    await db.update(hubConnectors).set(item).where(eq(hubConnectors.id, row.id));
+  }
+}
+
+/** O jsonb não preserva a ordem das chaves: compara o conteúdo. */
+export function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, node: unknown) =>
+    node && typeof node === "object" && !Array.isArray(node)
+      ? Object.fromEntries(Object.entries(node).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : node,
+  );
+}
+
+export const sameJson = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
+
 export function ensureHubCatalog(db: AppDatabase): Promise<void> {
   let task = seeded.get(db);
   if (!task) {
-    task = db
-      .insert(hubConnectors)
-      .values(INTEGRATION_CATALOG.map((item) => ({ ...item, source: "catalog" as const })))
-      .onConflictDoNothing({ target: hubConnectors.key })
-      .then(() => undefined);
+    task = syncCatalog(db);
     seeded.set(db, task);
     task.catch(() => seeded.delete(db));
   }
@@ -121,12 +151,27 @@ export async function findConnection(
   });
 }
 
+/** Credencial da plataforma, própria ou de um conector que usa a mesma API e a mesma chave. */
+export async function findPlatformConnection(db: AppDatabase, connector: HubConnector) {
+  const own = await findConnection(db, connector.id, null);
+  const sharedKey = SHARED_PLATFORM_CREDENTIAL[connector.key];
+  if (own || !sharedKey) return own;
+  const source = await db.query.hubConnectors.findFirst({
+    where: eq(hubConnectors.key, sharedKey),
+  });
+  // Só vale enquanto endereço e autenticação forem os mesmos.
+  if (!source || source.baseUrl !== connector.baseUrl || !sameJson(source.auth, connector.auth)) {
+    return undefined;
+  }
+  return findConnection(db, source.id, null);
+}
+
 /** Estado que o conector merece depois de uma mudança técnica: volta a exigir teste. */
 export async function baselineStatus(
   db: AppDatabase,
   connector: HubConnector,
 ): Promise<IntegrationConnectorStatus> {
-  const platform = await findConnection(db, connector.id, null);
+  const platform = await findPlatformConnection(db, connector);
   return missingConfiguration(connector, Boolean(platform)).length === 0
     ? "configured"
     : "structured";
