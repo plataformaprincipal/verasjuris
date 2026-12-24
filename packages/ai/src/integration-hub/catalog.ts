@@ -788,7 +788,7 @@ const signature: CatalogConnector[] = [
     {
       credentialScope: "either",
       limitations:
-        "Em preparação. A documentação e a credencial da BRy só vêm com contrato. Para assinar agora, use os outros serviços ou o seu certificado A1.",
+        "Uso assistido, no portal da BRy. A ligação automática depende de contrato com o fornecedor.",
     },
   ),
   entry(
@@ -1066,6 +1066,61 @@ const rows = (category: IntegrationCategory, module: IntegrationModule | null, l
       ...extra,
     }),
   );
+
+const embargoes = (
+  key: string,
+  name: string,
+  param: IntegrationOperationParam,
+  where: string,
+): IntegrationOperation =>
+  get(key, name, "/query", [param], {
+    where,
+    outFields:
+      "num_tad,serie_tad,nome_embargado,municipio,uf,nome_imovel,num_auto_infracao,num_processo,des_infracao,dat_embargo,qtd_area_embargada",
+    returnGeometry: "false",
+    orderByFields: "dat_embargo DESC",
+    resultRecordCount: "50",
+    f: "json",
+  });
+
+const ESOCIAL_WSDL =
+  "http://www.esocial.gov.br/servicos/empregador/consulta/identificadores-eventos/v1_0_0";
+/** Consulta de recibos do eSocial (manual do desenvolvedor 1.16, item 7.7). Só leitura. */
+const esocialQuery = (
+  key: string,
+  name: string,
+  subject: "Empregador" | "Tabela" | "Trabalhador",
+  fields: string,
+  params: IntegrationOperationParam[],
+): IntegrationOperation => ({
+  key,
+  name,
+  method: "POST",
+  path: "/WsConsultarIdentificadoresEventos.svc",
+  headers: {
+    SOAPAction: `"${ESOCIAL_WSDL}/ServicoConsultarIdentificadoresEventos/ConsultarIdentificadoresEventos${subject}"`,
+  },
+  bodyType: "xml",
+  signElement: "eSocial",
+  body:
+    `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:v1="${ESOCIAL_WSDL}"><soapenv:Header/><soapenv:Body>` +
+    `<v1:ConsultarIdentificadoresEventos${subject}><v1:consultaEventos${subject}>` +
+    `<eSocial xmlns="http://www.esocial.gov.br/schema/consulta/identificadores-eventos/${subject.toLowerCase()}/v1_0_0">` +
+    `<consultaIdentificadoresEvts><ideEmpregador><tpInsc>1</tpInsc><nrInsc>{{cred.cnpj_raiz}}</nrInsc></ideEmpregador>` +
+    `<consultaEvts${subject}>${fields}</consultaEvts${subject}></consultaIdentificadoresEvts></eSocial>` +
+    `</v1:consultaEventos${subject}></v1:ConsultarIdentificadoresEventos${subject}></soapenv:Body></soapenv:Envelope>`,
+  params,
+  mutating: false,
+  response: {
+    format: "xml",
+    success: { path: "cdResposta", equals: "200|201|202", messagePath: "descResposta" },
+    map: { situacao: "descResposta", total: "qtdeTotEvtsConsulta", ultimo: "dhUltimoEvtRetornado" },
+  },
+});
+const esocialEvent = text("evento", "Código do evento", true, {
+  pattern: "S-\\d{4}",
+  help: "Ex.: S-1200 para remuneração, S-2200 para admissão.",
+});
 
 const NFE_WSDL = "http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe";
 /** Distribuição nacional de NF-e (NT 2014.002). Só leitura. */
@@ -1543,7 +1598,7 @@ const tax = rows("tax_finance", "tax", [
     "https://www.serasaexperian.com.br",
     {
       limitations:
-        "Em preparação. O acesso por sistema depende de contrato com a Serasa Experian e de finalidade permitida pela LGPD.",
+        "Uso assistido: consulta e contestação do próprio cadastro. Consultar terceiros exige contrato com a Serasa Experian.",
     },
   ],
   [
@@ -1554,7 +1609,7 @@ const tax = rows("tax_finance", "tax", [
     "https://www.spcbrasil.org.br",
     {
       limitations:
-        "Em preparação. O acesso por sistema depende de contrato com o SPC Brasil e de finalidade permitida pela LGPD.",
+        "Uso assistido: consulta e contestação do próprio cadastro. Consultar terceiros exige contrato com o SPC Brasil.",
     },
   ],
   [
@@ -1599,8 +1654,77 @@ const social = rows("social_labor", "previdencia", [
     A,
     "https://www.gov.br/esocial/pt-br",
     {
+      docsUrl: "https://www.gov.br/esocial/pt-br/documentacao-tecnica",
+      baseUrl: "https://webservices.download.esocial.gov.br/servicos/empregador/dwlcirurgico",
+      protocol: "soap",
+      timeoutMs: 45_000,
+      credentialScope: "organization",
       limitations:
-        "Em preparação. O eSocial só responde a pedidos assinados com o certificado do empregador, e esse envio ainda não foi provado. Enquanto isso, use o portal do eSocial e guarde os arquivos em Documentos.",
+        "Consulta os recibos enviados pela empresa, com o certificado A1 dela. O eSocial aceita até 10 consultas por dia e nenhuma entre os dias 1 e 7 do mês. O envio de eventos continua no sistema da folha.",
+      auth: {
+        type: "static",
+        clientCertificate: true,
+        fields: [
+          {
+            key: "cnpj_raiz",
+            label: "CNPJ da empresa (8 primeiros números)",
+            secret: false,
+            required: true,
+          },
+          {
+            key: "pfx_base64",
+            label: "Certificado A1 (.pfx em Base64)",
+            secret: true,
+            required: true,
+          },
+          { key: "pfx_password", label: "Senha do certificado", secret: true, required: true },
+        ],
+      },
+      operations: [
+        esocialQuery(
+          "recibos_mes",
+          "Recibos do mês",
+          "Empregador",
+          "<tpEvt>{{param.evento}}</tpEvt><perApur>{{param.periodo}}</perApur>",
+          [
+            esocialEvent,
+            text("periodo", "Mês de apuração", true, {
+              pattern: "\\d{4}-\\d{2}",
+              help: "Ex.: 2026-11.",
+            }),
+          ],
+        ),
+        esocialQuery(
+          "recibos_trabalhador",
+          "Recibos de um trabalhador",
+          "Trabalhador",
+          "<cpfTrab>{{param.cpf}}</cpfTrab><dtIni>{{param.inicio}}T00:00:00</dtIni><dtFim>{{param.fim}}T00:00:00</dtFim>",
+          [
+            text("cpf", "CPF do trabalhador", true, { pattern: "\\d{11}", help: "Só números." }),
+            { key: "inicio", label: "Enviados a partir de", type: "date", required: true },
+            {
+              key: "fim",
+              label: "Enviados até",
+              type: "date",
+              required: true,
+              help: "Intervalo máximo de 31 dias.",
+            },
+          ],
+        ),
+        esocialQuery(
+          "recibos_tabela",
+          "Recibos de tabelas da empresa",
+          "Tabela",
+          "<tpEvt>{{param.evento}}</tpEvt>",
+          [
+            text("evento", "Tabela", true, {
+              pattern: "S-10\\d{2}",
+              help: "Ex.: S-1000 empresa, S-1010 rubricas.",
+              default: "S-1000",
+            }),
+          ],
+        ),
+      ],
     },
   ],
   [
@@ -1962,10 +2086,41 @@ const realEstate = rows("real_estate_environment", "imobiliario", [
     P,
     "https://www.gov.br/ibama/pt-br",
     {
-      baseUrl: "https://dadosabertos.ibama.gov.br",
+      docsUrl:
+        "https://pamgia.ibama.gov.br/server/rest/services/01_Publicacoes_Bases/adm_embargos_ibama_a/MapServer/0",
+      baseUrl:
+        "https://pamgia.ibama.gov.br/server/rest/services/01_Publicacoes_Bases/adm_embargos_ibama_a/MapServer/0",
       protocol: "rest",
-      operations: [ckanSearch],
+      timeoutMs: 45_000,
       cacheTtlSeconds: 24 * HOUR,
+      limitations:
+        "Áreas embargadas publicadas pelo IBAMA, com o auto de infração ligado a cada uma. Não substitui a certidão de embargo.",
+      operations: [
+        embargoes(
+          "embargos_nome",
+          "Buscar embargos por nome",
+          text("nome", "Nome da pessoa ou empresa", true, {
+            pattern: "[^'%_\\\\]{4,100}",
+            help: "Ao menos quatro letras, sem aspas.",
+          }),
+          "UPPER(nome_embargado) LIKE UPPER('%{{param.nome}}%')",
+        ),
+        embargoes(
+          "embargos_uf",
+          "Últimos embargos por UF",
+          text("uf", "UF", true, { pattern: "[A-Z]{2}", help: "Ex.: PB." }),
+          "uf='{{param.uf}}'",
+        ),
+        embargoes(
+          "embargos_processo",
+          "Buscar embargo por processo",
+          text("processo", "Número do processo no IBAMA", true, {
+            pattern: "[0-9./-]{10,20}",
+            help: "Como aparece no auto. Ex.: 02016.000123/2020-11.",
+          }),
+          "num_processo='{{param.processo}}'",
+        ),
+      ],
     },
   ],
   [
@@ -2186,33 +2341,9 @@ const legalResearch = [
       "lexml",
       "LexML",
       "Busca unificada de legislação, jurisprudência e doutrina.",
-      P,
+      R,
       "https://www.lexml.gov.br",
-      {
-        baseUrl: "https://www.lexml.gov.br/busca",
-        timeoutMs: 30_000,
-        protocol: "rest",
-        cacheTtlSeconds: 6 * HOUR,
-        operations: [
-          get(
-            "buscar",
-            "Buscar documentos",
-            "/SRU",
-            [
-              text("termo", "Termo", true, { pattern: '[^"\\\\]+', help: "Sem aspas." }),
-              page({ key: "inicio", label: "A partir do registro" }),
-            ],
-            {
-              operation: "searchRetrieve",
-              version: "1.1",
-              query: 'dc.title any "{{param.termo}}"',
-              startRecord: "{{param.inicio}}",
-              maximumRecords: "20",
-            },
-            { response: { format: "xml", map: { total: "numberOfRecords" } } },
-          ),
-        ],
-      },
+      { limitations: "O LexML bloqueia consulta por sistema. A busca abre no site oficial." },
     ],
   ]),
   ...rows("legal_research", "global", [
@@ -2243,7 +2374,7 @@ const legalResearch = [
             ],
             {
               query:
-                "PREFIX cdm: <http://publications.europa.eu/ontology/cdm#> SELECT ?titulo ?data WHERE { ?obra cdm:resource_legal_id_celex ?celex . FILTER(str(?celex) = '{{param.celex}}') ?expressao cdm:expression_belongs_to_work ?obra ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/POR> ; cdm:expression_title ?titulo . OPTIONAL { ?obra cdm:work_date_document ?data } } LIMIT 5",
+                "PREFIX cdm: <http://publications.europa.eu/ontology/cdm#> PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> SELECT ?titulo ?data WHERE { ?obra cdm:resource_legal_id_celex '{{param.celex}}'^^xsd:string . ?expressao cdm:expression_belongs_to_work ?obra ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/POR> ; cdm:expression_title ?titulo . OPTIONAL { ?obra cdm:work_date_document ?data } } LIMIT 5",
               format: "application/sparql-results+json",
             },
             // O Cellar responde 406 a `Accept: application/json`.
@@ -2311,7 +2442,7 @@ const profession = rows("legal_profession", null, [
     null,
     {
       limitations:
-        "Em preparação. Cada certificadora tem contrato e sistema próprios. O certificado A1 que você já tem funciona em Minhas conexões.",
+        "Uso assistido: emissão e renovação no site da certificadora. O certificado A1 pronto entra em Minhas conexões.",
     },
   ],
 ]);
@@ -2394,10 +2525,6 @@ export const INTEGRATION_SAMPLES: Readonly<Record<string, CatalogSample[]>> = Ob
     ],
   ],
   [
-    "lexml",
-    [{ operation: "buscar", params: { termo: "consumidor", inicio: "1" }, expect: "total" }],
-  ],
-  [
     "transferegov",
     [
       { operation: "convenio", params: { numero: "900000" }, expect: "data.0.nr_convenio" },
@@ -2409,7 +2536,7 @@ export const INTEGRATION_SAMPLES: Readonly<Record<string, CatalogSample[]>> = Ob
   ["tcu", [{ operation: "acordaos", params: { inicio: "0" }, expect: "0" }]],
   ckan("cvm", "companhias"),
   ckan("aneel", "tarifas"),
-  ckan("ibama", "autos"),
+  ["ibama", [{ operation: "embargos_uf", params: { uf: "PA" }, expect: "features.0.attributes" }]],
   ckan("stj", "acordaos"),
   ckan("tse", "candidatos"),
   ckan("antt", "transporte"),

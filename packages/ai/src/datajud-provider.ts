@@ -203,7 +203,8 @@ export type DatajudProviderOptions = {
   sleep?: (ms: number) => Promise<void>;
 };
 
-const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
+// 504 e demora indicam saturação no CNJ: repetir só piora e estoura o tempo da função.
+const RETRYABLE = new Set([408, 429, 500, 502, 503]);
 
 /** A página do CNJ mostra "Authorization: APIKey xxx". Aceita a cópia da linha inteira. */
 const cleanKey = (value: string) =>
@@ -245,7 +246,7 @@ export class DatajudProvider implements CourtIntegrationProvider {
     this.apiKey = cleanKey(key);
     this.baseUrl = (options.baseUrl ?? DATAJUD_DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.fetchImpl = options.fetchImpl ?? fetch;
-    this.timeoutMs = options.timeoutMs ?? 20_000;
+    this.timeoutMs = options.timeoutMs ?? 50_000;
     this.maxRetries = options.maxRetries ?? 2;
     this.sleep = options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
@@ -289,7 +290,8 @@ export class DatajudProvider implements CourtIntegrationProvider {
         return arr(rec(json.hits).hits);
       } catch (error) {
         if (error instanceof AppError) throw error;
-        if (attempt < this.maxRetries && !signal?.aborted) {
+        const timedOut = (error as { name?: string }).name === "AbortError";
+        if (attempt < this.maxRetries && !timedOut) {
           attempt += 1;
           await this.sleep(800 * 2 ** attempt);
           continue;

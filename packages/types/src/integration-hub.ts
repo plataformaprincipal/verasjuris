@@ -189,6 +189,8 @@ export type IntegrationOperation = {
    * é a chave do parâmetro do documento.
    */
   body?: unknown;
+  /** Em xml: elemento que vai assinado (XMLDSig) com o certificado A1 da conexão. */
+  signElement?: string;
   params: IntegrationOperationParam[];
   /** Produz efeito fora do VerasJuris (peticionar, criar envelope). Nunca usa cache. */
   mutating: boolean;
@@ -317,12 +319,22 @@ export const ASSISTED_INTEGRATIONS: ReadonlySet<string> = new Set([
   ...["incra", "sigef", "sncr", "spu", "icmbio", "ana"],
   ...["ans", "anvisa", "anatel", "anac", "susep", "anpd"],
   ...["sei", "govbr", "fala_br", "oab_seccionais", "tces"],
+  ...["serasa_experian", "spc_brasil", "bry", "autoridades_certificadoras"],
 ]);
 
 /** Sites públicos de pesquisa. */
 export const LOOKUP_INTEGRATIONS: ReadonlySet<string> = new Set([
   ...["stf", "tst", "tnu", "cjf", "carf", "planalto", "imprensa_nacional"],
-  ...["cna_oab", "cnsa_oab", "iti_validar", "icp_brasil", "cade", "cgu", "sistema_mediador"],
+  ...[
+    "cna_oab",
+    "cnsa_oab",
+    "iti_validar",
+    "icp_brasil",
+    "cade",
+    "cgu",
+    "sistema_mediador",
+    "lexml",
+  ],
   ...["hudoc", "corte_idh", "oit", "uncitral", "hcch", "wipo"],
 ]);
 

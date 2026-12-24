@@ -140,7 +140,7 @@ writeFileSync(
       crons: [
         { path: "/cron/court-communications", schedule: "15 9,16 * * *" },
         { path: "/cron/inpi-rpi", schedule: "30 15 * * 2,3" },
-        { path: "/cron/hub-retest", schedule: "20 4 * * *" },
+        { path: "/cron/hub-retest", schedule: "40 0,6,12,18 * * *" },
       ],
     },
     null,

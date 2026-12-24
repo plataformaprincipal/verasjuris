@@ -10,6 +10,12 @@ export type LookupSource = {
 
 export const LOOKUP_SOURCES: readonly LookupSource[] = [
   {
+    key: "lexml",
+    url: "https://www.lexml.gov.br/busca/search?keyword={{termo}}",
+    hint: "Leis, decretos, súmulas e doutrina de todo o país em uma busca só.",
+    checkedAt: "2026-12-24",
+  },
+  {
     key: "stf",
     url: "https://jurisprudencia.stf.jus.br/pages/search?base=acordaos&queryString={{termo}}",
     hint: "Acórdãos, decisões e súmulas do Supremo. Filtre por ministro e data.",

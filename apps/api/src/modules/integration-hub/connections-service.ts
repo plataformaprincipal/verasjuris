@@ -1,3 +1,4 @@
+import { signXmlEnveloped } from "@verasjuris/security";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   connectionTest,
@@ -119,7 +120,7 @@ async function runTest(
   const outcome: HubOutcome = loginOnly
     ? await verifyHubAccess(access, ctx.transport)
     : await executeHubCall(
-        { ...access, baseUrl: connector.baseUrl!, operation, params },
+        { ...access, baseUrl: connector.baseUrl!, operation, params, signXml: signXmlEnveloped },
         ctx.transport,
       );
   const finishedAt = new Date();

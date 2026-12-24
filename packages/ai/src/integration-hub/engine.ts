@@ -28,6 +28,8 @@ export type HubCredentials = Record<string, string>;
 export type HubParams = Record<string, unknown>;
 
 export type HubCall = {
+  /** Assinatura XMLDSig, para sistemas que exigem mensagem assinada (eSocial). */
+  signXml?: (xml: string, certificate: { pfxBase64: string; password: string }) => string;
   baseUrl: string;
   auth: IntegrationAuthConfig;
   operation: IntegrationOperation;
@@ -282,6 +284,17 @@ export function buildHubRequest(call: HubCall): HubHttpRequest {
     headers["content-type"] ??= "application/x-www-form-urlencoded";
   } else if (call.operation.bodyType === "xml") {
     body = expandLists(String(call.operation.body ?? ""), scope, escapeXml);
+    if (call.operation.signElement) {
+      const name = call.operation.signElement;
+      const { pfx_base64: pfxBase64 = "", pfx_password: password = "" } = call.credentials;
+      const sign = call.signXml;
+      if (!pfxBase64 || !sign) {
+        throw new AppError("VALIDATION_ERROR", "Escolha o certificado digital.");
+      }
+      body = body.replace(new RegExp(`<${name}[ >][\\s\\S]*</${name}>`), (xml) =>
+        sign(xml, { pfxBase64, password }),
+      );
+    }
     headers["content-type"] ??= "text/xml; charset=utf-8";
   } else if (call.operation.bodyType === "binary") {
     const key = String(call.operation.body ?? "");
@@ -603,7 +616,9 @@ function networkMessage(code = ""): string {
   return `Não foi possível falar com o sistema externo${code ? ` (${code})` : ""}.`;
 }
 
-/** Executa a operação uma única vez. Nunca lança por falha externa: devolve o desfecho. */
+const RETRY_WAITS = [500, 2_000];
+
+/** Executa a operação. Só leitura pública repete, e só em erro 5xx. Nunca lança por falha externa: devolve o desfecho. */
 export async function executeHubCall(
   call: HubCall,
   transport: HubTransport = secureHubTransport,
@@ -621,7 +636,15 @@ export async function executeHubCall(
     throw error;
   }
   try {
-    return interpretHubResponse(call.operation, await transport(request));
+    // Fonte pública oscila (503, 520): leitura sem credencial pode repetir sem efeito nem custo.
+    const waits = call.operation.mutating || call.auth.type !== "none" ? [] : RETRY_WAITS;
+    let response = await transport(request);
+    for (const wait of waits) {
+      if (response.status < 500) break;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      response = await transport(request);
+    }
+    return interpretHubResponse(call.operation, response);
   } catch (error) {
     if (!(error instanceof HubTransportError)) {
       if (call.operation.mutating) return uncertain("NETWORK", null);

@@ -1,3 +1,4 @@
+import { signXmlEnveloped } from "@verasjuris/security";
 import { executeHubCall, validateHubParams, type HubOutcome, type HubParams } from "@verasjuris/ai";
 import { recordAudit } from "@verasjuris/audit";
 import type { SessionAccount } from "@verasjuris/auth";
@@ -448,6 +449,7 @@ export async function executeForOrganization(
   try {
     outcome = await executeHubCall(
       {
+        signXml: signXmlEnveloped,
         baseUrl: connector.baseUrl!,
         auth: connector.auth,
         operation,
@@ -835,6 +837,7 @@ export async function testOperation(
   const startedAt = new Date();
   let outcome = await executeHubCall(
     {
+      signXml: signXmlEnveloped,
       baseUrl: connector.baseUrl!,
       auth: connector.auth,
       operation,

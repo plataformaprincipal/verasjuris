@@ -24,6 +24,7 @@ const TESTS: Record<string, ConnectionTest> = {
   dropbox: { operation: "buscar_arquivos", params: () => ({ termo: "a" }) },
   uspto: { operation: "buscar_patentes", params: () => ({ termo: "battery" }) },
   euipo: { operation: "buscar_marcas", params: () => ({ nome: "OATLY" }) },
+  esocial: { operation: "recibos_tabela", params: () => ({ evento: "S-1000" }) },
   sefaz_estaduais: { operation: "listar_notas", params: () => ({ ultimo_nsu: "0" }) },
 };
 
