@@ -5,6 +5,8 @@ import { AppError } from "@verasjuris/types";
 import { readSetting, writeSetting } from "../platform-admin/settings.js";
 
 const KEY = "ai_diagnostic";
+/** O portão da IA só aceita identificadores no formato UUID; este é o da própria plataforma. */
+const PLATFORM_ID = "00000000-0000-4000-8000-000000000000";
 export type AiDiagnostic = {
   checkedAt: string;
   ok: boolean;
@@ -46,8 +48,8 @@ export async function runAiDiagnostic(
         const body = (await response.json()) as { data?: Array<{ id: string }> };
         result.models = (body.data ?? []).map((item) => item.id).sort();
         const answer = await deps.gateway.generateText({
-          userId: "platform",
-          organizationId: "platform",
+          userId: PLATFORM_ID,
+          organizationId: PLATFORM_ID,
           feature: "foundation-check",
           promptVersion: "diagnostic-v1",
           instructions: "Responda somente: ok",

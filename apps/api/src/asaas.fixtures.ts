@@ -20,7 +20,7 @@ export function fakeAsaas() {
     const method = init?.method ?? "GET";
     const body = init?.body ? (JSON.parse(String(init.body)) as Json) : {};
     if (path === "/myAccount/status") {
-      return json({ general: state.account, bankAccountInfo: "APPROVED" });
+      return json({ general: state.account, bankAccountInfo: "PENDING" });
     }
     if (path === "/pix/addressKeys") return json({ totalCount: 1, data: [{}] });
     if (path === "/webhooks") {

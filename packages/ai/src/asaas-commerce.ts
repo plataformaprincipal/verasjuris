@@ -276,10 +276,16 @@ export class AsaasCommerce {
       add(
         "bank",
         "Conta bancária",
-        bank !== "PENDING" && bank !== "REJECTED",
-        bank === "PENDING" || bank === "REJECTED"
-          ? "Falta informar ou corrigir a conta bancária no Asaas."
-          : "Conta bancária informada.",
+        // Com o cadastro geral aprovado, o dinheiro das vendas cai no saldo do Asaas. Outro banco só
+        // é preciso para sacar.
+        bank !== "REJECTED" && (approved || bank !== "PENDING"),
+        bank === "REJECTED"
+          ? "O Asaas recusou a conta bancária. Corrija os dados no painel dele."
+          : bank === "PENDING"
+            ? approved
+              ? "As vendas caem no saldo do Asaas. Cadastre outro banco lá só se quiser sacar para ele."
+              : "Falta informar a conta bancária no Asaas."
+            : "Conta bancária informada.",
       );
       const pix = await read<AsaasList<unknown>>("/pix/addressKeys?status=ACTIVE&limit=1");
       const hasPix = (pix.data?.totalCount ?? pix.data?.data?.length ?? 0) > 0;
