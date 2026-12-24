@@ -297,7 +297,9 @@ export function AppShell({
           </div>
           <div className="vj-header-actions">
             <TopBell />
-            <LanguageSwitcher />
+            <span className="vj-wide-only">
+              <LanguageSwitcher />
+            </span>
             <Menu label={userName}>
               <p className="vj-meta" role="presentation">
                 {email}

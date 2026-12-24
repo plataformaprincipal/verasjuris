@@ -42,6 +42,28 @@ export async function publicPolicy(db: AppDatabase, slug: PolicySlug) {
   };
 }
 
+/** Situação para qualquer pessoa ver: só funciona ou não, sem detalhe técnico. */
+export async function publicStatus(db: AppDatabase) {
+  const [ai, payments] = await Promise.all([
+    readSetting(db, "ai_diagnostic"),
+    readSetting(db, "asaas_diagnostic"),
+  ]);
+  const good = (saved: typeof ai, field: string) => {
+    if (!saved) return "unknown";
+    return (saved.value as Record<string, unknown>)[field] === true ? "operational" : "unavailable";
+  };
+  const components = [
+    { name: "Plataforma e dados", status: "operational" },
+    { name: "Inteligência artificial", status: good(ai, "ok") },
+    { name: "Pagamentos", status: good(payments, "ok") },
+  ];
+  return {
+    overall: components.some((item) => item.status === "unavailable") ? "degraded" : "operational",
+    components,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export async function listPolicies(db: AppDatabase, account: SessionAccount) {
   requirePlatformPermission(account, "platform.dashboard.read");
   const slugs = Object.keys(POLICIES) as PolicySlug[];
@@ -235,6 +257,10 @@ export async function registerOversightRoutes(app: FastifyInstance, deps: ApiDep
   const who = (request: FastifyRequest) => requireAccount(deps, request);
   const slug = (request: FastifyRequest) =>
     parseInput(policySlugSchema, (request.params as { slug: string }).slug);
+  app.get("/public/status", async (_request, reply) => {
+    void reply.header("cache-control", "public, max-age=60");
+    return publicStatus(db);
+  });
   app.get("/public/policies/:slug", async (request, reply) => {
     void reply.header("cache-control", "public, max-age=60");
     return publicPolicy(db, slug(request));

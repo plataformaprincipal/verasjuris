@@ -6399,3 +6399,29 @@ body:has(.vj-shell) .vj-fab {
     gap: 0;
   }
 }
+
+/* Botão sem variante é o principal da tela */
+:where(.vj-button):not([class*="vj-button-"]):not(:disabled) {
+  background: var(--vj-blue);
+  border-color: var(--vj-blue);
+  color: #fff;
+}
+.vj-more-filters summary {
+  min-height: 2.75rem;
+  padding-block: var(--vj-space-3);
+  cursor: pointer;
+}
+@media (max-width: 960px) {
+  .vj-admin-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .vj-admin-nav-link {
+    flex: none;
+    white-space: nowrap;
+  }
+  .vj-admin-sidebar-foot button {
+    display: none;
+  }
+}

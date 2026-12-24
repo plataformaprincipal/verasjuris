@@ -93,81 +93,86 @@ export function Catalog({
               Procurar
               <input type="search" placeholder="Ex.: contrato, inventário" {...field("q")} />
             </label>
-            <label>
-              Área
-              <select {...field("categoryId")}>
-                <option value="">Todas</option>
-                {main.map((item) => (
-                  <optgroup key={item.id} label={item.name}>
-                    <option value={item.id}>{item.name}</option>
-                    {categories
-                      .filter((child) => child.parentId === item.id)
-                      .map((child) => (
-                        <option key={child.id} value={child.id}>
-                          {child.name}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-            <label>
-              Tipo
-              <select {...field("kind")}>
-                <option value="">Serviços e produtos</option>
-                <option value="service">Serviços</option>
-                <option value="product">Produtos digitais</option>
-              </select>
-            </label>
-            <label>
-              Atendimento
-              <select {...field("deliveryMode")}>
-                <option value="">Qualquer</option>
-                {Object.entries(DELIVERY).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Estado
-              <select {...field("state")}>
-                <option value="">Todos</option>
-                {STATES.map((state) => (
-                  <option key={state}>{state}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Avaliação
-              <select {...field("minRating")}>
-                <option value="">Qualquer</option>
-                <option value="4">4 ou mais</option>
-                <option value="3">3 ou mais</option>
-              </select>
-            </label>
-            <label>
-              Ordenar
-              <select value={sort} onChange={(event) => setSort(event.target.value)}>
-                <option value="relevance">Mais relevantes</option>
-                <option value="newest">Mais recentes</option>
-                <option value="rating">Melhor avaliados</option>
-                <option value="price_asc">Menor preço</option>
-                <option value="price_desc">Maior preço</option>
-              </select>
-            </label>
-            {signedIn ? (
-              <label className="vj-check">
-                <input
-                  type="checkbox"
-                  checked={favorites}
-                  onChange={(event) => setFavorites(event.target.checked)}
-                />
-                Só favoritos
-              </label>
-            ) : null}
           </div>
+          <details className="vj-more-filters">
+            <summary>Filtros e ordem</summary>
+            <div className="vj-filters">
+              <label>
+                Área
+                <select {...field("categoryId")}>
+                  <option value="">Todas</option>
+                  {main.map((item) => (
+                    <optgroup key={item.id} label={item.name}>
+                      <option value={item.id}>{item.name}</option>
+                      {categories
+                        .filter((child) => child.parentId === item.id)
+                        .map((child) => (
+                          <option key={child.id} value={child.id}>
+                            {child.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Tipo
+                <select {...field("kind")}>
+                  <option value="">Serviços e produtos</option>
+                  <option value="service">Serviços</option>
+                  <option value="product">Produtos digitais</option>
+                </select>
+              </label>
+              <label>
+                Atendimento
+                <select {...field("deliveryMode")}>
+                  <option value="">Qualquer</option>
+                  {Object.entries(DELIVERY).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Estado
+                <select {...field("state")}>
+                  <option value="">Todos</option>
+                  {STATES.map((state) => (
+                    <option key={state}>{state}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Avaliação
+                <select {...field("minRating")}>
+                  <option value="">Qualquer</option>
+                  <option value="4">4 ou mais</option>
+                  <option value="3">3 ou mais</option>
+                </select>
+              </label>
+              <label>
+                Ordenar
+                <select value={sort} onChange={(event) => setSort(event.target.value)}>
+                  <option value="relevance">Mais relevantes</option>
+                  <option value="newest">Mais recentes</option>
+                  <option value="rating">Melhor avaliados</option>
+                  <option value="price_asc">Menor preço</option>
+                  <option value="price_desc">Maior preço</option>
+                </select>
+              </label>
+              {signedIn ? (
+                <label className="vj-check">
+                  <input
+                    type="checkbox"
+                    checked={favorites}
+                    onChange={(event) => setFavorites(event.target.checked)}
+                  />
+                  Só favoritos
+                </label>
+              ) : null}
+            </div>
+          </details>
         </search>
       )}
       {error ? <p role="alert">{error}</p> : null}
