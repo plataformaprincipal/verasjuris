@@ -30,7 +30,150 @@ const complaint = (subject: string) =>
     "O que eu peço: {{pedido}}",
   ].join("\n");
 
+const DEBT_DEADLINE = theirDeadline(
+  "correcao",
+  "Correção do cadastro",
+  5,
+  "5 dias úteis: Código de Defesa do Consumidor, art. 43, §3º, e Súmula 548 do STJ.",
+  "business",
+);
+/** Serasa e SPC: o titular consulta e contesta o próprio cadastro, sem contrato. */
+const creditBureau = (key: string, name: string, url: string) =>
+  guide(
+    key,
+    "Consumidor",
+    [url, "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm"],
+    [
+      service(
+        "contestar",
+        "Consultar o meu CPF e contestar negativação",
+        `Veja de graça se há dívida no seu nome na ${name} e peça a correção do que estiver errado ou já pago.`,
+        url,
+        {
+          buttonLabel: "Consultar o meu CPF",
+          questions: [
+            NAME,
+            text("credor", "Empresa que registrou a dívida"),
+            text("divida", "Valor, data e contrato que aparecem"),
+            choice("motivo", "Por que está errado?", [
+              "Já paguei",
+              "Não reconheço a dívida",
+              "O valor está errado",
+              "Tem mais de 5 anos",
+              "Não fui avisado antes",
+            ]),
+            FACTS,
+          ],
+          documents: [
+            ID,
+            doc("tela", "Imagem ou PDF da consulta com a dívida"),
+            doc("provas", "Comprovante de pagamento, contrato ou boletim de ocorrência", false),
+          ],
+          steps: [
+            "Consulte o seu CPF no site ou aplicativo oficial. É gratuito.",
+            "Salve a tela com a dívida, o credor e a data.",
+            "Envie o texto abaixo ao credor e ao cadastro, pelo atendimento oficial, e guarde os protocolos.",
+            "Sem correção em 5 dias úteis, reclame no Consumidor.gov.br ou no Procon.",
+            "Negativação indevida pode gerar indenização. Um advogado avalia o caso.",
+            RECEIPT,
+          ],
+          template: [
+            "Contestação de registro em cadastro de inadimplentes",
+            "",
+            "Titular: {{nome}}",
+            "Credor: {{credor}}",
+            "Registro contestado: {{divida}}",
+            "Motivo: {{motivo}}",
+            "Fatos: {{fatos}}",
+            "",
+            "Peço a correção imediata do registro e a confirmação por escrito, conforme o art. 43, §3º, do Código de Defesa do Consumidor.",
+          ].join("\n"),
+          deadlines: [DEBT_DEADLINE],
+        },
+      ),
+    ],
+    [
+      "Consultar o próprio CPF é gratuito.",
+      "Consultar o CPF de outra pessoa exige contrato com o fornecedor e motivo permitido por lei. O VerasJuris não faz isso.",
+    ],
+  );
+
 export const AGENCY_GUIDES: AssistedGuide[] = [
+  creditBureau("serasa_experian", "Serasa", "https://www.serasa.com.br"),
+  creditBureau("spc_brasil", "base do SPC Brasil", "https://www.spcbrasil.org.br"),
+  guide(
+    "bry",
+    "Administrativo",
+    ["https://www.bry.com.br/portal-bry-signer/"],
+    [
+      service(
+        "assinar",
+        "Assinar ou enviar documento pela BRy",
+        "Assinatura no portal BRy Signer, com a sua conta. Confira no site o que o plano gratuito inclui.",
+        "https://www.bry.com.br/portal-bry-signer/",
+        {
+          buttonLabel: "Abrir a BRy",
+          questions: [
+            text("documento", "Qual documento será assinado?"),
+            text("signatarios", "Quem assina? Nome e e-mail"),
+          ],
+          documents: [doc("arquivo", "Documento em PDF, na versão final")],
+          steps: [
+            "Entre na sua conta da BRy e envie o PDF.",
+            "Escolha o tipo de assinatura. Para petição e ato que exige certificado, use a qualificada (ICP-Brasil).",
+            "Informe quem assina e envie.",
+            "Baixe o documento assinado e confira em validar.iti.gov.br.",
+            "Guarde o arquivo assinado aqui.",
+          ],
+          template: "Documento: {{documento}}\nQuem assina: {{signatarios}}",
+        },
+      ),
+    ],
+    [
+      "Prefere sem sair daqui? Em Assinar, conecte Clicksign, ZapSign, D4Sign, DocuSign ou Autentique.",
+    ],
+  ),
+  guide(
+    "autoridades_certificadoras",
+    "Administrativo",
+    ["https://www.gov.br/iti/pt-br/assuntos/certificado-digital"],
+    [
+      service(
+        "emitir",
+        "Emitir ou renovar o certificado digital",
+        "Certificado ICP-Brasil para assinar, peticionar e acessar tribunais, Receita e eSocial.",
+        "https://www.gov.br/iti/pt-br/assuntos/certificado-digital",
+        {
+          questions: [
+            choice("titular", "Para quem é?", ["Pessoa física (e-CPF)", "Empresa (e-CNPJ)"]),
+            choice("uso", "Onde vai usar?", [
+              "Peticionar e assinar",
+              "Obrigações da empresa",
+              "Os dois",
+            ]),
+            text("vence", "Quando vence o atual?", { optional: true }),
+          ],
+          documents: [
+            ID,
+            doc("empresa", "Contrato social e CNPJ, se for e-CNPJ", false),
+            doc("endereco", "Comprovante de endereço, se a certificadora pedir", false),
+          ],
+          steps: [
+            "Escolha uma autoridade certificadora credenciada na ICP-Brasil. O site do ITI explica como conferir.",
+            "Prefira o tipo A1: é um arquivo e funciona no VerasJuris. O A3 fica em token ou cartão e não pode ser enviado.",
+            "Compre no site da certificadora e agende a validação, por vídeo ou presencial.",
+            "Baixe o arquivo .pfx, guarde uma cópia segura e não compartilhe a senha.",
+            "Abra Minhas conexões e guarde o certificado. O sistema avisa antes de vencer.",
+          ],
+          template:
+            "Certificado: {{titular}}, tipo A1\nUso: {{uso}}\nVencimento do atual: {{vence}}",
+        },
+      ),
+    ],
+    [
+      "A emissão é paga e o preço muda de uma certificadora para outra. O VerasJuris não vende certificado.",
+    ],
+  ),
   guide(
     "ans",
     "Consumidor",

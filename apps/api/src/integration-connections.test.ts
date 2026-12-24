@@ -173,7 +173,7 @@ describe("Minhas conexões", () => {
     }
   });
 
-  it("conecta EUIPO, USPTO, SEFAZ e e-CAC, e mostra o motivo das que faltam", async () => {
+  it("conecta EUIPO, USPTO, SEFAZ, e-CAC e eSocial; as demais são assistidas", async () => {
     const connect = async (key: string, credentials: Json, extra: Json = {}) => {
       sent = [];
       const res = await call(
@@ -249,22 +249,28 @@ describe("Minhas conexões", () => {
       "https://autenticacao.sapi.serpro.gov.br/authenticate",
     ]);
 
+    respond = () => ({
+      status: 200,
+      headers: {},
+      body: `<s:Envelope xmlns:s="x"><s:Body><r><eSocial><retornoConsultaIdentificadoresEvts><status><cdResposta>201</cdResposta><descResposta>Consulta realizada com sucesso.</descResposta></status><retornoIdentificadoresEvts><qtdeTotEvtsConsulta>1</qtdeTotEvtsConsulta></retornoIdentificadoresEvts></retornoConsultaIdentificadoresEvts></eSocial></r></s:Body></s:Envelope>`,
+    });
+    expect(await connect("esocial", { cnpj_raiz: "11222333" }, { certificateId })).toMatchObject({
+      ok: true,
+    });
+    const signed = String(sent[0]!.body);
+    expect(signed).toContain("<nrInsc>11222333</nrInsc>");
+    expect(signed).toMatch(/<X509Certificate>[A-Za-z0-9+/=]+<\/X509Certificate>.*<\/eSocial>/);
+    expect(sent[0]!.headers.soapaction).toContain("ConsultarIdentificadoresEventosTabela");
+
     const catalog = await call(app, "GET", hub("/connectors"), undefined, cookie);
     const items = catalog.json<{ items: Json[] }>().items;
-    for (const key of [
-      "esocial",
-      "bry",
-      "serasa_experian",
-      "spc_brasil",
-      "autoridades_certificadoras",
-    ]) {
+    for (const key of ["bry", "serasa_experian", "spc_brasil", "autoridades_certificadoras"]) {
       const item = items.find((entry) => entry.key === key)!;
       expect(item, key).toMatchObject({ selfService: false, connectionStatus: null });
-      expect(item.limitations, key).toMatch(/^Em preparação/);
-      expect(item.operations.some((operation: Json) => operation.available)).toBe(false);
+      expect(item.limitations, key).toMatch(/^Uso assistido/);
     }
     await call(app, "DELETE", hub(`/certificates/${certificateId}`), undefined, cookie);
-    for (const key of ["euipo", "uspto", "sefaz_estaduais", "ecac"]) {
+    for (const key of ["euipo", "uspto", "sefaz_estaduais", "ecac", "esocial"]) {
       await call(app, "DELETE", hub(`/connectors/${key}/credentials`), undefined, cookie);
     }
   });

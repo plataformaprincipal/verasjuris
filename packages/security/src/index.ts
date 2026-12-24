@@ -1,3 +1,4 @@
+export { signXmlEnveloped } from "./xml-signing.js";
 export {
   ACTIVE_ORGANIZATION_COOKIE,
   CSRF_HEADER,

@@ -426,24 +426,18 @@ describe("fontes públicas corrigidas", () => {
   });
 
   it("diz a causa: página no lugar dos dados, acesso recusado e endereço extinto", async () => {
-    const { operation } = build("lexml", { termo: "consumidor", inicio: "1" });
+    const { operation } = build("eur_lex", { celex: "32016R0679" });
     const answer = (status: number, body: string) =>
       interpretHubResponse(operation, { status, headers: {}, body });
     expect(answer(200, "<!DOCTYPE html><html></html>").errorCode).toBe("HTML_PAGE");
     expect(answer(403, "").message).toContain("HTTP 403");
-    expect(
-      answer(
-        200,
-        "<srw:searchRetrieveResponse><srw:numberOfRecords>7</srw:numberOfRecords></srw:searchRetrieveResponse>",
-      ).output,
-    ).toEqual({ total: "7" });
-    const lexml = INTEGRATION_CATALOG.find((item) => item.key === "lexml")!;
+    const source = INTEGRATION_CATALOG.find((item) => item.key === "eur_lex")!;
     const outcome = await executeHubCall(
       {
-        baseUrl: lexml.baseUrl!,
-        auth: lexml.auth,
+        baseUrl: source.baseUrl!,
+        auth: source.auth,
         operation,
-        params: { termo: "x", inicio: "1" },
+        params: { celex: "32016R0679" },
         credentials: {},
         timeoutMs: 1_000,
       },
@@ -451,6 +445,29 @@ describe("fontes públicas corrigidas", () => {
         throw new HubTransportError("network", false, "ENOTFOUND");
       },
     );
+    // Leitura pública repete em 5xx; com credencial, não: pode ser consulta paga.
+    const count = async (auth: typeof source.auth) => {
+      let calls = 0;
+      const result = await executeHubCall(
+        {
+          baseUrl: source.baseUrl!,
+          auth,
+          operation,
+          params: { celex: "32016R0679" },
+          credentials: { token: "t" },
+          timeoutMs: 1_000,
+        },
+        async () => {
+          calls += 1;
+          return { status: calls < 3 ? 503 : 200, headers: {}, body: "{}" };
+        },
+      );
+      return [calls, result.status];
+    };
+    expect(await count(source.auth)).toEqual([3, "succeeded"]);
+    expect(
+      await count({ type: "static", fields: [], headers: { "x-key": "{{cred.token}}" } }),
+    ).toEqual([1, "failed"]);
     expect(outcome.message).toContain("não existe mais");
   });
 });

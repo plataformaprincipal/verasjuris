@@ -9,13 +9,13 @@ import {
 } from "./index.js";
 
 describe("roteiros assistidos", () => {
-  it("cobre as 36 integrações assistidas e as 20 consultas", () => {
+  it("cobre as 40 integrações assistidas e as 21 consultas", () => {
     expect(ASSISTED_GUIDES.map((guide) => guide.key).sort()).toEqual(
       [...ASSISTED_INTEGRATIONS].sort(),
     );
-    expect(ASSISTED_GUIDES).toHaveLength(36);
+    expect(ASSISTED_GUIDES).toHaveLength(40);
     expect(LOOKUP_SOURCES.map((item) => item.key).sort()).toEqual([...LOOKUP_INTEGRATIONS].sort());
-    expect(LOOKUP_SOURCES).toHaveLength(20);
+    expect(LOOKUP_SOURCES).toHaveLength(21);
     for (const { url } of LOOKUP_SOURCES) expect(url).toMatch(/^https:\/\//);
   });
 

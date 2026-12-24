@@ -31,6 +31,7 @@ import {
   type HubRequest,
   type HubUsage,
 } from "../../lib/integration-hub";
+import { AdminSetup } from "./admin-setup";
 import { AdminConnectorEditor } from "./admin-editor";
 import { RequestHistory } from "./org-panels";
 import { FilterBar, NO_FILTERS, StatusBadge } from "./shared";
@@ -115,6 +116,7 @@ export function AdminConnectors() {
               . Os usuários já veem o aviso na Central.
             </Alert>
           ) : null}
+          <AdminSetup items={items} onDone={() => void load()} />
           <PublicHomologation onDone={() => void load()} />
           <CourtDirectory
             onCreated={(key) => {
