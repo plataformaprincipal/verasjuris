@@ -22,7 +22,7 @@ export type WorkflowActionDefinition = {
   key: WorkflowActionKey;
   /** Maps to DB enum / validation lowercase */
   type: string;
-  schema: z.ZodTypeAny;
+  schema: z.ZodType;
   requiredPermission: string;
   idempotent: boolean;
   timeoutMsDefault: number;

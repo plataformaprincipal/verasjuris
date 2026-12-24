@@ -86,9 +86,9 @@ describe("AI gateway — legado e NOT_CONFIGURED", () => {
     const signal = new AbortController().signal;
     const req = { feature: "x", model: null, system: "s", input: "i", signal };
     await expect(provider.generateText(req)).rejects.toBeInstanceOf(AiNotConfiguredError);
-    await expect(provider.generateStructured({ ...req, schemaName: "X" })).rejects.toBeInstanceOf(
-      AiNotConfiguredError,
-    );
+    await expect(
+      provider.generateStructured({ ...req, schemaName: "X", jsonSchema: {} }),
+    ).rejects.toBeInstanceOf(AiNotConfiguredError);
     await expect(
       provider.generateEmbedding({ feature: "x", model: null, inputs: ["a"], signal }),
     ).rejects.toBeInstanceOf(AiNotConfiguredError);

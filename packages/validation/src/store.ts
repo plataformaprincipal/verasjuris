@@ -29,9 +29,7 @@ export const storeOrderSchema = z.object({
       message: "CPF ou CNPJ inválido.",
     })
     .default(""),
-  acceptTerms: z.literal(true, {
-    errorMap: () => ({ message: "Aceite as condições para continuar." }),
-  }),
+  acceptTerms: z.literal(true, "Aceite as condições para continuar."),
   idempotencyKey: z.string().trim().min(8).max(120),
 });
 export type StoreOrderInput = z.infer<typeof storeOrderSchema>;

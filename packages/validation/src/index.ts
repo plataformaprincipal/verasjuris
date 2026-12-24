@@ -1,6 +1,10 @@
 import { AppError, SYSTEM_ROLE_KEYS, type FieldIssue } from "@verasjuris/types";
 import { z } from "zod";
+
 import { passwordSchema } from "./password-policy.js";
+
+/** Mensagens padrão em português; as específicas ficam em cada campo. */
+z.config(z.locales.pt());
 
 const roleKey = z.enum(SYSTEM_ROLE_KEYS);
 
@@ -780,7 +784,7 @@ export function slugifyName(value: string): string {
   return slug || "organizacao";
 }
 
-export function parseInput<S extends z.ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
+export function parseInput<S extends z.ZodType>(schema: S, data: unknown): z.infer<S> {
   const parsed = schema.safeParse(data);
   if (!parsed.success) {
     const details: FieldIssue[] = parsed.error.issues.map((issue) => ({

@@ -70,6 +70,7 @@ describe("OpenAIProvider", () => {
       system: "sys",
       input: "in",
       schemaName: "Doc",
+      jsonSchema: { type: "object" },
       signal: new AbortController().signal,
     });
     expect(result.data).toEqual({ ok: true });
@@ -78,7 +79,10 @@ describe("OpenAIProvider", () => {
     const body = JSON.parse(String(init.body)) as {
       response_format: { type: string };
     };
-    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.response_format).toEqual({
+      type: "json_schema",
+      json_schema: { name: "Doc", schema: { type: "object" }, strict: false },
+    });
   });
 
   it("healthCheck sem rede quando OPENAI_HEALTHCHECK não é 1", async () => {
