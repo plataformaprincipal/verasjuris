@@ -55,7 +55,33 @@ export type StoreSubscription = {
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
 };
+export type Proposal = {
+  id: string;
+  sku: string;
+  name: string;
+  status: string;
+  need: string;
+  amountCents: number | null;
+  interval: string | null;
+  limits: Record<string, number>;
+  conditions: string | null;
+  validUntil: string | null;
+  createdAt: string;
+};
+export type AdminProposal = Proposal & { organization: string; email: string | null };
+export const PROPOSAL_STATUS: Record<
+  string,
+  { tone: "success" | "warning" | "info" | "neutral"; text: string }
+> = {
+  requested: { tone: "warning", text: "Aguardando proposta" },
+  sent: { tone: "info", text: "Proposta enviada" },
+  accepted: { tone: "success", text: "Contratada" },
+  declined: { tone: "neutral", text: "Encerrada" },
+  cancelled: { tone: "neutral", text: "Cancelada" },
+  expired: { tone: "neutral", text: "Vencida" },
+};
 export type MyStore = PublicStore & {
+  proposals: Proposal[];
   payer: { name: string; documentLast4: string | null };
   subscriptions: StoreSubscription[];
   usage: Array<{ key: string; label: string; used: number; limit: number | null }>;
@@ -103,6 +129,8 @@ export function limitText({ key, value }: StoreLimit): string | null {
     case "ai.credits_monthly":
     case "ai.light_ops_monthly":
       return `${n} créditos de IA por mês`;
+    case "module.AI_ESTUDOS":
+      return "Tutor com simulados";
     default:
       return null;
   }
@@ -114,6 +142,10 @@ export const store = {
   mine: (orgId: string) => api<MyStore>(base(orgId)),
   buy: (orgId: string, body: unknown) => api<StoreOrder>(base(orgId, "/orders"), "POST", body),
   order: (orgId: string, id: string) => api<StoreOrder>(base(orgId, `/orders/${id}`)),
+  requestProposal: (orgId: string, sku: string, need: string) =>
+    api<{ items: Proposal[] }>(base(orgId, "/proposals"), "POST", { sku, need }),
+  cancelProposal: (orgId: string, id: string) =>
+    api<{ items: Proposal[] }>(base(orgId, `/proposals/${id}/cancel`), "POST", {}),
   withdraw: (orgId: string, id: string) =>
     api<MyStore>(base(orgId, `/orders/${id}/withdraw`), "POST", {}),
   cancel: (orgId: string, id: string) =>
@@ -171,6 +203,7 @@ export type AdminProduct = {
   description: string;
   active: boolean;
   status: string | null;
+  proposal: boolean;
   monthlyCents: number | null;
   yearlyCents: number | null;
   oneTimeCents: number | null;
@@ -196,6 +229,11 @@ export const financeAdmin = {
       ...body,
       confirm: true,
     }),
+  proposals: () => api<{ items: AdminProposal[] }>(`${admin}/proposals`),
+  sendProposal: (id: string, body: unknown) =>
+    api<{ items: AdminProposal[] }>(`${admin}/proposals/${id}/send`, "POST", body),
+  declineProposal: (id: string) =>
+    api<{ items: AdminProposal[] }>(`${admin}/proposals/${id}/decline`, "POST", {}),
   products: () => api<{ items: AdminProduct[] }>(`${admin}/products`),
   saveProduct: (sku: string, body: unknown) =>
     api<{ items: AdminProduct[] }>(`${admin}/products/${sku}`, "PUT", body),

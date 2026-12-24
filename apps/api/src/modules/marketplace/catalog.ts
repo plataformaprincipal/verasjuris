@@ -9,14 +9,18 @@ import {
   marketplaceFavorites,
   marketplaceRequests,
   marketplaceServiceCategories,
+  marketplaceServiceViews,
   mediaFiles,
+  organizationMembers,
   professionalServices,
   profiles,
   serviceReviews,
   type AppDatabase,
 } from "@verasjuris/database";
+import { civilDate } from "@verasjuris/notifications";
 import { AppError } from "@verasjuris/types";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { EntitlementService } from "../finance/entitlement-service.js";
 import { attachMedia, mediaRef } from "../media/service.js";
 import { commercialSettings } from "../platform-admin/settings.js";
 
@@ -91,6 +95,110 @@ export async function deliverDigitalProduct(db: AppDatabase, engagementId: strin
     );
 }
 
+/** Soma por dia, sem guardar quem viu. */
+async function countView(db: AppDatabase, serviceId: string) {
+  await db
+    .insert(marketplaceServiceViews)
+    .values({ serviceId, day: civilDate(new Date(), "America/Sao_Paulo"), views: 1 })
+    .onConflictDoUpdate({
+      target: [marketplaceServiceViews.serviceId, marketplaceServiceViews.day],
+      set: { views: sql`${marketplaceServiceViews.views} + 1` },
+    });
+}
+
+/** Direitos pagos do anunciante, por qualquer organização de que ele participa. */
+export async function sellerPerks(db: AppDatabase, userId: string) {
+  const memberships = await db.query.organizationMembers.findMany({
+    where: and(eq(organizationMembers.userId, userId), eq(organizationMembers.status, "active")),
+    columns: { organizationId: true },
+  });
+  const entitlements = new EntitlementService(db);
+  let pro = false;
+  let sponsoredSlots = 0;
+  for (const { organizationId } of memberships) {
+    const [a, b] = await Promise.all(
+      ["marketplace.pro", "marketplace.sponsored"].map((featureKey) =>
+        entitlements.checkFeature({ organizationId, featureKey }),
+      ),
+    );
+    pro ||= a!.allowed;
+    if (b!.allowed) sponsoredSlots += b!.limitValue ?? 0;
+  }
+  return { pro, sponsoredSlots };
+}
+
+export async function setSponsored(
+  db: AppDatabase,
+  account: SessionAccount,
+  serviceId: string,
+  on: boolean,
+) {
+  const me = account.user.id;
+  const [row] = await db
+    .select({ service: professionalServices, regulated: marketplaceServiceCategories.regulated })
+    .from(professionalServices)
+    .innerJoin(
+      marketplaceServiceCategories,
+      eq(marketplaceServiceCategories.id, professionalServices.categoryId),
+    )
+    .where(
+      and(
+        eq(professionalServices.id, serviceId),
+        eq(professionalServices.professionalProfileId, me),
+      ),
+    );
+  if (!row) throw new AppError("NOT_FOUND", "Anúncio não encontrado.");
+  if (on && !row.service.sponsoredAt) {
+    if (row.regulated) {
+      throw new AppError("CONFLICT", "Serviço de advocacia não pode ter destaque pago.");
+    }
+    const { sponsoredSlots } = await sellerPerks(db, me);
+    const [used] = await db
+      .select({ value: count() })
+      .from(professionalServices)
+      .where(
+        and(
+          eq(professionalServices.professionalProfileId, me),
+          isNotNull(professionalServices.sponsoredAt),
+        ),
+      );
+    if ((used?.value ?? 0) >= sponsoredSlots) {
+      throw new AppError(
+        "PLAN_LIMIT_REACHED",
+        sponsoredSlots
+          ? `Sua assinatura inclui ${sponsoredSlots} destaque(s). Tire um para pôr outro.`
+          : "Contrate o Destaque patrocinado em Assinatura.",
+      );
+    }
+  }
+  await db
+    .update(professionalServices)
+    .set({ sponsoredAt: on ? (row.service.sponsoredAt ?? new Date()) : null })
+    .where(eq(professionalServices.id, serviceId));
+  return sellerProfile(db, account);
+}
+
+/** Desempenho dos anúncios nos últimos 30 dias. */
+export async function sellerPerformance(db: AppDatabase, account: SessionAccount) {
+  const me = account.user.id;
+  if (!(await sellerPerks(db, me)).pro) {
+    throw new AppError("PLAN_LIMIT_REACHED", "O desempenho faz parte do Marketplace Profissional.");
+  }
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const rows = await db
+    .select({
+      id: professionalServices.id,
+      title: professionalServices.title,
+      views: sql<number>`coalesce((select sum(v.views) from marketplace_service_views v where v.service_id = ${professionalServices.id} and v.day >= ${since.toISOString().slice(0, 10)}::date), 0)::int`,
+      favorites: sql<number>`(select count(*) from marketplace_favorites f where f.service_id = ${professionalServices.id})::int`,
+      quotes: sql<number>`(select count(*) from marketplace_requests r where r.service_id = ${professionalServices.id} and r.created_at >= ${since.toISOString()}::timestamptz)::int`,
+    })
+    .from(professionalServices)
+    .where(eq(professionalServices.professionalProfileId, me))
+    .orderBy(desc(professionalServices.createdAt));
+  return { days: 30, items: rows };
+}
+
 export async function publicOffer(
   db: AppDatabase,
   account: SessionAccount | null,
@@ -152,6 +260,7 @@ export async function publicOffer(
       : null,
     commercialSettings(db),
   ]);
+  if (account?.user.id !== lawyer.userId) await countView(db, service.id);
   return {
     id: service.id,
     title: service.title,
@@ -217,13 +326,14 @@ export async function toggleFavorite(
 
 /** Perfil de quem vende. Nasce do cadastro de parceiro e só aparece com a OAB conferida. */
 export async function sellerProfile(db: AppDatabase, account: SessionAccount) {
-  const [profile, partner, services] = await Promise.all([
+  const [profile, partner, services, perks] = await Promise.all([
     db.query.lawyerProfiles.findFirst({ where: eq(lawyerProfiles.userId, account.user.id) }),
     db.query.partnerAccounts.findFirst({ where: eq(partnerAccounts.userId, account.user.id) }),
     db.query.professionalServices.findMany({
       where: eq(professionalServices.professionalProfileId, account.user.id),
       orderBy: desc(professionalServices.createdAt),
     }),
+    sellerPerks(db, account.user.id),
   ]);
   return {
     /** none: falta o cadastro de parceiro. */
@@ -235,6 +345,7 @@ export async function sellerProfile(db: AppDatabase, account: SessionAccount) {
     verified: profile?.oabVerificationStatus === "verified",
     headline: profile?.marketplaceHeadline ?? "",
     description: profile?.marketplaceDescription ?? "",
+    ...perks,
     services: services.map((row) => ({
       id: row.id,
       categoryId: row.categoryId,
@@ -251,6 +362,7 @@ export async function sellerProfile(db: AppDatabase, account: SessionAccount) {
       hasFile: row.fileMediaId !== null,
       active: row.active,
       hiddenReason: row.hiddenReason,
+      sponsored: row.sponsoredAt !== null,
     })),
   };
 }

@@ -6,10 +6,11 @@
  * Preços em centavos BRL. Compra live = Fase 2+ (homologationStatus ≠ purchase-ready).
  */
 import { z } from "zod";
+import { AI_MODULES, moduleFeature } from "./ai-modules.js";
 
 export const COMMERCIAL_VERSION = "2026-09" as const;
 /** Mude ao editar o catálogo: a produção sincroniza sozinha quando este valor é novo. */
-export const CATALOG_REVISION = "2026-12-24.1";
+export const CATALOG_REVISION = "2026-12-24.2";
 
 export const COMMERCIAL_TYPES = [
   "plan",
@@ -177,7 +178,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     ],
     placementPaths: ["/", "/planos", "/app/perfil"],
     sortOrder: 10,
-    homologationStatus: "partial",
+    homologationStatus: "homologated",
   }),
   plan({
     sku: "PLAN_PROFISSIONAL_LIVRE",
@@ -209,7 +210,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     ],
     placementPaths: ["/", "/planos", "/app/perfil", "/app/juris-one"],
     sortOrder: 20,
-    homologationStatus: "partial",
+    homologationStatus: "homologated",
   }),
 
   /* ─── Planos pagos ─── */
@@ -234,8 +235,9 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
   }),
   plan({
     sku: "PLAN_ESTUDANTE",
+    homologationStatus: "homologated",
     name: "Estudante",
-    description: "Tutor de estudos, simulados, biblioteca, 5 GB, 800 créditos mensais.",
+    description: "Tutor Veras Estudos, simulados com correção, 5 GB, 800 créditos mensais.",
     planTier: "individual",
     planTarget: "user",
     amountCents: brl(39.9),
@@ -244,12 +246,12 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     franchises: {
       studyTutor: true,
       simulations: true,
-      library: true,
       storageGb: 5,
       creditsMonthly: 800,
     },
     entitlements: [
       { featureKey: "education.tutor", limitType: "boolean", limitValue: 1 },
+      { featureKey: moduleFeature("AI_ESTUDOS"), limitType: "boolean", limitValue: 1 },
       { featureKey: "storage.gb", limitType: "storage", limitValue: 5 },
       { featureKey: "ai.credits_monthly", limitType: "credit", limitValue: 800 },
     ],
@@ -369,21 +371,22 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     sku: "PLAN_EMPRESARIAL",
     name: "Jurídico Empresarial",
     description:
-      "Configuração por proposta. Referência inicial: 20 usuários, contratos, demandas, fornecedores, 1 TB, implantação específica.",
+      "Para departamento jurídico. Usuários, limites e implantação combinados na proposta.",
+    homologationStatus: "homologated",
     planTier: "business",
     planTarget: "organization",
     amountCents: brl(2490),
     interval: "monthly",
     priceMode: "starting_at",
     requiresProposal: true,
-    franchises: { users: 20, storageGb: 1024, contracts: true, vendors: true },
     placementPaths: ["/", "/planos", "/empresarial"],
     sortOrder: 90,
   }),
   plan({
     sku: "PLAN_ASSOCIACOES",
     name: "Associações e Sindicatos",
-    description: "Plano institucional sob proposta a partir da referência set/2026.",
+    description: "Para associações e sindicatos. Usuários e limites combinados na proposta.",
+    homologationStatus: "homologated",
     planTier: "business",
     planTarget: "organization",
     amountCents: brl(1990),
@@ -396,7 +399,9 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
   plan({
     sku: "PLAN_CORPORATIVO",
     name: "Corporativo e Governo",
-    description: "Preço por contrato: SLA, API, segurança reforçada, implantação, governança.",
+    description:
+      "Para grandes empresas e governo. Limites, prazos e implantação combinados na proposta.",
+    homologationStatus: "homologated",
     planTier: "enterprise",
     planTarget: "enterprise",
     amountCents: brl(5000),
@@ -474,7 +479,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
   {
     sku: "ADDON_SUPPORT_PREMIUM",
     name: "Suporte Premium",
-    description: "Atendimento prioritário. Exige equipe de atendimento contratada.",
+    description: "Seu atendimento vai para o começo da fila e avisa a equipe na hora, por e-mail.",
     commercialType: "addon",
     productType: "addon",
     amountCents: brl(699),
@@ -485,14 +490,16 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     placementPaths: ["/planos", "/suporte"],
     cancelPolicyKey: POLICY.addonCancel,
     refundPolicyKey: POLICY.addonCancel,
-    homologationStatus: "catalog_only",
+    homologationStatus: "homologated",
+    entitlements: [{ featureKey: "support.priority", limitType: "boolean", limitValue: 1 }],
     public: true,
     sortOrder: 209,
   },
   {
     sku: "ADDON_CSM",
     name: "Gerente de sucesso dedicado",
-    description: "CSM dedicado — desde a referência set/2026; exige proposta.",
+    description:
+      "Uma pessoa da equipe acompanha a sua conta. Encontros e tarefas combinados na proposta.",
     commercialType: "addon",
     productType: "addon",
     amountCents: brl(1490),
@@ -503,14 +510,16 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     placementPaths: ["/planos", "/suporte"],
     cancelPolicyKey: POLICY.proposalOnly,
     refundPolicyKey: POLICY.proposalOnly,
-    homologationStatus: "catalog_only",
+    homologationStatus: "homologated",
+    entitlements: [{ featureKey: "support.priority", limitType: "boolean", limitValue: 1 }],
     public: true,
     sortOrder: 210,
   },
   {
     sku: "ADDON_SPONSORED",
     name: "Destaque patrocinado",
-    description: "Destaque no marketplace — desde R$ 79/mês.",
+    description:
+      "Um anúncio seu no topo do marketplace, com a etiqueta Patrocinado. Não vale para serviço de advocacia.",
     commercialType: "marketplace_fee",
     productType: "addon",
     amountCents: brl(79),
@@ -521,14 +530,16 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     placementPaths: ["/marketplace", "/app/perfil", "/planos"],
     cancelPolicyKey: POLICY.addonCancel,
     refundPolicyKey: POLICY.addonCancel,
-    homologationStatus: "catalog_only",
+    homologationStatus: "homologated",
+    entitlements: [{ featureKey: "marketplace.sponsored", limitType: "count", limitValue: 1 }],
     public: true,
     sortOrder: 220,
   },
   {
     sku: "ADDON_MARKETPLACE_PRO",
     name: "Marketplace Profissional",
-    description: "Assinatura de perfil profissional no marketplace.",
+    description:
+      "Desempenho de cada anúncio, aviso na hora de pedidos da sua área e 3 destaques inclusos. O destaque não vale para serviço de advocacia.",
     commercialType: "marketplace_fee",
     productType: "addon",
     amountCents: brl(199),
@@ -539,7 +550,11 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     placementPaths: ["/marketplace", "/app/perfil", "/planos"],
     cancelPolicyKey: POLICY.addonCancel,
     refundPolicyKey: POLICY.addonCancel,
-    homologationStatus: "catalog_only",
+    homologationStatus: "homologated",
+    entitlements: [
+      { featureKey: "marketplace.pro", limitType: "boolean", limitValue: 1 },
+      { featureKey: "marketplace.sponsored", limitType: "count", limitValue: 3 },
+    ],
     public: true,
     sortOrder: 230,
   },
@@ -581,58 +596,27 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     }),
   ),
 
-  /* ─── 24 módulos IA ─── */
-  ...(
-    [
-      ["AI_ASSISTENTE", "Veras Assistente", 29.9, "partial"],
-      ["AI_PESQUISA", "Veras Pesquisa", 59.9, "catalog_only"],
-      ["AI_JURISPRUDENCIA", "Veras Jurisprudência", 59.9, "catalog_only"],
-      ["AI_PROCESSO", "Veras Processo", 99.9, "catalog_only"],
-      ["AI_PROVAS", "Veras Provas", 79.9, "catalog_only"],
-      ["AI_PECAS", "Veras Peças", 99.9, "partial"],
-      ["AI_REVISAO", "Veras Revisão", 69.9, "partial"],
-      ["AI_CONTRATOS", "Veras Contratos", 89.9, "partial"],
-      ["AI_CALCULOS", "Veras Cálculos", 79.9, "catalog_only"],
-      ["AI_PRAZOS", "Veras Prazos", 49.9, "catalog_only"],
-      ["AI_ATENDIMENTO", "Veras Atendimento", 39.9, "catalog_only"],
-      ["AI_VOZ", "Veras Voz", 49.9, "not_implemented"],
-      ["AI_BENEFICIOS", "Veras Benefícios", 99.9, "catalog_only"],
-      ["AI_ADMINISTRATIVO", "Veras Administrativo", 99.9, "catalog_only"],
-      ["AI_CARTORIOS", "Veras Cartórios", 69.9, "catalog_only"],
-      ["AI_COMPLIANCE", "Veras Compliance", 119.9, "catalog_only"],
-      ["AI_RISCO", "Veras Risco", 99.9, "catalog_only"],
-      ["AI_VISION", "Veras Vision", 49.9, "catalog_only"],
-      ["AI_TRADUCAO", "Veras Tradução", 39.9, "catalog_only"],
-      ["AI_ESTUDOS", "Veras Estudos", 39.9, "partial"],
-      ["AI_DUE_DILIGENCE", "Veras Due Diligence", 149.9, "catalog_only"],
-      ["AI_JURIMETRIA", "Veras Jurimetria", 149.9, "catalog_only"],
-      ["AI_BI", "Veras BI", 149.9, "catalog_only"],
-      ["AI_AGENT", "Veras Agent", 249.9, "partial"],
-    ] as const
-  ).map(
-    ([sku, name, reais, status], i): CommercialSkuDefinition => ({
-      sku,
-      name,
-      description: `Módulo de IA ${name}. Catálogo comercial 2026-09 — compra self-serve na Fase 2; uso real na Fase 5.`,
+  /* ─── Especialistas de IA ─── */
+  ...AI_MODULES.map(
+    (item, i): CommercialSkuDefinition => ({
+      sku: item.sku,
+      name: item.name,
+      description: item.text,
       commercialType: "ai_module",
       productType: "ai_module",
-      amountCents: brl(reais),
+      amountCents: brl(item.priceReais),
       currency: "BRL",
       interval: "monthly",
       priceMode: "fixed",
       requiresProposal: false,
-      entitlements: [{ featureKey: `module.${sku}`, limitType: "boolean", limitValue: 1 }],
-      placementPaths: [
-        "/funcionalidades",
-        "/ferramentas",
-        "/planos",
-        "/app/juris-one",
-        `/funcionalidades/${sku.toLowerCase()}`,
+      entitlements: [
+        { featureKey: moduleFeature(item.sku), limitType: "boolean", limitValue: 1 },
+        { featureKey: "ai.credits_monthly", limitType: "credit", limitValue: item.credits },
       ],
-      dependencies: sku === "AI_AGENT" ? ["AI_ASSISTENTE"] : undefined,
+      placementPaths: ["/planos", "/app/especialistas", "/app/juris-one"],
       cancelPolicyKey: POLICY.cancelSubscription,
       refundPolicyKey: POLICY.cancelSubscription,
-      homologationStatus: status,
+      homologationStatus: "homologated",
       public: true,
       sortOrder: 400 + i,
     }),

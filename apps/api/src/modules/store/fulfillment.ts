@@ -151,12 +151,25 @@ export async function fulfillOrder(
         }
         continue;
       }
-      const features = await tx.query.commercialEntitlements.findMany({
-        where: and(
-          eq(commercialEntitlements.skuCode, item.skuCode),
-          eq(commercialEntitlements.active, true),
-        ),
-      });
+      const agreed = (item.metadataJson.limits ?? {}) as Record<string, number>;
+      const features = [
+        ...(await tx.query.commercialEntitlements.findMany({
+          where: and(
+            eq(commercialEntitlements.skuCode, item.skuCode),
+            eq(commercialEntitlements.active, true),
+          ),
+        })),
+        ...Object.entries(agreed).map(([featureKey, limitValue]) => ({
+          featureKey,
+          limitValue,
+          limitType:
+            featureKey === "storage.gb"
+              ? ("storage" as const)
+              : featureKey.startsWith("ai.")
+                ? ("credit" as const)
+                : ("count" as const),
+        })),
+      ];
       const expiresAt = current?.currentPeriodEnd
         ? addDays(current.currentPeriodEnd, RENEWAL_GRACE_DAYS)
         : null;

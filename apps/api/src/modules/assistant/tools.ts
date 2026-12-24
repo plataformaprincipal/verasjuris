@@ -2,8 +2,11 @@
  * O que o assistente consegue fazer dentro do VerasJuris. Tudo passa pelas mesmas rotas e permissões
  * da tela: ele nunca vê nem altera algo que a própria pessoa não poderia.
  */
-import type { StudioTool } from "@verasjuris/ai";
+import type { DatajudProvider, StudioTool } from "@verasjuris/ai";
+import { addForensicBusinessDays, djenTermDates } from "@verasjuris/notifications";
+import { AppError } from "@verasjuris/types";
 import { z } from "zod";
+import { calculate, correctValue, INDEXES, readSeries, type IndexName } from "./calculations.js";
 import { fileSpecSchema } from "./files.js";
 
 /** Chama a API como a própria pessoa. */
@@ -13,7 +16,7 @@ export type AsUser = <T = Record<string, unknown>>(
   body?: Record<string, unknown>,
 ) => Promise<T>;
 
-type Ctx = { api: AsUser; org: string };
+type Ctx = { api: AsUser; org: string; datajud?: () => Promise<DatajudProvider | null> };
 type Tool = {
   description: string;
   schema: z.ZodType;
@@ -293,6 +296,188 @@ export const TOOLS: Record<string, Tool> = {
   }),
 };
 
+const month = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+  .describe("AAAA-MM");
+const percent = z.number().min(0).max(100).default(0);
+const datajudOf = async ({ datajud }: Ctx) => {
+  const provider = await datajud?.();
+  if (!provider) throw new AppError("NOT_CONFIGURED", "O Datajud está fora do ar no momento.");
+  return provider;
+};
+
+/** Só para especialistas contratados. Todas são leitura ou conta. */
+export const SPECIALIST_TOOLS = {
+  calcular: tool({
+    description: "Calculadora exata. Use para toda conta. Ex.: (1500.50 + 300) * 20%",
+    schema: z.object({ conta: z.string().min(1).max(500) }),
+    kind: "read",
+    run: async (_ctx, a) => ({ conta: a.conta, resultado: calculate(a.conta) }),
+  }),
+  corrigir_valor: tool({
+    description:
+      "Atualiza um valor com o índice oficial do Banco Central e soma juros, multa e honorários. Devolve a memória mês a mês. Selic já inclui juros.",
+    schema: z.object({
+      valor: z.number().positive().max(1e12),
+      indice: z.enum(Object.keys(INDEXES) as [IndexName, ...IndexName[]]),
+      inicio: month,
+      fim: month,
+      jurosAoMes: percent.describe("Juros simples ao mês, em %"),
+      multa: percent,
+      honorarios: percent,
+    }),
+    kind: "read",
+    run: async ({ api, org }, a) => {
+      if (a.indice === "SELIC" && a.jurosAoMes > 0) {
+        return { erro: "A Selic já inclui juros. Tire os juros ou escolha outro índice." };
+      }
+      const day = (value: string) => `01/${value.slice(5)}/${value.slice(0, 4)}`;
+      const answer = await api<{ data: unknown; execution: { errorMessage?: string | null } }>(
+        "POST",
+        `${org}/integration-hub/connectors/banco_central/operations/serie/execute`,
+        { params: { codigo: INDEXES[a.indice], inicio: day(a.inicio), fim: day(a.fim) } },
+      );
+      const rates = readSeries(answer.data);
+      if (rates.length === 0) return { erro: "O Banco Central não devolveu o índice agora." };
+      return {
+        fonte: `Banco Central, SGS, série ${INDEXES[a.indice]}`,
+        indice: a.indice,
+        ...correctValue({
+          value: a.valor,
+          from: a.inicio,
+          to: a.fim,
+          rates,
+          monthlyInterest: a.jurosAoMes,
+          finePercent: a.multa,
+          feePercent: a.honorarios,
+          simple: a.indice === "SELIC",
+        }),
+      };
+    },
+  }),
+  calcular_prazo: tool({
+    description:
+      "Conta prazo processual em dias úteis, com feriados nacionais e recesso forense. Informe a disponibilização no DJEN ou, se o início já é conhecido, a data em que a contagem começa.",
+    schema: z.object({
+      disponibilizadoEm: dia.optional(),
+      primeiroDia: dia.optional().describe("Primeiro dia da contagem, se já conhecido"),
+      dias: z.number().int().min(1).max(365),
+      emDobro: z.boolean().default(false),
+    }),
+    kind: "read",
+    run: async (_ctx, a) => {
+      const term = a.disponibilizadoEm ? djenTermDates(a.disponibilizadoEm) : null;
+      const start = term?.termStartsOn ?? a.primeiroDia;
+      if (!start) return { erro: "Informe a disponibilização ou o primeiro dia da contagem." };
+      const days = a.dias * (a.emDobro ? 2 : 1);
+      return {
+        ...(term ?? {}),
+        inicioDaContagem: start,
+        diasUteis: days,
+        vencimento: addForensicBusinessDays(start, days),
+        naoConsiderado: "Feriados estaduais e municipais e suspensões do tribunal.",
+      };
+    },
+  }),
+  consultar_andamentos: tool({
+    description:
+      "Classe, assunto, vara e movimentações de um processo pelo número CNJ, no Datajud. Não traz partes nem documentos.",
+    schema: z.object({ numero: z.string().min(20).max(30) }),
+    kind: "read",
+    run: async (ctx, a) => {
+      const found = await (await datajudOf(ctx)).fetchByNumber(a.numero);
+      // Segredo de justiça não é mostrado, mesmo que a base responda.
+      const open = found.filter((item) => !item.confidentialityLevel);
+      return open.length
+        ? open.map((item) => ({
+            tribunal: item.tribunal,
+            grau: item.degree,
+            classe: item.className,
+            assuntos: item.subjects.map((s) => s.name),
+            vara: item.courtBody,
+            ajuizadoEm: item.filedAt,
+            atualizadoEm: item.lastUpdatedAt,
+            movimentacoes: item.movements
+              .slice(-80)
+              .map((m) => [m.occurredAt?.slice(0, 10), m.name, ...m.complements].join(" | ")),
+          }))
+        : "Nenhum processo público com este número no Datajud.";
+    },
+  }),
+  estatistica_processos: tool({
+    description:
+      "Estatística de uma amostra de processos no Datajud, por tribunal e assunto, classe ou vara: resultado, tempo até a decisão e varas.",
+    schema: z.object({
+      tribunal: z.string().min(3).max(10).describe("Sigla, ex.: TJPB, TRT13, TRF5"),
+      assunto: z.string().min(3).max(120).optional(),
+      classe: z.string().min(3).max(120).optional(),
+      vara: z.string().min(3).max(120).optional(),
+    }),
+    kind: "read",
+    run: async (ctx, a) => ({
+      fonte: "Datajud, CNJ",
+      filtros: a,
+      ...(await (await datajudOf(ctx)).statistics(a)),
+    }),
+  }),
+  listar_intimacoes: tool({
+    description: "Intimações captadas pela OAB cadastrada no escritório.",
+    schema: z.object({
+      busca: z.string().max(120).optional(),
+      situacao: z.enum(["new", "linked", "triaged", "dismissed"]).optional(),
+    }),
+    kind: "read",
+    run: ({ api, org }, a) =>
+      api(
+        "GET",
+        `${org}/court-communications${query({ q: a.busca, status: a.situacao, pageSize: 20 })}`,
+      ),
+  }),
+  listar_contratos: tool({
+    description: "Contratos do escritório, com situação e vencimento.",
+    schema: busca,
+    kind: "read",
+    run: ({ api, org }, a) => api("GET", `${org}/contracts${query({ q: a.busca, limit: 50 })}`),
+  }),
+  listar_funil: tool({
+    description: "Pessoas em atendimento que ainda não são clientes.",
+    schema: busca,
+    kind: "read",
+    run: ({ api, org }, a) => api("GET", `${org}/crm/leads${query({ q: a.busca, limit: 50 })}`),
+  }),
+  painel_escritorio: tool({
+    description: "Indicadores reais do escritório em um período.",
+    schema: z.object({
+      area: z.enum(["executive", "legal", "operations", "finance", "customers"]),
+      inicio: dia,
+      fim: dia,
+    }),
+    kind: "read",
+    run: ({ api, org }, a) =>
+      api(
+        "GET",
+        `${org}/analytics/dashboard${query({ tab: a.area, periodStart: `${a.inicio}T00:00:00.000Z`, periodEnd: `${a.fim}T23:59:59.999Z` })}`,
+      ),
+  }),
+} satisfies Record<string, Tool>;
+export type SpecialistTool = keyof typeof SPECIALIST_TOOLS | "mostrar_simulado";
+
+export const quizArgs = z.object({
+  titulo: z.string().min(2).max(120),
+  questoes: z
+    .array(
+      z.object({
+        enunciado: z.string().min(5).max(2_000),
+        alternativas: z.array(z.string().min(1).max(600)).min(2).max(5),
+        correta: z.number().int().min(0).max(4).describe("Posição da certa, começando em 0"),
+        explicacao: z.string().min(5).max(2_000),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+
 /** Ferramentas que o motor executa por conta própria: gerar arquivo, imagem, gráfico e abrir tela. */
 export const imageArgs = z.object({
   descricao: z.string().min(5).max(4_000),
@@ -350,13 +535,33 @@ const ENGINE: Record<string, { description: string; schema: z.ZodType }> = {
   },
 };
 
-export const STUDIO_TOOLS: StudioTool[] = Object.entries({ ...TOOLS, ...ENGINE }).map(
-  ([name, item]) => ({
-    name,
-    description: item.description,
-    parameters: z.toJSONSchema(item.schema, { io: "input", unrepresentable: "any" }) as Record<
-      string,
-      unknown
-    >,
+const describe = (tools: Record<string, { description: string; schema: z.ZodType }>) =>
+  Object.entries(tools).map(
+    ([name, item]): StudioTool => ({
+      name,
+      description: item.description,
+      parameters: z.toJSONSchema(item.schema, { io: "input", unrepresentable: "any" }) as Record<
+        string,
+        unknown
+      >,
+    }),
+  );
+
+export const STUDIO_TOOLS = describe({ ...TOOLS, ...ENGINE });
+export const studioTools = (extra: SpecialistTool[]): StudioTool[] => [
+  ...STUDIO_TOOLS,
+  ...describe({
+    ...Object.fromEntries(
+      Object.entries(SPECIALIST_TOOLS).filter(([name]) => extra.includes(name as SpecialistTool)),
+    ),
+    ...(extra.includes("mostrar_simulado")
+      ? {
+          mostrar_simulado: {
+            description:
+              "Mostra um simulado de múltipla escolha que a pessoa responde na tela, com correção na hora. Não repita as questões no texto.",
+            schema: quizArgs,
+          },
+        }
+      : {}),
   }),
-);
+];

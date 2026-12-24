@@ -6,11 +6,13 @@ import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  date,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -160,6 +162,8 @@ export const professionalServices = pgTable(
     fileMediaId: uuid("file_media_id"),
     /** Preenchido quando a administração tira o anúncio do ar. */
     hiddenReason: text("hidden_reason"),
+    /** Escolhido pelo anunciante para o destaque pago. Só aparece com o direito em dia. */
+    sponsoredAt: timestamp("sponsored_at", { withTimezone: true, mode: "date" }),
     active: boolean("active").notNull().default(true),
     ...timestamps,
   },
@@ -169,6 +173,20 @@ export const professionalServices = pgTable(
     index("professional_services_active_idx").on(table.active),
     index("professional_services_title_lower_idx").on(sql`lower(${table.title})`),
     index("professional_services_active_updated_idx").on(table.active, table.updatedAt.desc()),
+  ],
+);
+
+export const marketplaceServiceViews = pgTable(
+  "marketplace_service_views",
+  {
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => professionalServices.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    views: integer("views").notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ name: "marketplace_service_views_pk", columns: [table.serviceId, table.day] }),
   ],
 );
 

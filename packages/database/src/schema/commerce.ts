@@ -116,6 +116,36 @@ export const billingCustomers = pgTable("billing_customers", {
   ...timestamps,
 });
 
+/** Contratação sob proposta: a organização pede, a administração responde com preço e limites. */
+export const commerceProposals = pgTable(
+  "commerce_proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    requestedByUserId: uuid("requested_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    skuCode: text("sku_code").notNull(),
+    /** requested | sent | accepted | declined | cancelled */
+    status: text("status").notNull().default("requested"),
+    need: text("need").notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }),
+    interval: text("interval"),
+    limits: jsonb("limits").$type<Record<string, number>>().notNull().default({}),
+    conditions: text("conditions"),
+    validUntil: timestamp("valid_until", { withTimezone: true, mode: "date" }),
+    sentAt: timestamp("sent_at", { withTimezone: true, mode: "date" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true, mode: "date" }),
+    ...timestamps,
+  },
+  (table) => [
+    index("commerce_proposals_org_idx").on(table.organizationId, table.status),
+    index("commerce_proposals_status_idx").on(table.status, table.createdAt),
+  ],
+);
+
 export const commerceOrders = pgTable(
   "commerce_orders",
   {

@@ -15,6 +15,7 @@ export type CatalogItem = {
   city: string | null;
   state: string | null;
   imageMediaId: string | null;
+  sponsored: boolean;
   category: { id: string; name: string };
   professional: {
     professionalName: string | null;
@@ -167,10 +168,13 @@ export type SellerService = {
   hasFile: boolean;
   active: boolean;
   hiddenReason: string | null;
+  sponsored: boolean;
 };
 export type Seller = {
   status: string;
   verified: boolean;
+  pro: boolean;
+  sponsoredSlots: number;
   headline: string;
   description: string;
   services: SellerService[];
@@ -237,6 +241,13 @@ export const market = {
   act: (id: string, body: OrderActionInput) =>
     api<Order>(`${root}/orders/${id}/actions`, "POST", body),
   seller: () => api<Seller>(`${root}/seller`),
+  sponsor: (id: string, on: boolean) =>
+    api<Seller>(`${root}/seller/sponsored/${id}`, "PUT", { on }),
+  performance: () =>
+    api<{
+      days: number;
+      items: Array<{ id: string; title: string; views: number; favorites: number; quotes: number }>;
+    }>(`${root}/seller/performance`),
   saveSeller: (body: Record<string, unknown>) => api<Seller>(`${root}/seller`, "PUT", body),
   saveService: (org: string, body: Record<string, unknown>, id?: string) =>
     api<{ service: { id: string } }>(

@@ -9,6 +9,7 @@ import {
   PageHeader,
 } from "@verasjuris/ui";
 import { useEffect, useState } from "react";
+import { ModuleGrid } from "../../components/store/module-grid";
 import { BillingToggle, PlanGrid, type Billing } from "../../components/store/plan-grid";
 import { hubError, isApiFailure, money } from "../../lib/integration-hub";
 import { store, type PublicStore } from "../../lib/store";
@@ -24,6 +25,9 @@ export default function PublicPlansPage() {
     });
   }, []);
   const plans = data?.products.filter((item) => item.type === "plan") ?? [];
+  const modules = data?.products.filter((item) => item.type === "ai_module") ?? [];
+  const extras =
+    data?.products.filter((item) => ["addon", "marketplace_fee"].includes(item.type)) ?? [];
   const credits = data?.products.filter((item) => item.type === "ai_credit_pack") ?? [];
   return (
     <main className="vj-page" id="conteudo">
@@ -50,7 +54,7 @@ export default function PublicPlansPage() {
               billing={billing}
               action={(plan) =>
                 plan.proposal ? (
-                  <ButtonLink href="/institucional/contato" variant="secondary">
+                  <ButtonLink href={`/app/assinatura?plano=${plan.sku}`} variant="secondary">
                     Pedir proposta
                   </ButtonLink>
                 ) : plan.free ? (
@@ -64,6 +68,42 @@ export default function PublicPlansPage() {
                 )
               }
             />
+            <section className="vj-hub-group" aria-labelledby="especialistas">
+              <h2 id="especialistas">Especialistas de IA</h2>
+              <p>Some ao seu plano só os que você usa. Funcionam também no plano grátis.</p>
+              <ModuleGrid
+                products={modules}
+                action={(item) =>
+                  item.canBuy ? (
+                    <ButtonLink href={`/app/assinatura?plano=${item.sku}`} variant="secondary">
+                      Assinar
+                    </ButtonLink>
+                  ) : (
+                    <span className="vj-state vj-state-neutral">Vendas fechadas</span>
+                  )
+                }
+              />
+            </section>
+            {extras.length > 0 ? (
+              <section className="vj-hub-group" aria-labelledby="adicionais">
+                <h2 id="adicionais">Adicionais</h2>
+                <ul className="vj-rows">
+                  {extras.map((item) => (
+                    <li key={item.sku}>
+                      <div>
+                        <strong>{item.name}</strong>
+                        <p>{item.description}</p>
+                      </div>
+                      <span>
+                        {item.proposal
+                          ? "Sob proposta"
+                          : `${money(item.monthlyCents ?? 0)} por mês`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {credits.length > 0 ? (
               <section className="vj-hub-group" aria-labelledby="creditos">
                 <h2 id="creditos">Créditos avulsos de IA</h2>

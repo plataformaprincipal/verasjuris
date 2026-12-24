@@ -29,8 +29,20 @@ const LIMITS: Record<string, string> = {
   "processes.monitored": "Monitoramentos",
   "storage.gb": "Armazenamento (GB)",
   "ai.credits_monthly": "Créditos de IA por mês",
+  "marketplace.sponsored": "Anúncios em destaque",
   "ai.light_ops_monthly": "Créditos de IA por mês",
 };
+
+const SITUATION = (item: AdminProduct) =>
+  !item.active
+    ? { tone: "neutral", text: "Oculto" }
+    : item.status !== "homologated"
+      ? { tone: "neutral", text: "Em breve" }
+      : item.proposal
+        ? { tone: "success", text: "Sob proposta" }
+        : (item.monthlyCents ?? item.oneTimeCents) === 0
+          ? { tone: "success", text: "Grátis, ativo" }
+          : { tone: "success", text: "À venda" };
 
 export default function AdminProductsPage() {
   const [items, setItems] = useState<AdminProduct[] | null>(null);
@@ -71,14 +83,8 @@ export default function AdminProductsPage() {
                 <summary>
                   {item.name}: {money(item.monthlyCents ?? item.oneTimeCents ?? 0)}
                   {item.monthlyCents !== null ? " por mês" : ""}{" "}
-                  <span
-                    className={`vj-state vj-state-${item.active && item.status === "homologated" ? "success" : "neutral"}`}
-                  >
-                    {!item.active
-                      ? "Oculto"
-                      : item.status === "homologated"
-                        ? "À venda"
-                        : "Em breve"}
+                  <span className={`vj-state vj-state-${SITUATION(item).tone}`}>
+                    {SITUATION(item).text}
                   </span>
                 </summary>
                 <ProductForm item={item} onSaved={setItems} />

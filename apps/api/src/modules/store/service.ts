@@ -9,6 +9,7 @@ import {
   aiCreditWallets,
   billingCustomers,
   commerceOrderItems,
+  commerceProposals,
   commerceOrders,
   commerceSubscriptions,
   monetizationProducts,
@@ -27,13 +28,14 @@ import {
   isValidCnpj,
   type StoreOrderInput,
 } from "@verasjuris/validation";
-import { and, desc, eq, gt, inArray, isNotNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { authorize } from "../ai/shared.js";
 import type { RequestMeta } from "../auth/service.js";
 import { ensureCommercialCatalogSeeded } from "../commerce/catalog-sync.js";
 import { dispatchTransactionalEmail } from "../email/dispatch.js";
 import { commercialSettings } from "../platform-admin/settings.js";
 import { addDays, revokeOrder, type fulfillOrder } from "./fulfillment.js";
+import { listMyProposals, payableProposal } from "./proposals.js";
 import { planUsage } from "./quota.js";
 import { salesStatus } from "./sales.js";
 
@@ -196,7 +198,7 @@ const liveSubscriptions = (db: AppDatabase, organizationId: string) =>
 
 export async function myStore(deps: StoreDeps, account: SessionAccount, organizationId: string) {
   canBuy(account, organizationId);
-  const [store, user, customer, live, orders, wallet, names, usage] = await Promise.all([
+  const [store, user, customer, live, orders, wallet, names, usage, proposals] = await Promise.all([
     publicStore(deps),
     deps.db.query.profiles.findFirst({
       where: eq(profiles.userId, account.user.id),
@@ -216,6 +218,7 @@ export async function myStore(deps: StoreDeps, account: SessionAccount, organiza
     }),
     loadProducts(deps.db),
     planUsage(deps.db, organizationId),
+    listMyProposals(deps.db, organizationId),
   ]);
   const nameOf = new Map(names.map((item) => [item.key, item.name]));
   return {
@@ -238,6 +241,7 @@ export async function myStore(deps: StoreDeps, account: SessionAccount, organiza
       cancelAtPeriodEnd: item.cancelAtPeriodEnd,
     })),
     usage,
+    proposals,
     creditBalance: wallet?.balanceCredits ?? 0,
     orders: await orderRows(deps.db, orders),
   };
@@ -330,7 +334,10 @@ export async function createOrder(
   const settings = await commercialSettings(db);
   const [product] = await loadProducts(db, input.sku);
   const view = product ? productView(product, true) : null;
-  if (!product || !view?.canBuy) {
+  const proposal = input.proposalId
+    ? await payableProposal(db, organizationId, input.proposalId, input.sku)
+    : null;
+  if (!product || !view || (view.proposal ? !proposal : !view.canBuy)) {
     throw new AppError("CONFLICT", "Este item não está à venda no momento. Nada foi cobrado.");
   }
   const type = product.commercialType ?? "";
@@ -338,9 +345,13 @@ export async function createOrder(
   if (recurring === (input.interval === "one_time")) {
     throw new AppError("VALIDATION_ERROR", "Período inválido para este item.");
   }
-  const unit = activePrice(product, input.interval);
+  if (proposal && proposal.interval !== input.interval) {
+    throw new AppError("VALIDATION_ERROR", "O período não é o da proposta.");
+  }
+  const unit = proposal ? proposal.amountCents : activePrice(product, input.interval);
   if (!unit) throw new AppError("VALIDATION_ERROR", "Este item não tem preço para o período.");
-  const quantity = type === "plan" || type === "ai_module" ? 1 : input.quantity;
+  const countable = !proposal && (type === "addon" || type === "ai_credit_pack");
+  const quantity = countable ? input.quantity : 1;
   const totalCents = unit * quantity;
   if (input.paymentMethod === "boleto" && !settings.boletoEnabled) {
     throw new AppError("VALIDATION_ERROR", "Escolha Pix ou cartão.");
@@ -368,7 +379,8 @@ export async function createOrder(
     current.skuCode === input.sku &&
     current.interval === input.interval &&
     !current.cancelAtPeriodEnd &&
-    current.status === "active"
+    current.status === "active" &&
+    !proposal
   ) {
     throw new AppError("CONFLICT", "Você já assina este plano.");
   }
@@ -418,7 +430,12 @@ export async function createOrder(
       unitAmountCents: unit,
       lineTotalCents: totalCents,
       creditsGranted: view.credits,
-      metadataJson: { name: product.name, interval: input.interval },
+      metadataJson: {
+        name: product.name,
+        interval: input.interval,
+        // Limites combinados: seguem com a assinatura em cada renovação.
+        ...(proposal ? { proposalId: proposal.id, limits: proposal.limits } : {}),
+      },
     });
     const [intent] = await tx
       .insert(paymentIntents)
@@ -744,6 +761,23 @@ export async function onOrderPaid(
 ): Promise<void> {
   const { db, asaas } = deps;
   const { order, subscription } = done;
+  await db
+    .update(commerceProposals)
+    .set({ status: "accepted", decidedAt: new Date(), updatedAt: new Date() })
+    .where(
+      and(
+        eq(commerceProposals.status, "sent"),
+        inArray(
+          commerceProposals.id,
+          db
+            .select({
+              id: sql<string>`(${commerceOrderItems.metadataJson} ->> 'proposalId')::uuid`,
+            })
+            .from(commerceOrderItems)
+            .where(eq(commerceOrderItems.orderId, order.id)),
+        ),
+      ),
+    );
   if (asaas && subscription && order.metadataJson.renewal !== true) {
     if (subscription.replacesSubscriptionId) {
       const old = await db.query.commerceSubscriptions.findFirst({

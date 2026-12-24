@@ -586,6 +586,7 @@ export async function buildApp(options: BuildAppOptions) {
     const apiKey = await nativePlatformToken(hubContext, "datajud");
     return apiKey ? new DatajudProvider({ apiKey }) : (options.datajudProvider ?? null);
   };
+  deps.datajud = datajud;
   const inpiProvider = options.inpiProvider ?? new InpiRpiProvider();
   registerCronRoutes(app, {
     db: options.db,

@@ -829,7 +829,9 @@ export {
   isValidCnjNumber,
   parseDatajudHit,
   parseDatajudTimestamp,
+  summarizeDatajud,
   type DatajudMovement,
+  type DatajudStatistics,
   type DatajudProcess,
   type DatajudProviderOptions,
 } from "./datajud-provider.js";

@@ -2181,6 +2181,14 @@ export async function searchMarketplaceCatalog(
       sql`case when ${professionalServices.title} ilike ${prefix} then 0 when ${professionalServices.title} ilike ${qPattern} then 1 else 2 end`,
     );
   }
+  // Destaque pago só na ordem padrão, fora da advocacia e com o direito em dia.
+  const sponsoredExpr = sql<boolean>`(${professionalServices.sponsoredAt} is not null and not ${marketplaceServiceCategories.regulated} and exists (
+    select 1 from organization_members m
+    join organization_commercial_grants g on g.organization_id = m.organization_id
+    where m.user_id = ${professionalServices.professionalProfileId} and m.status = 'active'
+      and g.feature_key = 'marketplace.sponsored' and g.status = 'active' and g.active
+      and (g.expires_at is null or g.expires_at > now())))`;
+  if (sort === "relevance") orderBy.unshift(sql`${sponsoredExpr} desc`);
   orderBy.push(desc(professionalServices.updatedAt), asc(professionalServices.id));
 
   const [countRow] = await db
@@ -2211,6 +2219,7 @@ export async function searchMarketplaceCatalog(
       inPersonAvailable: lawyerProfiles.inPersonAvailable,
       averageRating: ratingExpr,
       reviewCount: reviewCountExpr,
+      sponsored: sponsoredExpr,
     })
     .from(professionalServices)
     .innerJoin(
@@ -2229,6 +2238,7 @@ export async function searchMarketplaceCatalog(
   return {
     items: rows.map((r) => ({
       ...serializeService(r.service),
+      sponsored: r.sponsored,
       ...(hiddenPrice(r.regulated)
         ? {
             priceHidden: true,

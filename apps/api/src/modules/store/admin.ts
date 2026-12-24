@@ -250,6 +250,7 @@ export async function listProducts(deps: StoreAdminDeps, account: SessionAccount
         description: row.description ?? "",
         active: row.active,
         status: row.homologationStatus,
+        proposal: row.metadataJson.requiresProposal === true,
         monthlyCents: monthly,
         yearlyCents: activePrice(row, "yearly"),
         oneTimeCents: activePrice(row, "one_time"),

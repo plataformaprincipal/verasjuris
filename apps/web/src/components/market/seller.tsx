@@ -109,7 +109,17 @@ export function SellerPanel({ orgId }: { orgId: string }) {
         </div>
       </form>
 
+      <Performance pro={data.pro} />
+
       <h2 className="vj-section-title">Meus anúncios</h2>
+      <p className="vj-meta">
+        {data.sponsoredSlots > 0
+          ? `Destaques em uso: ${data.services.filter((item) => item.sponsored).length} de ${data.sponsoredSlots}. Serviço de advocacia não entra no destaque.`
+          : "Quer aparecer primeiro? "}
+        {data.sponsoredSlots > 0 ? null : (
+          <a href="/app/assinatura?plano=ADDON_SPONSORED">Conheça o destaque patrocinado</a>
+        )}
+      </p>
       {editing ? (
         <ServiceForm
           key={editing === "new" ? "new" : editing.id}
@@ -154,6 +164,23 @@ export function SellerPanel({ orgId }: { orgId: string }) {
                 {item.active ? "Pausar" : "Publicar"}
               </Button>
             )}
+            {data.sponsoredSlots > 0 &&
+            !categories.find((category) => category.id === item.categoryId)?.regulated ? (
+              <Button
+                variant="ghost"
+                aria-pressed={item.sponsored}
+                onClick={async () => {
+                  const res = await market.sponsor(item.id, !item.sponsored);
+                  if (isApiFailure(res)) setError(hubError(res));
+                  else {
+                    setError(null);
+                    setData(res);
+                  }
+                }}
+              >
+                {item.sponsored ? "Tirar destaque" : "Destacar"}
+              </Button>
+            ) : null}
             {item.active && !item.hiddenReason ? (
               <a href={`/marketplace-juridico/${item.id}`}>Ver no site</a>
             ) : null}
@@ -161,6 +188,54 @@ export function SellerPanel({ orgId }: { orgId: string }) {
         </article>
       ))}
     </div>
+  );
+}
+
+function Performance({ pro }: { pro: boolean }) {
+  const [data, setData] = useState<Extract<
+    Awaited<ReturnType<typeof market.performance>>,
+    { days: number }
+  > | null>(null);
+  useEffect(() => {
+    if (pro) void market.performance().then((res) => !isApiFailure(res) && setData(res));
+  }, [pro]);
+  if (!pro) {
+    return (
+      <p>
+        Veja visitas e pedidos de cada anúncio com o{" "}
+        <a href="/app/assinatura?plano=ADDON_MARKETPLACE_PRO">Marketplace Profissional</a>.
+      </p>
+    );
+  }
+  if (!data) return <LoadingState label="Carregando desempenho" />;
+  return (
+    <section className="vj-stack" aria-labelledby="desempenho">
+      <h2 id="desempenho" className="vj-section-title">
+        Últimos {data.days} dias
+      </h2>
+      <div className="vj-table-wrap">
+        <table className="vj-table">
+          <thead>
+            <tr>
+              <th scope="col">Anúncio</th>
+              <th scope="col">Visitas</th>
+              <th scope="col">Favoritos (total)</th>
+              <th scope="col">Pedidos de orçamento</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((item) => (
+              <tr key={item.id}>
+                <th scope="row">{item.title}</th>
+                <td>{item.views}</td>
+                <td>{item.favorites}</td>
+                <td>{item.quotes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 

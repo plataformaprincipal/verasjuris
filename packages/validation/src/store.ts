@@ -30,9 +30,43 @@ export const storeOrderSchema = z.object({
     })
     .default(""),
   acceptTerms: z.literal(true, "Aceite as condições para continuar."),
+  /** Contratação por proposta: o preço e os limites vêm dela. */
+  proposalId: z.uuid().optional(),
   idempotencyKey: z.string().trim().min(8).max(120),
 });
 export type StoreOrderInput = z.infer<typeof storeOrderSchema>;
+
+export const requestProposalSchema = z.object({
+  sku: z
+    .string()
+    .trim()
+    .regex(/^[A-Z0-9_]{2,80}$/, "Produto inválido."),
+  need: z.string().trim().min(20, "Conte um pouco mais do que você precisa.").max(4_000),
+});
+export type RequestProposalInput = z.infer<typeof requestProposalSchema>;
+
+/** Limites que o Admin combina em cada proposta. */
+export const PROPOSAL_LIMITS = {
+  seats: "Usuários",
+  "processes.active": "Processos",
+  "processes.monitored": "Monitoramentos",
+  "storage.gb": "Armazenamento (GB)",
+  "ai.credits_monthly": "Créditos de IA por mês",
+} as const;
+
+export const sendProposalSchema = z.object({
+  amountCents: z.number().int().min(500, "O valor mínimo é R$ 5,00.").max(100_000_000),
+  interval: z.enum(["monthly", "yearly"]),
+  limits: z
+    .partialRecord(
+      z.enum(Object.keys(PROPOSAL_LIMITS) as [keyof typeof PROPOSAL_LIMITS]),
+      z.number().int().min(0).max(10_000_000),
+    )
+    .default({}),
+  conditions: z.string().trim().min(10, "Escreva o que está incluído.").max(6_000),
+  validDays: z.number().int().min(1).max(90).default(15),
+});
+export type SendProposalInput = z.infer<typeof sendProposalSchema>;
 
 const cents = z.number().int().min(0).max(100_000_000);
 

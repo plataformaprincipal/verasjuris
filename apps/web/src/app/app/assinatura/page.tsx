@@ -11,6 +11,8 @@ import {
 } from "@verasjuris/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Checkout, PayOrder } from "../../../components/store/checkout";
+import { ModuleGrid } from "../../../components/store/module-grid";
+import { ProposalList, ProposalRequest } from "../../../components/store/proposals";
 import { BillingToggle, PlanGrid, type Billing } from "../../../components/store/plan-grid";
 import { hubError, isApiFailure, money } from "../../../lib/integration-hub";
 import {
@@ -18,6 +20,7 @@ import {
   ORDER_STATUS,
   store,
   type MyStore,
+  type Proposal,
   type StoreOrder,
   type StoreProduct,
 } from "../../../lib/store";
@@ -32,6 +35,8 @@ export default function SubscriptionPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [billing, setBilling] = useState<Billing>("monthly");
   const [buying, setBuying] = useState<StoreProduct | null>(null);
+  const [asking, setAsking] = useState<StoreProduct | null>(null);
+  const [accepting, setAccepting] = useState<Proposal | null>(null);
   const [paying, setPaying] = useState<StoreOrder | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const orgId = org.orgId;
@@ -51,10 +56,12 @@ export default function SubscriptionPage() {
     const wanted = new URLSearchParams(window.location.search).get("plano");
     const product = data.products.find((item) => item.sku === wanted);
     if (product?.canBuy) setBuying(product);
+    else if (product?.proposal) setAsking(product);
   }, [data]);
 
   const onPaid = useCallback(() => {
     setBuying(null);
+    setAccepting(null);
     setPaying(null);
     setNotice("Pagamento confirmado. O acesso já está liberado.");
     void load();
@@ -85,7 +92,14 @@ export default function SubscriptionPage() {
   }
   const current = data.subscriptions.find((item) => item.type === "plan") ?? null;
   const plans = data.products.filter((item) => item.type === "plan" && !item.proposal);
-  const extras = data.products.filter((item) => item.type !== "plan" && item.available);
+  const proposals = data.products.filter((item) => item.proposal);
+  const modules = data.products.filter((item) => item.type === "ai_module");
+  const owned = new Set(
+    data.subscriptions.filter((item) => !item.cancelAtPeriodEnd).map((item) => item.sku),
+  );
+  const extras = data.products.filter(
+    (item) => item.type !== "plan" && item.type !== "ai_module" && item.available,
+  );
   const buy = (product: StoreProduct) =>
     product.free ? null : (
       <Button
@@ -114,14 +128,27 @@ export default function SubscriptionPage() {
           Por enquanto, use o plano gratuito. Nada é cobrado.
         </Alert>
       ) : null}
-      {buying ? (
+      {asking ? (
+        <ProposalRequest
+          orgId={orgId}
+          product={asking}
+          onClose={() => setAsking(null)}
+          onDone={() => {
+            setAsking(null);
+            setNotice("Pedido enviado. A proposta chega no seu e-mail e aparece aqui.");
+            void load();
+          }}
+        />
+      ) : buying ? (
         <Checkout
           orgId={orgId}
           data={data}
           product={buying}
           billing={billing}
+          proposal={accepting}
           onClose={() => {
             setBuying(null);
+            setAccepting(null);
             void load();
           }}
           onPaid={onPaid}
@@ -159,6 +186,16 @@ export default function SubscriptionPage() {
               Créditos avulsos de IA: <strong>{data.creditBalance.toLocaleString("pt-BR")}</strong>
             </p>
           </section>
+
+          <ProposalList
+            orgId={orgId}
+            items={data.proposals}
+            onChange={() => void load()}
+            onAccept={(proposal) => {
+              setAccepting(proposal);
+              setBuying(data.products.find((item) => item.sku === proposal.sku) ?? null);
+            }}
+          />
 
           {data.subscriptions.length > 0 ? (
             <section className="vj-card vj-stack" aria-labelledby="ativas">
@@ -215,11 +252,48 @@ export default function SubscriptionPage() {
               }
               action={buy}
             />
-            <p>
-              Equipe maior, associação ou governo?{" "}
-              <a href="/institucional/contato">Peça uma proposta</a>.
-            </p>
           </section>
+
+          <section className="vj-hub-group" aria-labelledby="sob-medida">
+            <h2 id="sob-medida">Sob medida</h2>
+            <PlanGrid
+              products={proposals}
+              billing="monthly"
+              action={(product) => (
+                <Button variant="secondary" onClick={() => setAsking(product)}>
+                  Pedir proposta
+                </Button>
+              )}
+            />
+          </section>
+
+          <details className="vj-hub-group" id="especialistas">
+            <summary>
+              <strong>Especialistas de IA</strong>, a partir de{" "}
+              {money(Math.min(...modules.map((item) => item.monthlyCents ?? Infinity)))} por mês
+            </summary>
+            <ModuleGrid
+              products={modules}
+              action={(product) =>
+                owned.has(product.sku) ? (
+                  <a
+                    className="vj-button vj-button-primary"
+                    href={`/app/juris-one?especialista=${product.sku}`}
+                  >
+                    Usar agora
+                  </a>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={!product.canBuy}
+                    onClick={() => setBuying(product)}
+                  >
+                    Assinar
+                  </Button>
+                )
+              }
+            />
+          </details>
 
           {extras.length > 0 ? (
             <section className="vj-hub-group" aria-labelledby="extras">
@@ -237,10 +311,10 @@ export default function SubscriptionPage() {
                     <div className="vj-plan-action">
                       <Button
                         variant="secondary"
-                        disabled={!item.canBuy}
+                        disabled={!item.canBuy || owned.has(item.sku)}
                         onClick={() => setBuying(item)}
                       >
-                        Comprar
+                        {owned.has(item.sku) ? "Ativo" : "Comprar"}
                       </Button>
                     </div>
                   </article>

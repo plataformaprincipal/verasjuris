@@ -18,6 +18,15 @@ export type AssistantChart = {
   series: Array<{ nome: string; valores: number[] }>;
   unidade?: string;
 };
+export type AssistantQuiz = {
+  titulo: string;
+  questoes: Array<{
+    enunciado: string;
+    alternativas: string[];
+    correta: number;
+    explicacao: string;
+  }>;
+};
 export type ChatMessage = {
   id: string;
   role: "user" | "assistant";
@@ -26,6 +35,7 @@ export type ChatMessage = {
   attachments: Array<{ id: string; name: string }>;
   files: Array<{ documentId: string; name: string; format: string }>;
   charts: AssistantChart[];
+  quizzes: AssistantQuiz[];
   links: Array<{ href: string; label: string }>;
   sources: Array<{ title: string; url: string }>;
   actions: AssistantAction[];
@@ -35,12 +45,15 @@ export type Conversation = {
   title: string;
   projectId: string | null;
   favorite: boolean;
+  specialist: string | null;
   updatedAt: string;
 };
 export type Project = { id: string; name: string; instructions: string };
 export type Credits = { monthly: number; monthlyLeft: number; extra: number };
 export type AssistantOverview = {
   available: boolean;
+  /** Especialistas contratados. */
+  modules: string[];
   advancedAllowed: boolean;
   prices: Record<string, number>;
   credits: Credits;

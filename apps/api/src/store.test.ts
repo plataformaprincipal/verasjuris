@@ -1,14 +1,12 @@
 import { AsaasCommerce, AsaasPaymentProvider } from "@verasjuris/ai";
 import {
   commerceSubscriptions,
-  monetizationProducts,
   organizationCommercialGrants,
   platformStaff,
   seedReferenceData,
 } from "@verasjuris/database";
 import { createTestDatabase } from "@verasjuris/database/testing";
 import { MemoryEmailProvider } from "@verasjuris/email";
-import { inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
@@ -69,18 +67,6 @@ describe("loja da plataforma", () => {
     database = await started;
     await seedReferenceData(database.db);
     await syncCommercialCatalog(database.db);
-    await database.db
-      .update(monetizationProducts)
-      .set({ homologationStatus: "homologated" })
-      .where(
-        inArray(monetizationProducts.key, [
-          "PLAN_PRO_INDIVIDUAL",
-          "PLAN_ESSENCIAL",
-          "ADDON_STORAGE_100GB",
-          "CREDITS_100",
-          "CREDITS_500",
-        ]),
-      );
     app = await buildApp({
       db: database.db,
       logger: false,
@@ -291,6 +277,110 @@ describe("loja da plataforma", () => {
     expect((await mine()).subscriptions.find((i: Json) => i.type === "plan").amountCents).toBe(
       34_990,
     );
+  });
+
+  it("tudo o que está na loja é comprado, pago, cancelado e devolvido", async () => {
+    const { products } = (await call(app, "GET", "/v1/store")).json<Json>();
+    const pending = products.filter((i: Json) => !i.free && !i.proposal && !i.canBuy);
+    expect(pending.map((i: Json) => i.sku)).toEqual([]);
+    const items = products.filter((i: Json) => ["ai_module", "marketplace_fee"].includes(i.type));
+    expect(items).toHaveLength(26);
+    const before = (await feature("ai.credits_monthly"))!;
+    for (const item of [
+      ...items,
+      ...products.filter((i: Json) => ["ADDON_SUPPORT_PREMIUM", "ADDON_USER"].includes(i.sku)),
+    ]) {
+      // A quantidade é ignorada em módulo: não existe metade nem dobro de um especialista.
+      const { status, body } = await buy({ sku: item.sku, quantity: 1 });
+      expect(status, item.sku).toBe(201);
+      expect(body.totalCents).toBe(item.monthlyCents);
+      await notify("PAYMENT_RECEIVED", { ...lastCharge(), status: "RECEIVED" });
+      const live = (await mine()).subscriptions.find((i: Json) => i.sku === item.sku);
+      expect(live, item.sku).toMatchObject({ status: "active", cancelAtPeriodEnd: false });
+      expect((await buy({ sku: item.sku })).status, item.sku).toBe(409);
+      const own = item.limits.find((limit: Json) => limit.key !== "ai.credits_monthly");
+      expect(await feature(own.key), item.sku).toBeGreaterThan(0);
+
+      await call(app, "POST", store(`/subscriptions/${live.id}/cancel`), {}, s.ownerA);
+      expect(await feature(own.key), item.sku).toBeGreaterThan(0);
+      const back = await call(app, "POST", store(`/orders/${body.id}/withdraw`), {}, s.ownerA);
+      expect(back.statusCode, item.sku).toBe(200);
+      expect((await mine()).subscriptions.some((i: Json) => i.sku === item.sku)).toBe(false);
+    }
+    expect(await feature("ai.credits_monthly")).toBe(before);
+  }, 120_000);
+
+  it("especialista soma créditos ao plano e renova sem dobrar", async () => {
+    const before = (await feature("ai.credits_monthly"))!;
+    await buy({ sku: "AI_PRAZOS" });
+    await notify("PAYMENT_RECEIVED", { ...lastCharge(), status: "RECEIVED" });
+    expect(await feature("ai.credits_monthly")).toBe(before + 250);
+    const row = (await database.db.select().from(commerceSubscriptions)).findLast(
+      (item) => item.skuCode === "AI_PRAZOS" && item.status === "active",
+    )!;
+    await notify("PAYMENT_RECEIVED", {
+      id: "pay_renova_modulo",
+      subscription: row.externalSubscriptionId,
+      value: 49.9,
+      status: "RECEIVED",
+    });
+    expect(await feature("ai.credits_monthly")).toBe(before + 250);
+    const after = (await database.db.select().from(commerceSubscriptions)).find(
+      (item) => item.id === row.id,
+    )!;
+    expect(after.currentPeriodEnd!.getTime()).toBeGreaterThan(row.currentPeriodEnd!.getTime());
+  });
+
+  it("proposta: pedido, preço do Admin, pagamento, limites combinados e renovação", async () => {
+    const sku = "PLAN_EMPRESARIAL";
+    expect((await buy({ sku })).status).toBe(409);
+    const asked = await call(
+      app,
+      "POST",
+      store("/proposals"),
+      { sku, need: "Somos 30 pessoas no jurídico e 900 processos." },
+      s.ownerA,
+    );
+    expect(asked.statusCode, asked.body).toBe(201);
+    const { id } = asked.json<Json>().items[0];
+    expect((await buy({ sku, proposalId: id })).status).toBe(409);
+    expect(
+      (await call(app, "GET", "/v1/platform/finance/proposals", undefined, s.ownerA)).statusCode,
+    ).toBe(403);
+    const sent = await admin("POST", `/proposals/${id}/send`, {
+      amountCents: 300_000,
+      interval: "monthly",
+      limits: { seats: 30, "processes.active": 900, "ai.credits_monthly": 9_000 },
+      conditions: "Trinta usuários e implantação em 15 dias.",
+      validDays: 10,
+    });
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(email.outbox.some((m) => m.subject.startsWith("Sua proposta chegou"))).toBe(true);
+    expect((await buy({ sku, proposalId: id, interval: "yearly" })).status).toBe(400);
+    // Nem outra organização nem outro produto usam a proposta.
+    expect((await buy({ sku: "PLAN_CORPORATIVO", proposalId: id })).status).toBe(409);
+
+    const { status, body } = await buy({ sku, proposalId: id });
+    expect(status).toBe(201);
+    expect(body.totalCents).toBe(300_000);
+    await notify("PAYMENT_RECEIVED", { ...lastCharge(), status: "RECEIVED" });
+    expect(await feature("processes.active")).toBe(900);
+    expect(await feature("clients.active")).toBeNull();
+    const now = await mine();
+    expect(now.proposals[0].status).toBe("accepted");
+    expect(now.subscriptions.filter((i: Json) => i.type === "plan")).toHaveLength(1);
+    const row = (await database.db.select().from(commerceSubscriptions)).find(
+      (item) => item.skuCode === sku,
+    )!;
+    await database.db.update(organizationCommercialGrants).set({ active: false });
+    await notify("PAYMENT_RECEIVED", {
+      id: "pay_renova_proposta",
+      subscription: row.externalSubscriptionId,
+      value: 3_000,
+      status: "RECEIVED",
+    });
+    expect(await feature("processes.active")).toBe(900);
+    expect((await buy({ sku, proposalId: id })).status).toBe(409);
   });
 
   it("outra organização não vê nem cancela a assinatura", async () => {
