@@ -204,6 +204,7 @@ import {
   nativePlatformToken,
   type HubOptions,
 } from "./modules/integration-hub/context.js";
+import { registerAssistedRoutes } from "./modules/assisted/routes.js";
 import { registerIntegrationHubRoutes } from "./modules/integration-hub/routes.js";
 import { registerSecurityRoutes } from "./modules/security/routes.js";
 import { registerPrivacyRoutes } from "./modules/privacy/routes.js";
@@ -625,6 +626,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerWorkflowRoutes(v1, deps);
       await registerIntegrationRoutes(v1, deps);
       await registerIntegrationHubRoutes(v1, deps, hubOptions);
+      await registerAssistedRoutes(v1, deps, hubContext);
       await registerCourtCommunicationRoutes(v1, deps, {
         djen,
         datajud,
