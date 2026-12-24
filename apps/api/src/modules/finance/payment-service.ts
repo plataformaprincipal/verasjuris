@@ -34,10 +34,15 @@ import { AppError } from "@verasjuris/types";
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { authorize, iso } from "../ai/shared.js";
+import {
+  applyStoreEvent,
+  fulfillOrder,
+  intentForStoreEvent,
+  revokeOrder,
+} from "../store/fulfillment.js";
 import type { RequestMeta } from "../auth/service.js";
 import { requireDocumentInOrg } from "../documents/service.js";
 import { dispatchTransactionalEmail } from "../email/dispatch.js";
-import { fulfillCommerceOrderOnPayment } from "../commerce/fulfillment-service.js";
 import {
   ensureOabMarketplaceSplitRules,
   MARKETPLACE_SPLIT_PRODUCT_TYPE,
@@ -153,11 +158,14 @@ function isVerifyResult(
   return typeof value === "object" && value !== null && "valid" in value;
 }
 
+type OnOrderPaid = (done: NonNullable<Awaited<ReturnType<typeof fulfillOrder>>>) => Promise<void>;
+
 export class PaymentService {
   private readonly ledger: LedgerPostingService;
   private readonly billing: BillingService;
   private readonly email: EmailProvider | null;
   private readonly webOrigin: string;
+  private readonly onOrderPaid: OnOrderPaid | null;
 
   constructor(
     private readonly db: AppDatabase,
@@ -166,11 +174,13 @@ export class PaymentService {
     options?: {
       email?: EmailProvider;
       webOrigin?: string;
+      onOrderPaid?: OnOrderPaid;
     },
   ) {
     this.ledger = new LedgerPostingService(db);
     this.billing = new BillingService(db, paymentProvider, billingProvider);
     this.email = options?.email ?? null;
+    this.onOrderPaid = options?.onOrderPaid ?? null;
     this.webOrigin = options?.webOrigin ?? "https://app.verasjuris.com.br";
   }
 
@@ -585,6 +595,18 @@ export class PaymentService {
       );
     }
 
+    // Fora do "primeira vez": se a liberação falhar, o próximo aviso do provedor tenta de novo.
+    const paidIntent = await this.db.query.paymentIntents.findFirst({
+      where: eq(paymentIntents.id, result.payment.paymentIntentId),
+    });
+    if (paidIntent?.referenceType === "commerce_order" && paidIntent.referenceId) {
+      const done = await fulfillOrder(this.db, {
+        orderId: paidIntent.referenceId,
+        paymentIntentId: paidIntent.id,
+      });
+      if (done?.first) await this.onOrderPaid?.(done);
+    }
+
     if (!result.alreadyConfirmed) {
       const intent = await this.db.query.paymentIntents.findFirst({
         where: eq(paymentIntents.id, result.payment.paymentIntentId),
@@ -657,22 +679,6 @@ export class PaymentService {
       }
 
       if (
-        intent?.referenceType === "commerce_order" &&
-        intent.referenceId &&
-        intent.organizationId
-      ) {
-        try {
-          await fulfillCommerceOrderOnPayment(this.db, {
-            organizationId: intent.organizationId,
-            orderId: intent.referenceId,
-            paymentIntentId: intent.id,
-          });
-        } catch {
-          // Fulfillment falhou — pagamento permanece confirmado; retry via reprocessamento.
-        }
-      }
-
-      if (
         intent?.referenceType === "commerce_service_milestone" &&
         intent.referenceId &&
         intent.organizationId
@@ -706,6 +712,29 @@ export class PaymentService {
     actorUserId?: string | null;
     meta?: RequestMeta;
   }) {
+    const failure = {
+      status: "failed" as const,
+      failedAt: new Date(),
+      failureCode: input.failureCode ?? null,
+    };
+    // Vencer e ser recusado de novo é o mesmo pagamento: atualiza em vez de duplicar.
+    const known = input.externalPaymentId
+      ? await this.db.query.payments.findFirst({
+          where: and(
+            eq(payments.providerKey, input.providerKey),
+            eq(payments.externalPaymentId, input.externalPaymentId),
+          ),
+        })
+      : null;
+    if (known) {
+      if (known.status !== "failed") return { payment: serializePayment(known) };
+      const [again] = await this.db
+        .update(payments)
+        .set({ ...failure, updatedAt: new Date() })
+        .where(eq(payments.id, known.id))
+        .returning();
+      return { payment: serializePayment(again!) };
+    }
     const [payment] = await this.db
       .insert(payments)
       .values({
@@ -1462,7 +1491,11 @@ export class PaymentService {
         eq(paymentWebhookEvents.externalEventId, externalEventId),
       ),
     });
-    if (duplicate) {
+    // Parado em "processando" há minutos é função que caiu no meio.
+    const stuck =
+      duplicate?.status === "processing" &&
+      duplicate.receivedAt.getTime() < Date.now() - 5 * 60_000;
+    if (duplicate && duplicate.status !== "failed" && !stuck) {
       return {
         status: "already_processed" as const,
         eventId: duplicate.id,
@@ -1471,36 +1504,58 @@ export class PaymentService {
     }
 
     let eventRow: typeof paymentWebhookEvents.$inferSelect;
-    try {
-      const [created] = await this.db
-        .insert(paymentWebhookEvents)
-        .values({
-          providerKey,
-          externalEventId,
-          eventType: parsed.type,
-          payloadHash,
-          signatureValid: true,
+    if (duplicate) {
+      // O aviso falhou antes e o provedor repetiu: processa de novo, senão o cliente paga e não recebe.
+      const [retry] = await this.db
+        .update(paymentWebhookEvents)
+        .set({
           status: "processing",
-          rawPayloadRef: null,
+          errorCode: null,
+          processedAt: null,
+          receivedAt: new Date(),
         })
-        .returning();
-      eventRow = created!;
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        const raced = await this.db.query.paymentWebhookEvents.findFirst({
-          where: and(
-            eq(paymentWebhookEvents.providerKey, providerKey),
-            eq(paymentWebhookEvents.externalEventId, externalEventId),
+        .where(
+          and(
+            eq(paymentWebhookEvents.id, duplicate.id),
+            eq(paymentWebhookEvents.status, duplicate.status),
           ),
-        });
-        return {
-          status: "already_processed" as const,
-          eventId: raced?.id ?? null,
-          payment: null,
-        };
+        )
+        .returning();
+      if (!retry) {
+        return { status: "already_processed" as const, eventId: duplicate.id, payment: null };
       }
-      throw error;
-    }
+      eventRow = retry;
+    } else
+      try {
+        const [created] = await this.db
+          .insert(paymentWebhookEvents)
+          .values({
+            providerKey,
+            externalEventId,
+            eventType: parsed.type,
+            payloadHash,
+            signatureValid: true,
+            status: "processing",
+            rawPayloadRef: null,
+          })
+          .returning();
+        eventRow = created!;
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          const raced = await this.db.query.paymentWebhookEvents.findFirst({
+            where: and(
+              eq(paymentWebhookEvents.providerKey, providerKey),
+              eq(paymentWebhookEvents.externalEventId, externalEventId),
+            ),
+          });
+          return {
+            status: "already_processed" as const,
+            eventId: raced?.id ?? null,
+            payment: null,
+          };
+        }
+        throw error;
+      }
 
     await recordAudit(this.db, {
       actorUserId: null,
@@ -1516,13 +1571,23 @@ export class PaymentService {
 
     try {
       let paymentResult: ReturnType<typeof serializePayment> | null = null;
-      const intent = await this.findIntentForWebhook(parsed, providerKey);
+      const intent =
+        (await this.findIntentForWebhook(parsed, providerKey)) ??
+        (await intentForStoreEvent(this.db, parsed, providerKey));
 
       if (intent) {
         await this.db
           .update(paymentWebhookEvents)
           .set({ paymentIntentId: intent.id })
           .where(eq(paymentWebhookEvents.id, eventRow.id));
+      }
+
+      if (intent && (await applyStoreEvent(this.db, intent, parsed))) {
+        await this.db
+          .update(paymentWebhookEvents)
+          .set({ status: "processed", processedAt: new Date() })
+          .where(eq(paymentWebhookEvents.id, eventRow.id));
+        return { status: "processed" as const, eventId: eventRow.id, payment: null };
       }
 
       const paid =
@@ -1536,7 +1601,12 @@ export class PaymentService {
       if (paid && intent?.organizationId) {
         const webhookAmount =
           typeof parsed.amountCents === "number" ? parsed.amountCents : intent.amountCents;
+        // No parcelado, cada aviso traz só o valor da parcela.
+        const parcel =
+          parsed.externalInstallmentId != null &&
+          intent.metadata?.installmentId === parsed.externalInstallmentId;
         if (
+          !parcel &&
           Number.isInteger(webhookAmount) &&
           webhookAmount > 0 &&
           webhookAmount !== intent.amountCents
@@ -1582,9 +1652,10 @@ export class PaymentService {
           externalPaymentId: parsed.externalPaymentId ?? null,
           isManual: false,
           creditReceivable,
+          metadata: parsed.netAmountCents ? { netCents: parsed.netAmountCents } : undefined,
         });
         paymentResult = confirmed.payment;
-      } else if (failed && intent?.organizationId) {
+      } else if ((failed || parsed.type === "payment.overdue") && intent?.organizationId) {
         const failedPayment = await this.markPaymentFailed({
           paymentIntentId: intent.id,
           organizationId: intent.organizationId,
@@ -1602,30 +1673,7 @@ export class PaymentService {
             eq(payments.externalPaymentId, parsed.externalPaymentId),
           ),
         });
-        if (payment) {
-          const [refund] = await this.db
-            .insert(refunds)
-            .values({
-              paymentId: payment.id,
-              organizationId: payment.organizationId,
-              amountCents: parsed.amountCents ?? payment.amountCents,
-              currency: payment.currency,
-              refundType: "partial",
-              status: "confirmed",
-              providerKey,
-              externalRefundId: parsed.externalPaymentId,
-              confirmedAt: new Date(),
-            })
-            .returning();
-          await this.db.insert(refundHistory).values({
-            refundId: refund!.id,
-            fromStatus: null,
-            toStatus: "confirmed",
-            note: "Webhook payment.refunded",
-            actorUserId: null,
-          });
-          await this.confirmRefundLedger(refund!.id);
-        }
+        if (payment) await this.applyProviderRefund(payment, parsed);
       }
 
       await this.db
@@ -1648,6 +1696,69 @@ export class PaymentService {
         })
         .where(eq(paymentWebhookEvents.id, eventRow.id));
       throw error;
+    }
+  }
+
+  /** O reembolso pedido aqui e o aviso do provedor são o mesmo dinheiro: nunca conta duas vezes. */
+  private async applyProviderRefund(
+    payment: typeof payments.$inferSelect,
+    parsed: PaymentWebhookEvent,
+  ) {
+    const rows = await this.db.query.refunds.findMany({ where: eq(refunds.paymentId, payment.id) });
+    const total = Math.min(
+      parsed.refundedCents ||
+        (parsed.rawType === "PAYMENT_PARTIALLY_REFUNDED" ? 0 : payment.amountCents),
+      payment.amountCents,
+    );
+    const now = new Date();
+    for (const row of rows.filter((item) => item.status === "processing")) {
+      await this.db
+        .update(refunds)
+        .set({ status: "confirmed", confirmedAt: now, updatedAt: now })
+        .where(eq(refunds.id, row.id));
+      await this.db.insert(refundHistory).values({
+        refundId: row.id,
+        fromStatus: "processing",
+        toStatus: "confirmed",
+        note: "Confirmado pelo provedor",
+        actorUserId: null,
+      });
+      await this.confirmRefundLedger(row.id);
+    }
+    const known = rows
+      .filter((item) => ["confirmed", "processing"].includes(item.status))
+      .reduce((sum, item) => sum + item.amountCents, 0);
+    if (total > known) {
+      const [refund] = await this.db
+        .insert(refunds)
+        .values({
+          paymentId: payment.id,
+          organizationId: payment.organizationId,
+          amountCents: total - known,
+          currency: payment.currency,
+          refundType: total === payment.amountCents && known === 0 ? "full" : "partial",
+          status: "confirmed",
+          providerKey: payment.providerKey,
+          externalRefundId: parsed.externalPaymentId ?? null,
+          confirmedAt: now,
+        })
+        .returning();
+      await this.db.insert(refundHistory).values({
+        refundId: refund!.id,
+        fromStatus: null,
+        toStatus: "confirmed",
+        note: "Reembolso feito no provedor",
+        actorUserId: null,
+      });
+      await this.confirmRefundLedger(refund!.id);
+    }
+    if (total >= payment.amountCents) {
+      const intent = await this.db.query.paymentIntents.findFirst({
+        where: eq(paymentIntents.id, payment.paymentIntentId),
+      });
+      if (intent?.referenceType === "commerce_order" && intent.referenceId) {
+        await revokeOrder(this.db, intent.referenceId, "refunded");
+      }
     }
   }
 

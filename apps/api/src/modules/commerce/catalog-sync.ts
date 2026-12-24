@@ -7,6 +7,7 @@ import {
 } from "@verasjuris/database";
 import {
   ANNUAL_DISCOUNT_BPS,
+  CATALOG_REVISION,
   COMMERCIAL_CATALOG,
   COMMERCIAL_VERSION,
   LEGACY_PLAN_KEYS,
@@ -15,6 +16,7 @@ import {
   type CommercialSkuDefinition,
 } from "@verasjuris/validation";
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { readSetting, writeSetting } from "../platform-admin/settings.js";
 
 export type CatalogSyncResult = {
   commercialVersion: typeof COMMERCIAL_VERSION;
@@ -99,13 +101,15 @@ export async function syncCommercialCatalog(db: AppDatabase): Promise<CatalogSyn
       with: { prices: true },
     });
 
+    // O que o Admin editou (preço, texto, venda, limites) não volta ao padrão do código.
+    const edited = existing?.metadataJson.editedByAdmin === true;
     let productId: string;
     if (existing) {
       await db
         .update(monetizationProducts)
         .set({
           name: sku.name,
-          description: sku.description,
+          ...(edited ? {} : { description: sku.description, active: true }),
           productType: sku.productType,
           planTier: sku.planTier ?? null,
           planTarget: sku.planTarget ?? null,
@@ -113,9 +117,13 @@ export async function syncCommercialCatalog(db: AppDatabase): Promise<CatalogSyn
           commercialType: sku.commercialType,
           commercialVersion: COMMERCIAL_VERSION,
           homologationStatus: sku.homologationStatus,
-          metadataJson: metadataFromSku(sku),
+          metadataJson: {
+            ...metadataFromSku(sku),
+            ...(edited
+              ? { editedByAdmin: true, creditsGranted: existing.metadataJson.creditsGranted }
+              : {}),
+          },
           placementJson: sku.placementPaths,
-          active: true,
           public: sku.public,
           updatedAt: new Date(),
         })
@@ -162,8 +170,9 @@ export async function syncCommercialCatalog(db: AppDatabase): Promise<CatalogSyn
       ) ?? prices.find((p) => p.active);
     const needsNewPrice =
       !activeMonthly ||
-      activeMonthly.amountCents !== sku.amountCents ||
-      (activeMonthly.interval ?? null) !== (sku.interval ?? null);
+      (!edited &&
+        (activeMonthly.amountCents !== sku.amountCents ||
+          (activeMonthly.interval ?? null) !== (sku.interval ?? null)));
 
     if (needsNewPrice) {
       const maxVersion = prices.reduce((max, p) => Math.max(max, p.version), 0);
@@ -224,7 +233,7 @@ export async function syncCommercialCatalog(db: AppDatabase): Promise<CatalogSyn
             .set({
               productId,
               limitType: ent.limitType,
-              limitValue: ent.limitValue ?? null,
+              ...(edited ? {} : { limitValue: ent.limitValue ?? null }),
               commercialVersion: COMMERCIAL_VERSION,
               active: true,
               updatedAt: new Date(),
@@ -268,6 +277,7 @@ export async function syncCommercialCatalog(db: AppDatabase): Promise<CatalogSyn
     legacyDeactivated += 1;
   }
 
+  await writeSetting(db, "catalog", { revision: CATALOG_REVISION }, null);
   return {
     commercialVersion: COMMERCIAL_VERSION,
     upserted,
@@ -419,12 +429,7 @@ export async function listCommercialCatalog(
   offset: number;
 }> {
   if (query.ensureSynced !== false) {
-    const anyCatalog = await db.query.monetizationProducts.findFirst({
-      where: eq(monetizationProducts.commercialVersion, COMMERCIAL_VERSION),
-    });
-    if (!anyCatalog) {
-      await syncCommercialCatalog(db);
-    }
+    await ensureCommercialCatalogSeeded(db);
   }
 
   const filters = [eq(monetizationProducts.commercialVersion, COMMERCIAL_VERSION)];
@@ -437,7 +442,7 @@ export async function listCommercialCatalog(
     filters.push(
       eq(
         monetizationProducts.homologationStatus,
-        query.homologationStatus as "catalog_only" | "partial" | "not_implemented",
+        query.homologationStatus as "catalog_only" | "partial" | "not_implemented" | "homologated",
       ),
     );
   }
@@ -523,7 +528,8 @@ export async function ensureCommercialCatalogSeeded(
   const existing = await db.query.monetizationProducts.findFirst({
     where: eq(monetizationProducts.commercialVersion, COMMERCIAL_VERSION),
   });
-  if (existing) {
+  const synced = (await readSetting(db, "catalog"))?.value.revision === CATALOG_REVISION;
+  if (existing && synced) {
     const legacy = await db
       .update(monetizationProducts)
       .set({

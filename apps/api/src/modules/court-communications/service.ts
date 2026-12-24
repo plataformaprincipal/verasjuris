@@ -24,6 +24,7 @@ import type { RequestMeta } from "../auth/service.js";
 import { createDeadline } from "../deadlines/service.js";
 import { createTask } from "../tasks/service.js";
 import { captureForMonitor } from "./capture.js";
+import { assertQuota } from "../store/quota.js";
 
 export type CourtCommunicationDeps = {
   djen: DjenProvider;
@@ -202,6 +203,7 @@ export async function createMonitor(
   if (existing) {
     throw new AppError("CONFLICT", `A OAB ${oabNumber}/${oabUf} já está sendo monitorada.`);
   }
+  await assertQuota(db, organizationId, "processes.monitored");
   const [row] = await db
     .insert(courtCommunicationMonitors)
     .values({

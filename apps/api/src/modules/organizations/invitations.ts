@@ -17,6 +17,7 @@ import { AppError, type SystemRoleKey } from "@verasjuris/types";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { AuthEmailContext, RequestMeta } from "../auth/service.js";
 import { dispatchTransactionalEmail } from "../email/dispatch.js";
+import { assertQuota } from "../store/quota.js";
 
 type InviteRole = Extract<SystemRoleKey, "administrator" | "member">;
 
@@ -108,6 +109,7 @@ export async function createInvitation(
     }
   }
 
+  await assertQuota(db, organizationId, "seats");
   const now = new Date();
   const { token, hash } = generateOpaqueToken();
   const [invitation] = await db

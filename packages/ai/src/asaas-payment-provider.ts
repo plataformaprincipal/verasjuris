@@ -38,9 +38,16 @@ type AsaasWebhookBody = {
   id?: string | number;
   event?: string;
   dateCreated?: string;
-  payment?: AsaasPayment & { creditCard?: unknown };
+  payment?: AsaasPayment & {
+    creditCard?: unknown;
+    installment?: string | null;
+    refunds?: Array<{ status?: string; value?: number }> | null;
+  };
   subscription?: { id?: string; status?: string };
 };
+
+/** O Asaas guarda e reenvia avisos por até 14 dias; recusar os antigos perderia pagamento. */
+const RETRY_WINDOW_SECONDS = 15 * 86_400;
 
 function dueDateFromExpires(expiresAt?: string): string {
   if (expiresAt) {
@@ -67,16 +74,21 @@ function mapWebhookEventType(raw: string | undefined): PaymentWebhookEvent["type
     case "PAYMENT_RECEIVED_IN_CASH":
       return "payment.paid";
     case "PAYMENT_OVERDUE":
+      return "payment.overdue";
     case "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED":
     case "PAYMENT_REPROVED_BY_RISK_ANALYSIS":
       return "payment.failed";
-    case "PAYMENT_DELETED":
     case "PAYMENT_RESTORED":
+      return "payment.updated";
+    case "PAYMENT_DELETED":
       return "payment.cancelled";
     case "PAYMENT_REFUNDED":
     case "PAYMENT_PARTIALLY_REFUNDED":
-    case "PAYMENT_REFUND_IN_PROGRESS":
       return "payment.refunded";
+    case "PAYMENT_CHARGEBACK_REQUESTED":
+    case "PAYMENT_CHARGEBACK_DISPUTE":
+    case "PAYMENT_AWAITING_CHARGEBACK_REVERSAL":
+      return "payment.chargeback";
     default:
       return "unknown";
   }
@@ -403,7 +415,8 @@ export class AsaasPaymentProvider implements PaymentProvider {
           if (!Number.isNaN(ms)) {
             timestamp = Math.floor(ms / 1000);
             const now = Math.floor(Date.now() / 1000);
-            timestampOutOfTolerance = Math.abs(now - timestamp) > Math.max(tolerance, 86_400);
+            timestampOutOfTolerance =
+              Math.abs(now - timestamp) > Math.max(tolerance, RETRY_WINDOW_SECONDS);
           }
         }
       } catch {
@@ -446,6 +459,18 @@ export class AsaasPaymentProvider implements PaymentProvider {
       externalPaymentId,
       externalIntentId: externalPaymentId,
       externalSessionId: null,
+      externalSubscriptionId: payment?.subscription ?? null,
+      externalInstallmentId: payment?.installment ?? null,
+      externalReference: payment?.externalReference ?? null,
+      refundedCents: payment?.refunds?.length
+        ? asaasValueToCents(
+            payment.refunds
+              .filter((item) => item.status === "DONE")
+              .reduce((sum, item) => sum + (item.value ?? 0), 0),
+          )
+        : null,
+      netAmountCents: payment?.netValue ? asaasValueToCents(payment.netValue) : null,
+      dueDate: payment?.dueDate ?? null,
       status: payment ? mapAsaasPaymentStatus(payment.status) : undefined,
       amountCents: payment ? asaasValueToCents(payment.value) : null,
       rawType,

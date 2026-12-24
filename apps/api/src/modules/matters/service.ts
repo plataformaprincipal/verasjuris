@@ -33,6 +33,7 @@ import { slugifyName } from "@verasjuris/validation";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
 import { ensureDemandTypesCatalog } from "./catalog.js";
+import { assertQuota } from "../store/quota.js";
 
 type DbTx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
@@ -321,6 +322,7 @@ export async function createMatter(
     await requireActiveMembershipInOrg(db, organizationId, input.responsibleMembershipId);
   }
 
+  await assertQuota(db, organizationId, "matters.active");
   return db.transaction(async (tx) => {
     const internalReference = await nextInternalReference(tx, organizationId);
     const status = input.status ?? "open";
@@ -432,6 +434,7 @@ export async function createMatterFromOpportunity(
     await requireActiveMembershipInOrg(db, organizationId, responsibleId);
   }
 
+  await assertQuota(db, organizationId, "matters.active");
   try {
     return await db.transaction(async (tx) => {
       const internalReference = await nextInternalReference(tx, organizationId);

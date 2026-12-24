@@ -1,4 +1,5 @@
 import { AsaasBillingProvider } from "./asaas-billing-provider.js";
+import { AsaasCommerce } from "./asaas-commerce.js";
 import { AsaasPaymentProvider } from "./asaas-payment-provider.js";
 import type { AsaasEnvironment } from "./asaas-client.js";
 import { NotConfiguredBillingProvider, type BillingProvider } from "./billing-provider.js";
@@ -91,6 +92,14 @@ export function createBillingProviderFromEnv(env: PaymentProviderEnv = {}): Bill
   }
 
   return new AsaasBillingProvider(options);
+}
+
+/** Cobranças da plataforma. Nulo enquanto faltar configuração. */
+export function createAsaasCommerceFromEnv(env: PaymentProviderEnv = {}): AsaasCommerce | null {
+  if ((env.PAYMENT_PROVIDER ?? "").trim().toLowerCase() !== "asaas") return null;
+  const options = asaasOptions(env);
+  if (!options.apiKey || !allowLiveProduction(env, options.environment)) return null;
+  return new AsaasCommerce(options);
 }
 
 export function isPublicCheckoutEnabled(env: PaymentProviderEnv = {}): boolean {

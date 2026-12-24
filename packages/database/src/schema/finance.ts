@@ -777,6 +777,7 @@ export const paymentIntents = pgTable(
       table.idempotencyKey,
     ),
     index("payment_intents_org_idx").on(table.organizationId),
+    index("payment_intents_external_idx").on(table.providerKey, table.externalIntentId),
     index("payment_intents_status_idx").on(table.status),
     index("payment_intents_invoice_idx").on(table.invoiceId),
     index("payment_intents_ref_idx").on(table.referenceType, table.referenceId),

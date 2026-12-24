@@ -1,5 +1,6 @@
 import type {
   AIGateway,
+  AsaasCommerce,
   AuctionBidProvider,
   AuctionProvider,
   CitationEngine,
@@ -167,6 +168,8 @@ export type ApiDeps = {
   fiscalDocumentProvider?: FiscalDocumentProvider;
   /** Assinaturas externas (Asaas etc.); ausente = NOT_CONFIGURED. */
   billingProvider?: BillingProvider;
+  /** Cobranças da plataforma no Asaas; nulo enquanto faltar configuração. */
+  asaas?: AsaasCommerce | null;
   /** Repasses externos; ausente = NOT_CONFIGURED (nunca marca PAID). */
   payoutProvider?: PayoutProvider;
   /** Contas/extratos bancários; ausente = NOT_CONFIGURED. */

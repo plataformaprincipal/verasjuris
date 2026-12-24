@@ -26,6 +26,7 @@ export function registerCronRoutes(
     djen: DjenProvider;
     inpi: InpiRpiProvider;
     hub: HubContext;
+    platformCheck: () => Promise<Record<string, unknown>>;
   },
 ): void {
   const authorize = (request: FastifyRequest) => {
@@ -56,6 +57,14 @@ export function registerCronRoutes(
     authorize(request);
     const result = await processRpiEdition(deps.db, deps.inpi);
     if (result.status === "error") request.log.error({ message: result.message }, "RPI falhou");
+    return result;
+  });
+
+  /** Asaas, pagamentos sem aviso e IA. Só leitura, exceto liberar pagamento já feito. */
+  app.get("/cron/platform-check", async (request) => {
+    authorize(request);
+    const result = await deps.platformCheck();
+    request.log.info(result, "Conferência da plataforma");
     return result;
   });
 

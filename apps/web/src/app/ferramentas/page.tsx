@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { FeatureCatalogBrowser } from "../../components/feature-catalog-ui";
-import { CommerceAiModulesTeaser } from "../../components/commerce-ai-modules-teaser";
 import { ToolsRouteChrome } from "../../components/public-route-chrome";
 import { PublicPageShell } from "../../components/public-page-shell";
 import type { CatalogCategory } from "../../lib/public-catalog";
@@ -28,7 +27,6 @@ export default async function FerramentasPage({
       <ToolsRouteChrome categories={categories}>
         <div className="vj-stack">
           <FeatureCatalogBrowser initialCategory={initialCategory} initialQuery={params.q ?? ""} />
-          <CommerceAiModulesTeaser />
         </div>
       </ToolsRouteChrome>
     </PublicPageShell>

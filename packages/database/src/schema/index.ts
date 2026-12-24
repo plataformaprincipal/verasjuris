@@ -781,6 +781,7 @@ import {
 } from "./juris-credits.js";
 import {
   platformStaff,
+  platformSettings,
   platformAdminInvites,
   platformStaffRelations,
   platformAdminInvitesRelations,
@@ -990,6 +991,8 @@ import {
   commerceCarts,
   commerceCartItems,
   commerceOrders,
+  commerceSubscriptions,
+  billingCustomers,
   commerceOrderItems,
   organizationCommercialGrants,
   commerceServiceProjects,
@@ -1859,6 +1862,7 @@ export const schema = {
   jurisWorkCreditBalancesRelations,
   jurisWorkCreditLedgerRelations,
   platformStaff,
+  platformSettings,
   platformAdminInvites,
   platformStaffRelations,
   platformAdminInvitesRelations,
@@ -2009,6 +2013,8 @@ export const schema = {
   commerceCarts,
   commerceCartItems,
   commerceOrders,
+  commerceSubscriptions,
+  billingCustomers,
   commerceOrderItems,
   organizationCommercialGrants,
   commerceServiceProjects,

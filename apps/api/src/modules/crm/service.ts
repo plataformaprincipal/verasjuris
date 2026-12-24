@@ -29,6 +29,7 @@ import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 import type { RequestMeta } from "../auth/service.js";
 import { recordAudit } from "@verasjuris/audit";
 import { ensureCrmCatalog } from "./catalog.js";
+import { assertQuota } from "../store/quota.js";
 
 function membershipOf(account: SessionAccount, organizationId: string) {
   return account.memberships.find((item) => item.organizationId === organizationId) ?? null;
@@ -518,6 +519,7 @@ export async function convertLead(
   meta: RequestMeta,
 ) {
   requireCrm(account, organizationId, "crm.update");
+  await assertQuota(db, organizationId, "clients.active");
   return db.transaction(async (tx) => {
     await tx.execute(sql`select id from crm_leads where id = ${leadId} for update`);
     const lead = await tx.query.crmLeads.findFirst({
@@ -735,6 +737,7 @@ export async function createClient(
   await assertSourceInOrg(db, organizationId, input.sourceId);
   await assertChannelInOrg(db, organizationId, input.channelId);
   await assertTagsInOrg(db, organizationId, input.tagIds ?? []);
+  await assertQuota(db, organizationId, "clients.active");
   const created = await db.transaction(async (tx) => {
     const [client] = await tx
       .insert(crmClients)

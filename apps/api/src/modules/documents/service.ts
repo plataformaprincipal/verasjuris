@@ -29,6 +29,7 @@ import { randomUUID } from "node:crypto";
 import type { RequestMeta } from "../auth/service.js";
 import { ensureDocumentCategories } from "./categories.js";
 import { processDocumentUpload, type UploadedFilePayload } from "./upload.js";
+import { assertQuota } from "../store/quota.js";
 
 type DbTx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
@@ -766,6 +767,7 @@ export async function uploadDocumentVersion(
     }
   }
 
+  await assertQuota(db, organizationId, "storage.gb", 0);
   const versionId = randomUUID();
   const processed = await processDocumentUpload({
     file,

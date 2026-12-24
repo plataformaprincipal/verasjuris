@@ -100,8 +100,8 @@ export function buildPaymentsHomologationChecklist(
   const approvalActive = activeApproval != null;
 
   const asaasEnv = input.asaasEnvironment ?? "sandbox";
-  const sandboxOk =
-    asaasEnv !== "production" || (input.paymentHealthStatus === "ok" && approvalActive);
+  // Não pode depender da aprovação: ela só é aceita com os outros itens cumpridos.
+  const sandboxOk = asaasEnv !== "production" || input.paymentHealthStatus === "ok";
 
   const checks: HomologationCheck[] = [
     check(

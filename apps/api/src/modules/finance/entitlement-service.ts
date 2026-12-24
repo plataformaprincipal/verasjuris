@@ -4,7 +4,8 @@ import {
   subscriptions,
   type AppDatabase,
 } from "@verasjuris/database";
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { getCommercialSku } from "@verasjuris/validation";
+import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 
 const ACTIVE_SUBSCRIPTION_STATUSES = ["trialing", "active"] as const;
 
@@ -164,7 +165,7 @@ export class EntitlementService {
     featureKey: string,
   ): Promise<EntitlementCheck | null> {
     const now = new Date();
-    const grant = await this.db.query.organizationCommercialGrants.findFirst({
+    const grants = await this.db.query.organizationCommercialGrants.findMany({
       where: and(
         eq(organizationCommercialGrants.organizationId, organizationId),
         eq(organizationCommercialGrants.featureKey, featureKey),
@@ -172,49 +173,56 @@ export class EntitlementService {
         eq(organizationCommercialGrants.active, true),
         or(
           isNull(organizationCommercialGrants.expiresAt),
-          sql`${organizationCommercialGrants.expiresAt} > ${now}`,
+          gt(organizationCommercialGrants.expiresAt, now),
         ),
       ),
-      orderBy: [desc(organizationCommercialGrants.createdAt)],
     });
-    if (!grant) return null;
+    const free = freePlanFeature(featureKey);
+    if (grants.length === 0 && !free) return null;
 
-    const limitType = grant.limitType as EntitlementLimitType;
-    if (limitType === "boolean") {
-      const allowed = grant.limitValue === null || grant.limitValue > 0;
-      return {
-        featureKey,
-        allowed,
-        limitType,
-        limitValue: grant.limitValue,
-        subscriptionId: null,
-        planId: null,
-        planVersionId: null,
-        reason: allowed ? "commercial_grant_ok" : "commercial_grant_disabled",
-      };
-    }
-    if (limitType === "unlimited") {
-      return {
-        featureKey,
-        allowed: true,
-        limitType,
-        limitValue: null,
-        subscriptionId: null,
-        planId: null,
-        planVersionId: null,
-        reason: "commercial_grant_ok",
-      };
-    }
-    return {
+    const result = (
+      limitType: EntitlementLimitType,
+      limitValue: number | null,
+      allowed: boolean,
+      reason: string,
+    ): EntitlementCheck => ({
       featureKey,
-      allowed: true,
+      allowed,
       limitType,
-      limitValue: grant.limitValue,
+      limitValue,
       subscriptionId: null,
       planId: null,
       planVersionId: null,
-      reason: "commercial_grant_ok_with_limit",
-    };
+      reason,
+    });
+    if (grants.length === 0) return result(free!.limitType, free!.limitValue, true, "free_plan");
+    if (grants.some((grant) => grant.limitType === "unlimited")) {
+      return result("unlimited", null, true, "commercial_grant_ok");
+    }
+    const limitType = grants[0]!.limitType as EntitlementLimitType;
+    if (limitType === "boolean") {
+      const allowed = grants.some((grant) => grant.limitValue === null || grant.limitValue > 0);
+      return result(
+        limitType,
+        allowed ? 1 : 0,
+        allowed,
+        allowed ? "commercial_grant_ok" : "commercial_grant_disabled",
+      );
+    }
+    // A renovação cria um direito novo antes de o anterior vencer: dentro do mesmo produto vale o
+    // maior. Entre produtos, adicional soma ao plano.
+    const bySku = new Map<string, number>();
+    for (const grant of grants) {
+      if (grant.limitValue === null) return result("unlimited", null, true, "commercial_grant_ok");
+      bySku.set(grant.skuCode, Math.max(bySku.get(grant.skuCode) ?? 0, grant.limitValue));
+    }
+    let plan = free?.limitValue ?? 0;
+    let extra = 0;
+    for (const [sku, value] of bySku) {
+      if (sku.startsWith("PLAN_")) plan = Math.max(plan, value);
+      else extra += value;
+    }
+    return result(limitType, plan + extra, true, "commercial_grant_ok_with_limit");
   }
 
   /**
@@ -271,6 +279,16 @@ export class EntitlementService {
       ),
     });
   }
+}
+
+/** Quem não assina nada usa os limites do plano gratuito do catálogo. */
+function freePlanFeature(featureKey: string) {
+  const feature = getCommercialSku("PLAN_PROFISSIONAL_LIVRE")?.entitlements?.find(
+    (item) => item.featureKey === featureKey,
+  );
+  return feature?.limitValue == null
+    ? null
+    : { limitType: feature.limitType as EntitlementLimitType, limitValue: feature.limitValue };
 }
 
 /** Prefer unlimited / higher numeric limit when plan + commercial grant both apply. */

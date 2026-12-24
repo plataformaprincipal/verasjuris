@@ -41,6 +41,8 @@ import { Readable } from "node:stream";
 import { z } from "zod";
 import { authorize } from "../ai/shared.js";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
+import { storeDeps } from "../store/routes.js";
+import { onOrderPaid } from "../store/service.js";
 import { BillingService } from "./billing-service.js";
 import { CheckoutService } from "./checkout-service.js";
 import { EntitlementService } from "./entitlement-service.js";
@@ -69,7 +71,7 @@ type WebhookParams = { provider?: string };
 
 type RequestWithRawBody = FastifyRequest & { rawBody?: Buffer };
 
-function financeDeps(deps: ApiDeps) {
+export function financeDeps(deps: ApiDeps) {
   if (!deps.paymentProvider) {
     throw new Error("PaymentProvider não configurado em ApiDeps.");
   }
@@ -79,6 +81,7 @@ function financeDeps(deps: ApiDeps) {
     payments: new PaymentService(deps.db, deps.paymentProvider, deps.billingProvider, {
       email: deps.email,
       webOrigin: deps.webOrigin,
+      onOrderPaid: (done) => onOrderPaid(storeDeps(deps), done),
     }),
     ledger: new LedgerOps(deps.db, deps.paymentProvider),
     entitlements: new EntitlementService(deps.db),

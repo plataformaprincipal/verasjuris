@@ -577,6 +577,7 @@ export {
 } from "./asaas-billing-provider.js";
 export {
   createBillingProviderFromEnv,
+  createAsaasCommerceFromEnv,
   createPaymentProviderFromEnv,
   isPublicCheckoutEnabled,
   type PaymentProviderEnv,
@@ -1053,3 +1054,5 @@ export {
   verifyWebhookSignature,
 } from "./webhook-gateway.js";
 export * from "./integration-hub/index.js";
+
+export * from "./asaas-commerce.js";

@@ -44,6 +44,7 @@ import { validateCnjNumber } from "@verasjuris/validation";
 import { and, asc, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
 import { ensureJudicialReferenceCatalog } from "./catalog.js";
+import { assertQuota } from "../store/quota.js";
 
 type DbTx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
@@ -608,6 +609,7 @@ export async function createJudicialProcess(
     ]),
   ];
 
+  await assertQuota(db, organizationId, "processes.active");
   try {
     return await db.transaction(async (tx) => {
       const [created] = await tx

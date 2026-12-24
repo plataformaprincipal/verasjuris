@@ -69,6 +69,53 @@ export const commerceCartItems = pgTable(
   ],
 );
 
+/** Assinatura recorrente de plano, módulo ou adicional. O acesso vale até o fim do período pago. */
+export const commerceSubscriptions = pgTable(
+  "commerce_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    skuCode: text("sku_code").notNull(),
+    commercialType: text("commercial_type").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    interval: text("interval").notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    paymentMethod: text("payment_method").notNull(),
+    /** pending | active | past_due | cancelled */
+    status: text("status").notNull().default("pending"),
+    externalSubscriptionId: text("external_subscription_id"),
+    currentPeriodStart: timestamp("current_period_start", { withTimezone: true, mode: "date" }),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true, mode: "date" }),
+    /** Dias do plano anterior aproveitados na troca. */
+    bonusDays: integer("bonus_days").notNull().default(0),
+    replacesSubscriptionId: uuid("replaces_subscription_id"),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
+    ...timestamps,
+  },
+  (table) => [
+    index("commerce_subscriptions_org_idx").on(table.organizationId, table.status),
+    uniqueIndex("commerce_subscriptions_external_unique").on(table.externalSubscriptionId),
+  ],
+);
+
+/** Cliente no Asaas. Do documento ficam só os quatro últimos dígitos. */
+export const billingCustomers = pgTable("billing_customers", {
+  organizationId: uuid("organization_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  externalCustomerId: text("external_customer_id").notNull(),
+  name: text("name").notNull(),
+  documentKind: text("document_kind").notNull(),
+  documentLast4: text("document_last4").notNull(),
+  ...timestamps,
+});
+
 export const commerceOrders = pgTable(
   "commerce_orders",
   {
@@ -89,7 +136,11 @@ export const commerceOrders = pgTable(
     idempotencyKey: text("idempotency_key").notNull(),
     commercialVersion: text("commercial_version"),
     metadataJson: jsonb("metadata_json").$type<Record<string, unknown>>().notNull().default({}),
+    subscriptionId: uuid("subscription_id").references(() => commerceSubscriptions.id, {
+      onDelete: "set null",
+    }),
     fulfilledAt: timestamp("fulfilled_at", { withTimezone: true, mode: "date" }),
+    refundedAt: timestamp("refunded_at", { withTimezone: true, mode: "date" }),
     ...timestamps,
   },
   (table) => [
@@ -99,6 +150,7 @@ export const commerceOrders = pgTable(
     ),
     index("commerce_orders_org_status_idx").on(table.organizationId, table.status),
     index("commerce_orders_payment_intent_idx").on(table.paymentIntentId),
+    index("commerce_orders_subscription_idx").on(table.subscriptionId),
   ],
 );
 

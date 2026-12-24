@@ -43,6 +43,7 @@ import {
   Store,
   Video,
   Wallet,
+  BadgeCheck,
   ListChecks,
   Search,
 } from "lucide-react";
@@ -83,6 +84,7 @@ type NavItem = {
     | "conexoes"
     | "assinar"
     | "assistido"
+    | "assinatura"
     | "consultas"
     | "parceiro"
     | "ia"
@@ -126,6 +128,7 @@ const icons = {
   conexoes: KeyRound,
   assinar: Signature,
   assistido: ListChecks,
+  assinatura: BadgeCheck,
   consultas: Search,
   parceiro: Handshake,
   crm: Handshake,

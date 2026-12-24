@@ -1,3 +1,4 @@
+import type { AsaasCommerce } from "@verasjuris/ai";
 import {
   type AIGateway,
   type AuctionBidProvider,
@@ -187,6 +188,10 @@ import { registerExtrajudicialRoutes } from "./modules/extrajudicial/routes.js";
 import { registerCommunicationRoutes } from "./modules/communication/routes.js";
 import { registerEducationRoutes } from "./modules/education/routes.js";
 import { registerFinanceRoutes } from "./modules/finance/routes.js";
+import { registerStoreAdminRoutes, storeAdminDeps } from "./modules/store/admin-routes.js";
+import { scheduledFinanceCheck } from "./modules/store/admin.js";
+import { lastAiDiagnostic, runAiDiagnostic } from "./modules/ai/diagnostic.js";
+import { registerStoreRoutes } from "./modules/store/routes.js";
 import { registerCommerceRoutes } from "./modules/commerce/routes.js";
 import { registerEmailRoutes } from "./modules/email/routes.js";
 import { registerTaskRoutes } from "./modules/tasks/routes.js";
@@ -282,6 +287,7 @@ export type BuildAppOptions = {
   /** Registros públicos; ausente = NOT_CONFIGURED. */
   registryProvider?: RegistryProvider;
   paymentProvider?: PaymentProvider;
+  asaas?: AsaasCommerce | null;
   /** Padrão: FiscalDocumentProvider NOT_CONFIGURED (nunca inventa NF). */
   fiscalDocumentProvider?: FiscalDocumentProvider;
   /** Padrão: BillingProvider NOT_CONFIGURED. */
@@ -420,6 +426,7 @@ export async function buildApp(options: BuildAppOptions) {
       options.environmentalDataProvider ?? new NotConfiguredEnvironmentalDataProvider(),
     registryProvider: options.registryProvider ?? new NotConfiguredRegistryProvider(),
     paymentProvider: options.paymentProvider ?? new NotConfiguredPaymentProvider(),
+    asaas: options.asaas ?? null,
     fiscalDocumentProvider:
       options.fiscalDocumentProvider ?? new NotConfiguredFiscalDocumentProvider(),
     billingProvider: options.billingProvider ?? new NotConfiguredBillingProvider(),
@@ -573,6 +580,22 @@ export async function buildApp(options: BuildAppOptions) {
     djen,
     inpi: inpiProvider,
     hub: hubContext,
+    platformCheck: async () => {
+      const last = await lastAiDiagnostic(options.db);
+      const stale = !last?.ok || Date.parse(last.checkedAt) < Date.now() - 20 * 3_600_000;
+      return {
+        finance: await scheduledFinanceCheck(storeAdminDeps(deps)),
+        ai: stale
+          ? (
+              await runAiDiagnostic({
+                db: options.db,
+                gateway: deps.aiGateway!,
+                apiKey: process.env.OPENAI_API_KEY?.trim(),
+              })
+            ).detail
+          : last.detail,
+      };
+    },
   });
   await app.register(
     async (v1) => {
@@ -620,6 +643,8 @@ export async function buildApp(options: BuildAppOptions) {
       await registerEducationRoutes(v1, deps);
       await registerFinanceRoutes(v1, deps);
       await registerCommerceRoutes(v1, deps);
+      await registerStoreRoutes(v1, deps);
+      await registerStoreAdminRoutes(v1, deps);
       await registerEmailRoutes(v1, deps);
       await registerControlRoutes(v1, deps);
       await registerAnalyticsRoutes(v1, deps);

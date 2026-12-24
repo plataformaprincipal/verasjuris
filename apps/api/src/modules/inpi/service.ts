@@ -21,6 +21,7 @@ import type { RequestMeta } from "../auth/service.js";
 import { createDeadline } from "../deadlines/service.js";
 import { createTask } from "../tasks/service.js";
 import { processRpiEdition } from "./capture.js";
+import { assertQuota } from "../store/quota.js";
 
 /** INPI é processo administrativo: usa as permissões do módulo administrativo. */
 const READ = "administrative_process.read" as const;
@@ -127,6 +128,7 @@ export async function addInpiProcess(
     });
     if (!matter) throw new AppError("NOT_FOUND", "Caso não encontrado.");
   }
+  await assertQuota(db, organizationId, "processes.monitored");
   const [row] = await db
     .insert(inpiMonitoredProcesses)
     .values({

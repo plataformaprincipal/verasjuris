@@ -14,7 +14,6 @@ export {
   removeCommerceCartItem,
   updateCommerceCartItem,
 } from "./cart-service.js";
-export { fulfillCommerceOrderOnPayment } from "./fulfillment-service.js";
 export {
   ensureOabMarketplaceSplitRules,
   MARKETPLACE_SPLIT_PRODUCT_TYPE,

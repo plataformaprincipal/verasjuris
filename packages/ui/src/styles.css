@@ -5041,3 +5041,110 @@ ol.vj-steps > li::before {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Planos e pagamento */
+.vj-plan-grid {
+  display: grid;
+  gap: var(--vj-space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+.vj-plan {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto;
+  gap: var(--vj-space-2);
+  padding: var(--vj-space-5);
+  border: 1px solid var(--vj-border);
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-white);
+}
+.vj-plan h3,
+.vj-plan p {
+  margin: 0;
+}
+.vj-plan h3 {
+  font-size: 1.125rem;
+}
+.vj-plan-price strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.vj-plan-benefits {
+  display: grid;
+  align-content: start;
+  gap: var(--vj-space-2);
+  margin: var(--vj-space-2) 0;
+  padding-inline-start: 1.125rem;
+}
+.vj-plan-action {
+  margin-block-start: var(--vj-space-2);
+}
+.vj-plan-action .vj-button {
+  inline-size: 100%;
+  justify-content: center;
+}
+.vj-pix {
+  inline-size: 13.75rem;
+  block-size: auto;
+  /* Fundo branco também no tema escuro: a câmera precisa do contraste. */
+  background: #fff;
+  padding: var(--vj-space-3);
+}
+.vj-figures {
+  display: grid;
+  gap: var(--vj-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  margin: 0;
+}
+.vj-figures dt {
+  color: var(--vj-gray);
+  font-size: 0.875rem;
+}
+.vj-figures dd {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.vj-usage {
+  display: grid;
+  gap: var(--vj-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vj-usage div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--vj-space-3);
+}
+.vj-usage progress {
+  inline-size: 100%;
+  block-size: 0.5rem;
+  accent-color: var(--vj-blue);
+}
+.vj-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vj-rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vj-space-3);
+  padding-block: var(--vj-space-3);
+  border-block-end: 1px solid var(--vj-border);
+}
+.vj-rows > li:last-child {
+  border-block-end: 0;
+}
+.vj-rows p {
+  margin: 0;
+}
+.vj-plain {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

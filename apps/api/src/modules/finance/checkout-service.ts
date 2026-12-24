@@ -188,7 +188,12 @@ export class CheckoutService {
 
     let checkoutSession: Awaited<ReturnType<PaymentProvider["createCheckoutSession"]>> | null =
       null;
-    if (providerConfigured && this.paymentProvider.capabilities.includes("checkout_session")) {
+    // Com o link já na cobrança, abrir outra sessão geraria uma segunda cobrança para o cliente.
+    if (
+      providerConfigured &&
+      !providerResult.checkoutUrl &&
+      this.paymentProvider.capabilities.includes("checkout_session")
+    ) {
       checkoutSession = await this.paymentProvider.createCheckoutSession({
         amountCents: input.amountCents,
         currency: input.currency,
@@ -270,7 +275,14 @@ export class CheckoutService {
               externalSessionId: checkoutSession.externalSessionId,
               expiresAt: checkoutSession.expiresAt ?? null,
             }
-          : null,
+          : providerResult.checkoutUrl
+            ? {
+                status: "open" as const,
+                checkoutUrl: providerResult.checkoutUrl,
+                externalSessionId: null,
+                expiresAt: providerResult.expiresAt ?? null,
+              }
+            : null,
         providerStatus: health,
         unavailable,
         message: unavailable
