@@ -142,6 +142,29 @@ export function isCallable(connector: Pick<HubConnector, "accessMode">): boolean
   return CALLABLE_ACCESS_MODES.includes(connector.accessMode);
 }
 
+/** A própria pessoa conecta a conta dela, sem esperar o Admin. "Indisponível" pausa tudo. */
+export function isSelfService(connector: HubConnector): boolean {
+  return (
+    isCallable(connector) &&
+    !connector.nativePath &&
+    connector.status !== "unavailable" &&
+    ["organization", "either"].includes(connector.credentialScope) &&
+    connector.baseUrl !== null &&
+    connector.operations.length > 0 &&
+    connector.auth.fields.length > 0
+  );
+}
+
+/** Homologada pelo Admin para todos ou ativada pela conexão da própria organização. */
+export function isOperationAvailable(
+  connector: HubConnector,
+  operationKey: string,
+  connection: { status: string } | null | undefined,
+): boolean {
+  if (connector.status === "operational" && connector.operationTests[operationKey]) return true;
+  return connection?.status === "active" && isSelfService(connector);
+}
+
 /** O que falta para o conector sair de "estruturado". Vazio = configurado. */
 export function missingConfiguration(
   connector: HubConnector,

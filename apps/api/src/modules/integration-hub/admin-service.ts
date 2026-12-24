@@ -133,11 +133,11 @@ async function isEncryptionReady(ctx: HubContext): Promise<boolean> {
 
 export async function createConnector(
   ctx: HubContext,
-  account: SessionAccount,
+  account: HubActor,
   input: z.output<typeof createIntegrationConnectorSchema>,
   meta: RequestMeta,
 ) {
-  manage(account);
+  requireHubManager(account);
   await ensureHubCatalog(ctx.db);
   if (input.ownerOrganizationId) {
     const owner = await ctx.db.query.organizations.findFirst({
@@ -507,13 +507,8 @@ export async function listCourts(ctx: HubContext, account: SessionAccount) {
 }
 
 /** Cria o conector do tribunal já com endereço e operações. Continua sujeito à homologação. */
-export async function addCourt(
-  ctx: HubContext,
-  account: SessionAccount,
-  key: string,
-  meta: RequestMeta,
-) {
-  manage(account);
+export async function addCourt(ctx: HubContext, account: HubActor, key: string, meta: RequestMeta) {
+  requireHubManager(account);
   const court = COURT_PRESETS.find((item) => item.key === key);
   if (!court) throw new AppError("NOT_FOUND", "Tribunal não encontrado no diretório.");
   await ensureHubCatalog(ctx.db);

@@ -28,7 +28,7 @@ type Props = {
 export function ConnectorDetail({ orgId, connector, permissions, onBack, onChanged }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
-  const operational = connector.status === "operational";
+  const operational = connector.status === "operational" || connector.connectionStatus === "active";
   const isFiling = connector.operations.some((item) => item.key === FILING_OPERATIONS.intermediate);
 
   return (
@@ -72,15 +72,29 @@ export function ConnectorDetail({ orgId, connector, permissions, onBack, onChang
         </div>
       </section>
 
-      {connector.callable && !operational ? (
+      {connector.callable && !operational && !connector.selfService ? (
         <Alert tone="info" title="Ainda não disponível">
           Esta conexão está preparada, mas falta concluir a homologação. Até lá, nenhuma consulta é
           feita.
         </Alert>
       ) : null}
 
-      {connector.credential && permissions.includes("integration.credential.manage") ? (
-        <Credentials orgId={orgId} connector={connector} onChanged={onChanged} />
+      {connector.selfService && connector.connectionStatus !== "active" ? (
+        <section className="vj-card vj-stack">
+          <h3 className="vj-card-title">Use com a sua conta</h3>
+          <p>
+            Conecte uma vez em Minhas conexões. O acesso é testado na hora e fica ativo só para a
+            sua organização.
+          </p>
+          <div>
+            <a
+              className="vj-button vj-button-primary"
+              href={`/app/conexoes?conectar=${connector.key}`}
+            >
+              Conectar {connector.name}
+            </a>
+          </div>
+        </section>
       ) : null}
       {!connector.callable && permissions.includes("integration.manage") ? (
         <ImportPanel orgId={orgId} connector={connector} />
@@ -88,77 +102,12 @@ export function ConnectorDetail({ orgId, connector, permissions, onBack, onChang
       {connector.callable && operational && permissions.includes("integration.manage") ? (
         <RunOperation orgId={orgId} connector={connector} onChanged={onChanged} />
       ) : null}
-      {operational && connector.callable && permissions.includes("integration.webhook.manage") ? (
+      {connector.status === "operational" &&
+      connector.callable &&
+      permissions.includes("integration.webhook.manage") ? (
         <WebhookForm orgId={orgId} connector={connector} />
       ) : null}
     </div>
-  );
-}
-
-function Credentials({ orgId, connector, onChanged }: Omit<Props, "permissions" | "onBack">) {
-  const credential = connector.credential!;
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function act(task: () => Promise<unknown>) {
-    setBusy(true);
-    setError(null);
-    const result = await task();
-    setBusy(false);
-    if (isApiFailure(result as never)) {
-      setError(hubError(result as never));
-      return;
-    }
-    setValues({});
-    onChanged();
-  }
-
-  return (
-    <section className="vj-card">
-      <form
-        className="vj-stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void act(() => hub.saveCredentials(orgId, connector.key, values));
-        }}
-      >
-        <h3 className="vj-card-title">Credencial da organização</h3>
-        <p className="vj-hint">
-          {credential.connected
-            ? "Há uma credencial salva. Preencha de novo para substituir."
-            : credential.required
-              ? "Necessária para usar esta integração."
-              : "Opcional: use o seu próprio contrato com o fornecedor."}{" "}
-          Os dados são guardados cifrados e não voltam a ser exibidos.
-        </p>
-        <CredentialFields
-          idPrefix="cred"
-          fields={credential.fields}
-          values={values}
-          onChange={setValues}
-        />
-        {error ? <Alert tone="error" title={error} /> : null}
-        <div className="vj-form-actions">
-          <Button type="submit" loading={busy}>
-            Salvar credencial
-          </Button>
-          {credential.connected ? (
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() => {
-                if (window.confirm("Remover a credencial desta organização?")) {
-                  void act(() => hub.removeCredentials(orgId, connector.key));
-                }
-              }}
-            >
-              Remover
-            </Button>
-          ) : null}
-        </div>
-      </form>
-    </section>
   );
 }
 

@@ -211,6 +211,42 @@ export const saveIntegrationConnectionSchema = z.object({
   credentials: z.record(fieldKey, z.string().max(20_000)),
 });
 
+export const connectIntegrationSchema = z.object({
+  credentials: z.record(fieldKey, z.string().max(80_000)).default({}),
+  /** Usa um certificado A1 já guardado no lugar do arquivo. */
+  certificateId: z.string().uuid().optional(),
+  /** Tribunais: processo em que a pessoa atua, lido para provar o acesso. */
+  processNumber: z
+    .string()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => value.length === 20, "O número do processo tem 20 dígitos.")
+    .optional(),
+});
+
+export const integrationAccessSchema = z.object({
+  /** null = todos com permissão de usar integrações. */
+  allowedUserIds: z.array(z.string().uuid()).max(500).nullable(),
+});
+
+export const oauthCompleteSchema = z.object({
+  state: z.string().min(20).max(2_000),
+  code: z.string().min(4).max(4_000),
+});
+
+export const oauthAppSchema = z.object({
+  clientId: z.string().trim().min(5).max(300),
+  clientSecret: z.string().trim().min(5).max(500),
+});
+
+export const saveCertificateSchema = z.object({
+  pfxBase64: z.string().min(100).max(60_000),
+  password: z.string().min(1).max(200),
+  /** Autorização expressa para guardar o certificado cifrado. */
+  consent: z.literal(true, {
+    errorMap: () => ({ message: "Autorize guardar o certificado para continuar." }),
+  }),
+});
+
 export const executeIntegrationSchema = z.object({
   params: z.record(fieldKey, z.unknown()).default({}),
   /** Repetir a mesma chave devolve o resultado já registrado, sem nova chamada. */
@@ -392,6 +428,8 @@ export const sendFilingSchema = z.object({
   certificate: z
     .object({ pfxBase64: z.string().min(100).max(60_000), password: z.string().max(200) })
     .optional(),
+  /** Certificado guardado em "Minhas conexões". */
+  certificateId: z.string().uuid().optional(),
 });
 
 export const trackFilingSchema = z.object({

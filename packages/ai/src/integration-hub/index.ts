@@ -27,3 +27,13 @@ export {
   type HubHttpResponse,
   type HubTransport,
 } from "./transport.js";
+export {
+  connectionBaseUrl,
+  connectionTest,
+  findCourt,
+  isCourtSystem,
+  needsProcessNumber,
+  OAUTH_PROVIDERS,
+  type ConnectionTest,
+  type OAuthProvider,
+} from "./connections.js";

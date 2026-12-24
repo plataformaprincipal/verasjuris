@@ -43,6 +43,8 @@ export type HubConnector = {
   limitations: string | null;
   custom: boolean;
   callable: boolean;
+  selfService: boolean;
+  connectionStatus: "pending" | "active" | "failed" | null;
   creditsPerCall: number;
   priceCents: number;
   monthlyLimitOrg: number | null;
@@ -55,6 +57,47 @@ export type HubConnector = {
   } | null;
   operations: HubOperation[];
 };
+
+export type HubConnection = {
+  connectorKey: string;
+  connectorName: string;
+  category: IntegrationCategory;
+  status: "pending" | "active" | "failed";
+  accountLabel: string | null;
+  lastTestedAt: string | null;
+  lastTestMessage: string | null;
+  lastUsedAt: string | null;
+  allowedUserIds: string[] | null;
+  usesCertificate: boolean;
+  needsProcessNumber: boolean;
+};
+
+export type HubConnectable = {
+  key: string;
+  name: string;
+  category: IntegrationCategory;
+  purpose: string;
+  limitations: string | null;
+  officialUrl: string | null;
+  fields: IntegrationCredentialField[];
+  needsProcessNumber: boolean;
+  acceptsCertificate: boolean;
+  oauth: { ready: boolean } | null;
+};
+
+export type HubCertificate = {
+  id: string;
+  holderName: string;
+  holderDocument: string | null;
+  issuer: string;
+  validTo: string;
+  daysLeft: number;
+  own: boolean;
+  allowedUserIds: string[];
+  lastUsedAt: string | null;
+};
+
+export type HubConnectResult = { connection: HubConnection; ok: boolean; message: string };
 
 export type HubExecution = {
   id: string;
@@ -388,6 +431,34 @@ export const hub = {
     ),
   execute: (orgId: string, key: string, operation: string, body: unknown) =>
     api<HubResult>(org(orgId, `/connectors/${key}/operations/${operation}/execute`), "POST", body),
+  connections: (orgId: string) =>
+    api<{
+      connections: HubConnection[];
+      available: HubConnectable[];
+      certificates: HubCertificate[];
+    }>(org(orgId, "/connections")),
+  connect: (orgId: string, key: string, body: unknown) =>
+    api<HubConnectResult>(org(orgId, `/connections/${key}`), "POST", body),
+  retest: (orgId: string, key: string, processNumber?: string) =>
+    api<HubConnectResult>(org(orgId, `/connections/${key}/test`), "POST", {
+      ...(processNumber ? { processNumber } : {}),
+    }),
+  connectionAccess: (orgId: string, key: string, allowedUserIds: string[] | null) =>
+    api<{ connection: HubConnection }>(org(orgId, `/connections/${key}/access`), "PUT", {
+      allowedUserIds,
+    }),
+  startOAuth: (orgId: string, key: string) =>
+    api<{ url: string }>(org(orgId, `/connections/${key}/oauth`), "POST", {}),
+  completeOAuth: (body: { state: string; code: string }) =>
+    api<HubConnectResult>("/integration-hub/oauth/complete", "POST", body),
+  saveCertificate: (orgId: string, body: unknown) =>
+    api<{ certificate: HubCertificate }>(org(orgId, "/certificates"), "POST", body),
+  certificateAccess: (orgId: string, id: string, allowedUserIds: string[]) =>
+    api<{ certificate: HubCertificate }>(org(orgId, `/certificates/${id}/access`), "PUT", {
+      allowedUserIds,
+    }),
+  removeCertificate: (orgId: string, id: string) =>
+    api<{ removed: boolean }>(org(orgId, `/certificates/${id}`), "DELETE"),
   saveCredentials: (orgId: string, key: string, credentials: Record<string, string>) =>
     api<{ connected: boolean }>(org(orgId, `/connectors/${key}/credentials`), "PUT", {
       credentials,
@@ -460,6 +531,11 @@ export const hubAdmin = {
   addCourt: (court: string) => api<One>(root("/courts"), "POST", { court }),
   homologatePublic: () => api<HubHomologationReport>(root("/homologate-public"), "POST", {}),
   homologateNative: () => api<HubHomologationReport>(root("/homologate-native"), "POST", {}),
+  saveOAuthApp: (key: string, clientId: string, clientSecret: string) =>
+    api<{ ready: boolean; redirectUri: string }>(root(`/connectors/${key}/oauth-app`), "PUT", {
+      clientId,
+      clientSecret,
+    }),
   usage: () => api<HubUsage>(root("/usage")),
   requests: () => api<{ items: HubRequest[] }>(root("/requests")),
   review: (id: string, body: unknown) =>

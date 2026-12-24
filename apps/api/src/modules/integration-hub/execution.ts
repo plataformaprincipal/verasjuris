@@ -19,8 +19,11 @@ import { requireOrganizationPermission } from "../auth/routes.js";
 import type { RequestMeta } from "../auth/service.js";
 import { getDocumentDownloadStream } from "../documents/service.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
+import { useCertificate } from "./certificate-service.js";
 import {
   actorId,
+  isOperationAvailable,
+  isSelfService,
   requireHubManager,
   type HubActor,
   checkCredentials,
@@ -51,7 +54,7 @@ export type ExecuteInput = {
   skipCache: boolean;
 };
 
-function findOperation(connector: HubConnector, key: string): IntegrationOperation {
+export function findOperation(connector: HubConnector, key: string): IntegrationOperation {
   const operation = connector.operations.find((item) => item.key === key);
   if (!operation) throw new AppError("NOT_FOUND", "Operação não encontrada nesta integração.");
   return operation;
@@ -318,12 +321,15 @@ export async function executeForOrganization(
   if (!isCallable(connector)) {
     throw new AppError("CONFLICT", "Este sistema é usado pelo site oficial, sem chamada direta.");
   }
-  if (connector.status !== "operational") {
-    throw new AppError("NOT_CONFIGURED", "Esta integração ainda não está operacional.");
-  }
   const operation = findOperation(connector, operationKey);
-  if (!connector.operationTests[operation.key]) {
-    throw new AppError("NOT_CONFIGURED", "Esta operação ainda não foi homologada.");
+  const connection = await findConnection(ctx.db, connector.id, organizationId);
+  if (!isOperationAvailable(connector, operation.key, connection)) {
+    throw new AppError(
+      "NOT_CONFIGURED",
+      isSelfService(connector)
+        ? "Conecte a sua conta em Minhas conexões para usar esta integração."
+        : "Esta integração ainda não está operacional.",
+    );
   }
   requireLiveCalls(ctx);
   if (operation.mutating && !input.idempotencyKey) {
@@ -402,7 +408,12 @@ export async function executeForOrganization(
     }
   }
 
-  const { credentials, own } = await resolveCredentials(ctx, connector, organizationId);
+  const { credentials, own, onRefreshToken } = await resolveCredentials(
+    ctx,
+    connector,
+    organizationId,
+    userId,
+  );
   // Contrato próprio da organização: o fornecedor cobra dela, não do VerasJuris.
   const costCents = own ? 0 : connector.costCents;
   const priceCents = own ? 0 : connector.priceCents;
@@ -443,6 +454,7 @@ export async function executeForOrganization(
         params,
         credentials,
         timeoutMs: connector.timeoutMs,
+        ...(onRefreshToken ? { onRefreshToken } : {}),
       },
       ctx.transport,
     );
@@ -457,6 +469,18 @@ export async function executeForOrganization(
       output: null,
       data: null,
     };
+  }
+
+  if (own && ["AUTH_REJECTED", "NOT_SENT"].includes(outcome.errorCode ?? "")) {
+    await ctx.db
+      .update(hubConnections)
+      .set({ status: "failed", lastTestMessage: outcome.message, updatedAt: new Date() })
+      .where(
+        and(
+          eq(hubConnections.connectorId, connector.id),
+          eq(hubConnections.organizationId, organizationId),
+        ),
+      );
   }
 
   const finished = await finishExecution(ctx, {
@@ -486,15 +510,65 @@ export async function executeForOrganization(
   };
 }
 
+/** Junta o que fica guardado à parte: certificado do cofre e aplicativo do provedor. */
+export async function completeCredentials(
+  ctx: HubContext,
+  connector: HubConnector,
+  organizationId: string,
+  userId: string,
+  stored: Record<string, string>,
+): Promise<Record<string, string>> {
+  const { certificate_id, oauth_app, ...out } = stored;
+  if (certificate_id) {
+    const { pfxBase64, password } = await useCertificate(
+      ctx,
+      organizationId,
+      userId,
+      certificate_id,
+    );
+    out.pfx_base64 = pfxBase64;
+    out.pfx_password = password;
+  }
+  if (oauth_app) {
+    const app = await findConnection(ctx.db, connector.id, null);
+    if (!app) throw new AppError("NOT_CONFIGURED", `Conecte ${connector.name} de novo.`);
+    Object.assign(out, await openSecret<Record<string, string>>(ctx, app.secretReference));
+  }
+  return out;
+}
+
 async function resolveCredentials(
   ctx: HubContext,
   connector: HubConnector,
   organizationId: string,
-): Promise<{ credentials: Record<string, string>; own: boolean }> {
+  userId: string,
+): Promise<{
+  credentials: Record<string, string>;
+  own: boolean;
+  onRefreshToken?: (token: string) => Promise<void>;
+}> {
   if (connector.credentialScope === "none") return { credentials: {}, own: false };
   if (connector.credentialScope !== "platform") {
     const own = await findConnection(ctx.db, connector.id, organizationId);
-    if (own) return { credentials: await openSecret(ctx, own.secretReference), own: true };
+    if (own?.allowedUserIds && !own.allowedUserIds.includes(userId)) {
+      throw new AppError(
+        "AUTHORIZATION_ERROR",
+        `Quem conectou ${connector.name} não liberou o uso para o seu usuário.`,
+      );
+    }
+    if (own) {
+      const stored = await openSecret<Record<string, string>>(ctx, own.secretReference);
+      return {
+        credentials: await completeCredentials(ctx, connector, organizationId, userId, stored),
+        own: true,
+        onRefreshToken: async (token) => {
+          await ctx.db
+            .update(hubConnections)
+            .set({ secretReference: await sealSecret(ctx, { ...stored, refresh_token: token }) })
+            .where(eq(hubConnections.id, own.id));
+        },
+      };
+    }
   }
   if (connector.credentialScope !== "organization") {
     const platform = await findPlatformConnection(ctx.db, connector);
@@ -502,7 +576,7 @@ async function resolveCredentials(
       return { credentials: await openSecret(ctx, platform.secretReference), own: false };
     }
   }
-  throw new AppError("NOT_CONFIGURED", `Cadastre a credencial de ${connector.name} para usar.`);
+  throw new AppError("NOT_CONFIGURED", `Conecte a sua conta de ${connector.name} para usar.`);
 }
 
 async function startExecution(

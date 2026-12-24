@@ -5,6 +5,7 @@ import { AppError } from "@verasjuris/types";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { captureAllActiveMonitors } from "./modules/court-communications/capture.js";
 import { processRpiEdition } from "./modules/inpi/capture.js";
+import { notifyExpiringCertificates } from "./modules/integration-hub/certificate-service.js";
 import type { HubContext } from "./modules/integration-hub/context.js";
 import { homologateNativeConnectors } from "./modules/integration-hub/native-homologation.js";
 import { homologatePublicConnectors } from "./modules/integration-hub/public-homologation.js";
@@ -68,6 +69,6 @@ export function registerCronRoutes(
     );
     for (const { key, result, detail } of items)
       request.log.info({ key, result, detail }, "Reteste");
-    return { items };
+    return { items, certificatesNotified: await notifyExpiringCertificates(deps.db) };
   });
 }

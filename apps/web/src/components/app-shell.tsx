@@ -22,6 +22,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu as MenuIcon,
+  KeyRound,
   Plug,
   ScrollText,
   Shield,
@@ -76,6 +77,7 @@ type NavItem = {
     | "inpi"
     | "procedimentos"
     | "integracoes"
+    | "conexoes"
     | "ia"
     | "configuracoes-ia"
     | "oportunidades"
@@ -114,6 +116,7 @@ const icons = {
   inpi: Tags,
   procedimentos: Scale,
   integracoes: Plug,
+  conexoes: KeyRound,
   crm: Handshake,
   leads: ContactRound,
   clientes: UsersRound,

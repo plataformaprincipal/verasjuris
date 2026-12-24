@@ -98,6 +98,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
                   icon: "documentos-juridicos" as const,
                 },
                 { href: "/app/integracoes", label: "Integrações", icon: "integracoes" as const },
+                { href: "/app/conexoes", label: "Minhas conexões", icon: "conexoes" as const },
               ]
             : []),
           ...([

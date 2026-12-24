@@ -123,6 +123,7 @@ const BRAZIL_ROUTES = [
   "/v1/platform/integration-hub/homologate-(?:native|public)",
   "/v1/platform/integration-hub/connectors/[^/]+/operations/[^/]+/test",
   "/v1/organizations/[^/]+/integration-hub/connectors/[^/]+/operations/[^/]+/execute",
+  "/v1/organizations/[^/]+/integration-hub/connections/[^/]+(?:/test)?",
   "/v1/organizations/[^/]+/integration-hub/filings/[^/]+/(?:send|track)",
 ];
 

@@ -35,6 +35,7 @@ import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import type { z } from "zod";
 import { requireOrganizationPermission } from "../auth/routes.js";
 import type { RequestMeta } from "../auth/service.js";
+import { useCertificate } from "./certificate-service.js";
 import {
   loadConnectorForOrganization,
   openSecret,
@@ -374,9 +375,11 @@ export async function sendFiling(
     throw new AppError("CONFLICT", "Este protocolo já foi enviado. Confira o resultado.");
   }
   const draft = await openSecret<Draft>(ctx, filing.payloadReference);
-  const certificate = input.certificate
-    ? openCertificate(input.certificate.pfxBase64, input.certificate.password)
-    : null;
+  const certificate = input.certificateId
+    ? (await useCertificate(ctx, organizationId, account.user.id, input.certificateId)).certificate
+    : input.certificate
+      ? openCertificate(input.certificate.pfxBase64, input.certificate.password)
+      : null;
   if (certificate) assertCertificateHolder(certificate.summary.subject, lawyer.name);
   const fingerprint = await fingerprintOf(ctx, filing, draft);
   const authorization: Authorization = {

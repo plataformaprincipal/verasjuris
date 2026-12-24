@@ -7,6 +7,7 @@ import {
 } from "@verasjuris/types";
 import { createHash, randomUUID } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
+import { connectionBaseUrl } from "./connections.js";
 import {
   assertSafeHubUrl,
   HubTransportError,
@@ -33,6 +34,8 @@ export type HubCall = {
   params: HubParams;
   credentials: HubCredentials;
   timeoutMs: number;
+  /** Alguns provedores trocam o refresh token a cada uso; o novo precisa ser guardado. */
+  onRefreshToken?: (token: string) => Promise<void>;
 };
 
 export type HubOutcome = {
@@ -535,6 +538,10 @@ async function resolveAccessToken(call: HubCall, transport: HubTransport): Promi
       "O sistema externo não autorizou o acesso. Revise as credenciais.",
     );
   }
+  const rotated = answer.refresh_token;
+  if (refresh && typeof rotated === "string" && rotated && rotated !== credentials.refresh_token) {
+    await call.onRefreshToken?.(rotated);
+  }
   const extra = Object.fromEntries(
     Object.entries(answer).filter(
       (entry): entry is [string, string] => typeof entry[1] === "string",
@@ -560,7 +567,8 @@ export async function executeHubCall(
   let request: HubHttpRequest;
   try {
     const credentials = await resolveAccessToken(call, transport);
-    request = buildHubRequest({ ...call, credentials });
+    const baseUrl = connectionBaseUrl(call.baseUrl, credentials);
+    request = buildHubRequest({ ...call, baseUrl, credentials });
   } catch (error) {
     if (error instanceof AppError) return failure("NOT_SENT", error.message, null);
     if (error instanceof HubTransportError) {

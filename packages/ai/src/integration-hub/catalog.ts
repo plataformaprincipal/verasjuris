@@ -276,7 +276,7 @@ const judicial: CatalogConnector[] = [
     "https://www.escavador.com/business/api",
     {
       docsUrl: "https://api.escavador.com/v2/docs/",
-      baseUrl: "https://api.escavador.com/api/v2",
+      baseUrl: "https://api.escavador.com/api",
       auth: token("Authorization", "Bearer {{cred.token}}", "Token da API"),
       credentialScope: "either",
       cacheTtlSeconds: HOUR,
@@ -284,9 +284,19 @@ const judicial: CatalogConnector[] = [
         "Cada consulta é cobrada pelo Escavador. Defina custo e créditos antes de ativar.",
       operations: [
         get(
+          "saldo",
+          "Consultar saldo",
+          "/v1/quantidade-creditos",
+          [],
+          {},
+          {
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+          },
+        ),
+        get(
           "processo",
           "Consultar processo",
-          "/processos/numero_cnj/{{param.numero}}",
+          "/v2/processos/numero_cnj/{{param.numero}}",
           [CNJ],
           {},
           {
@@ -296,7 +306,7 @@ const judicial: CatalogConnector[] = [
         get(
           "movimentacoes",
           "Listar movimentações",
-          "/processos/numero_cnj/{{param.numero}}/movimentacoes",
+          "/v2/processos/numero_cnj/{{param.numero}}/movimentacoes",
           [CNJ],
           {},
           { headers: { "X-Requested-With": "XMLHttpRequest" } },
@@ -304,7 +314,7 @@ const judicial: CatalogConnector[] = [
         get(
           "processos_oab",
           "Processos por OAB",
-          "/advogado/processos",
+          "/v2/advogado/processos",
           [
             text("oab_estado", "UF da OAB", true, {
               pattern: "[A-Z]{2}",
@@ -627,6 +637,9 @@ const signature: CatalogConnector[] = [
             requiredOutputs: ["documento_token"],
           },
         },
+        get("listar_documentos", "Listar documentos", "/docs/", [page()], {
+          page: "{{param.pagina}}",
+        }),
         get("detalhar_documento", "Consultar documento", "/docs/{{param.documento_token}}/", [
           text("documento_token", "Token do documento"),
         ]),
@@ -712,10 +725,18 @@ const signature: CatalogConnector[] = [
         fields: [
           ...oauthRefresh("https://account.docusign.com/oauth/token").fields,
           { key: "account_id", label: "Account ID", secret: false, required: true },
+          {
+            key: "servidor",
+            label: "Servidor da conta",
+            secret: false,
+            required: true,
+            help: "Ex.: na3.docusign.net. Aparece no endereço quando você entra na DocuSign.",
+          },
         ],
       },
+      baseUrl: "https://{{cred.servidor}}",
       credentialScope: "either",
-      limitations: "O endereço base muda por conta. Informe o da conta contratada.",
+      limitations: "O servidor muda por conta. Use o da conta contratada.",
       operations: [
         get(
           "listar_envelopes",

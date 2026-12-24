@@ -14,6 +14,7 @@ import {
   EmptyState,
   FormField,
   Input,
+  Select,
   LoadingState,
   PageHeader,
 } from "@verasjuris/ui";
@@ -29,6 +30,7 @@ import {
   money,
   readBase64,
   type HubConnector,
+  type HubCertificate,
   type HubFiling,
   type HubFilingEvent,
 } from "../../../lib/integration-hub";
@@ -387,11 +389,22 @@ function SendForm({
   price: { credits: number; priceCents: number };
   onSent: () => void;
 }) {
+  const [certificates, setCertificates] = useState<HubCertificate[]>([]);
+  const [certificateId, setCertificateId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
   const [authorized, setAuthorized] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void hub.connections(orgId).then((res) => {
+      if (isApiFailure(res)) return;
+      const valid = res.certificates.filter((item) => item.daysLeft >= 0);
+      setCertificates(valid);
+      setCertificateId(valid[0]?.id ?? "");
+    });
+  }, [orgId]);
 
   async function send() {
     setBusy(true);
@@ -399,7 +412,10 @@ function SendForm({
     const res = await hub.sendFiling(orgId, filing.id, {
       authorize: authorized,
       confirm: price,
-      ...(file ? { certificate: { pfxBase64: await readBase64(file), password } } : {}),
+      ...(certificateId ? { certificateId } : {}),
+      ...(file && !certificateId
+        ? { certificate: { pfxBase64: await readBase64(file), password } }
+        : {}),
     });
     setBusy(false);
     setPassword("");
@@ -421,19 +437,37 @@ function SendForm({
           void send();
         }}
       >
-        <FormField
-          id={`${id}-pfx`}
-          label="Certificado A1 (.pfx)"
-          hint="Assina a petição e os anexos. É usado só neste envio e não fica guardado. Deixe vazio se os PDFs já estão assinados, por exemplo com token A3."
-        >
-          <input
+        {certificates.length > 0 ? (
+          <FormField id={`${id}-saved`} label="Assinar com">
+            <Select
+              id={`${id}-saved`}
+              value={certificateId}
+              onChange={(e) => setCertificateId(e.target.value)}
+            >
+              {certificates.map((item) => (
+                <option key={item.id} value={item.id}>
+                  Certificado de {item.holderName}
+                </option>
+              ))}
+              <option value="">Outro certificado ou PDFs já assinados</option>
+            </Select>
+          </FormField>
+        ) : null}
+        {certificateId ? null : (
+          <FormField
             id={`${id}-pfx`}
-            type="file"
-            accept=".pfx,.p12"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </FormField>
-        {file ? (
+            label="Certificado A1 (.pfx)"
+            hint="Assina a petição e os anexos. É usado só neste envio. Para não enviar sempre, guarde em Minhas conexões. Deixe vazio se os PDFs já estão assinados, por exemplo com token A3."
+          >
+            <input
+              id={`${id}-pfx`}
+              type="file"
+              accept=".pfx,.p12"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </FormField>
+        )}
+        {file && !certificateId ? (
           <FormField id={`${id}-pwd`} label="Senha do certificado">
             <Input
               id={`${id}-pwd`}

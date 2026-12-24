@@ -18,6 +18,8 @@ import { upsertConnection } from "./admin-service.js";
 import {
   ensureHubCatalog,
   isCallable,
+  isOperationAvailable,
+  isSelfService,
   loadConnectorForOrganization,
   openSecret,
   sealSecret,
@@ -29,7 +31,7 @@ import { serializeExecution, withoutFiles } from "./execution.js";
 /** Visão do usuário: sem custo interno, endereço técnico ou modelo de chamada. */
 function serializeForOrganization(
   row: HubConnector,
-  connection: { filledFields: string[] } | null,
+  connection: { filledFields: string[]; status: string } | null,
 ) {
   const organizationCredential =
     row.credentialScope === "organization" || row.credentialScope === "either";
@@ -43,6 +45,8 @@ function serializeForOrganization(
     status: row.status,
     officialUrl: row.officialUrl,
     nativePath: row.nativePath,
+    selfService: isSelfService(row),
+    connectionStatus: connection?.status ?? null,
     limitations: row.limitations,
     custom: row.ownerOrganizationId !== null,
     callable: isCallable(row) && !row.nativePath,
@@ -64,7 +68,7 @@ function serializeForOrganization(
       description: operation.description ?? null,
       mutating: operation.mutating,
       params: operation.params,
-      available: row.status === "operational" && Boolean(row.operationTests[operation.key]),
+      available: isOperationAvailable(row, operation.key, connection),
     })),
   };
 }
@@ -86,7 +90,7 @@ export async function listConnectors(
     }),
     ctx.db.query.hubConnections.findMany({
       where: eq(hubConnections.organizationId, organizationId),
-      columns: { connectorId: true, filledFields: true },
+      columns: { connectorId: true, filledFields: true, status: true },
     }),
     ctx.db.query.jurisWorkCreditBalances.findFirst({
       where: and(

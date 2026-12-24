@@ -208,6 +208,11 @@ a {
   line-height: 1.4;
 }
 
+.vj-hint {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
 .vj-technical {
   font-family: var(--vj-font-mono);
   font-size: var(--vj-size-technical);
@@ -216,7 +221,18 @@ a {
 
 .vj-stack {
   display: grid;
-  gap: var(--vj-space-5);
+  gap: var(--vj-space-4);
+}
+
+/* O espaço vem do gap: a margem padrão do navegador somava e abria vãos na tela. */
+.vj-stack > :where(h1, h2, h3, h4, p, ul, ol, dl, figure) {
+  margin-block: 0;
+}
+
+.vj-card-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: var(--vj-leading-title);
 }
 
 .vj-split {
@@ -4424,6 +4440,15 @@ html[data-theme="black"] {
   border-right: 1px solid var(--vj-border);
   background: color-mix(in srgb, var(--vj-surface, #fff) 92%, var(--vj-navy));
 }
+/* Em uma coluna, o menu não divide a altura da tela com o conteúdo. */
+@media (max-width: 900px) {
+  .vj-admin-shell {
+    grid-template-rows: auto 1fr;
+  }
+  .vj-admin-nav {
+    align-content: start;
+  }
+}
 .vj-admin-brand {
   display: grid;
   gap: 0.15rem;
@@ -4583,4 +4608,205 @@ html[data-theme="black"] {
 :where(input, textarea)::placeholder {
   color: var(--vj-gray);
   opacity: 1;
+}
+
+/* —— Central de Integrações e Minhas conexões —— */
+.vj-hub {
+  display: grid;
+  gap: var(--vj-space-5);
+  container-type: inline-size;
+}
+.vj-hub-toolbar {
+  display: grid;
+  gap: var(--vj-space-3);
+}
+.vj-hub-search {
+  position: relative;
+  display: grid;
+}
+.vj-hub-search svg {
+  position: absolute;
+  inset-inline-start: 0.85rem;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--vj-gray);
+  pointer-events: none;
+}
+.vj-hub-search .vj-input {
+  padding-inline-start: 2.6rem;
+}
+.vj-chips {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  gap: var(--vj-space-2);
+  flex-wrap: wrap;
+}
+.vj-chip {
+  min-height: 2.75rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--vj-border);
+  border-radius: 999px;
+  background: var(--vj-white);
+  color: var(--vj-ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.vj-chip span {
+  color: var(--vj-gray);
+  font-variant-numeric: tabular-nums;
+}
+.vj-chip:hover {
+  border-color: var(--vj-blue);
+}
+.vj-chip[aria-pressed="true"] {
+  background: var(--vj-navy);
+  border-color: var(--vj-navy);
+  color: var(--vj-white);
+}
+.vj-chip[aria-pressed="true"] span {
+  color: inherit;
+  opacity: 0.8;
+}
+.vj-hub-group {
+  display: grid;
+  gap: var(--vj-space-3);
+}
+.vj-hub-group > h2 {
+  margin: 0;
+  font-size: var(--vj-size-section);
+}
+.vj-hub-grid {
+  display: grid;
+  gap: var(--vj-space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+}
+.vj-hub-tile {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--vj-space-2);
+  padding: var(--vj-space-4);
+  border: 1px solid var(--vj-border);
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-white);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.vj-hub-tile:hover {
+  border-color: var(--vj-blue);
+}
+.vj-hub-tile p {
+  margin: 0;
+  color: var(--vj-gray);
+  font-size: 0.9375rem;
+}
+.vj-hub-tile strong {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+.vj-hub-tile-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vj-space-2);
+  font-size: 0.875rem;
+}
+.vj-mode {
+  color: var(--vj-gray);
+}
+.vj-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: var(--vj-weight-semibold);
+}
+.vj-state::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.vj-state-success {
+  color: var(--vj-success);
+}
+.vj-state-warning {
+  color: var(--vj-warning);
+}
+.vj-state-error {
+  color: var(--vj-error);
+}
+.vj-state-info {
+  color: var(--vj-blue);
+}
+.vj-state-neutral {
+  color: var(--vj-gray);
+}
+.vj-conn-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--vj-border);
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-white);
+}
+.vj-conn-row {
+  display: grid;
+  gap: var(--vj-space-3);
+  padding: var(--vj-space-4);
+}
+.vj-conn-row + .vj-conn-row {
+  border-top: 1px solid var(--vj-border);
+}
+.vj-conn-row h3,
+.vj-conn-row p {
+  margin: 0;
+}
+.vj-conn-row h3 {
+  font-size: 1.0625rem;
+}
+.vj-conn-main {
+  display: grid;
+  gap: var(--vj-space-1);
+  min-width: 0;
+}
+.vj-check {
+  display: flex;
+  gap: var(--vj-space-3);
+  align-items: flex-start;
+  line-height: 1.45;
+}
+.vj-check input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.1rem 0 0;
+}
+.vj-steps {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@container (min-width: 44rem) {
+  .vj-hub-toolbar {
+    grid-template-columns: minmax(18rem, 1fr) auto;
+    align-items: start;
+  }
+  .vj-conn-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .vj-conn-row > .vj-conn-wide {
+    grid-column: 1 / -1;
+  }
 }
