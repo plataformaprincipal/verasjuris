@@ -50,7 +50,11 @@ export type InpiRpiProviderOptions = {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  /** Espera antes de tentar de novo (ms). Padrão 1500. */
+  retryDelayMs?: number;
 };
+
+const MAX_ATTEMPTS = 4;
 
 /** "17/11/2026" → "2026-11-17" */
 export function parseInpiDate(value: unknown): string | null {
@@ -205,32 +209,44 @@ export class InpiRpiProvider {
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly retryDelayMs: number;
 
   constructor(options: InpiRpiProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? INPI_DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.timeoutMs = options.timeoutMs ?? 40_000;
+    this.retryDelayMs = options.retryDelayMs ?? 1_500;
   }
 
-  private async get(url: string): Promise<Response> {
-    const response = await this.fetchImpl(url, {
-      headers: { "User-Agent": "VerasJuris/1.0 (+https://www.verasjuris.com)" },
-      signal: AbortSignal.timeout(this.timeoutMs),
-    }).catch(() => {
-      throw new AppError("EXTERNAL_SERVICE_ERROR", "Não foi possível acessar a RPI do INPI agora.");
-    });
-    if (response.status === 404) {
-      throw new AppError("NOT_FOUND", "Edição da RPI ainda não publicada.");
+  /**
+   * Lê a resposta inteira. O servidor do INPI às vezes derruba a conexão no meio do
+   * arquivo: queda, demora e erro 5xx ganham nova tentativa.
+   */
+  private async read<T>(url: string, body: (response: Response) => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      let failure = "A conexão com o INPI caiu durante o download. Tente de novo.";
+      try {
+        const response = await this.fetchImpl(url, {
+          headers: { "User-Agent": "VerasJuris/1.0 (+https://www.verasjuris.com)" },
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+        if (response.ok) return await body(response);
+        if (response.status === 404) {
+          throw new AppError("NOT_FOUND", "Edição da RPI ainda não publicada.");
+        }
+        failure = `A RPI respondeu HTTP ${response.status}.`;
+        if (response.status < 500) throw new AppError("EXTERNAL_SERVICE_ERROR", failure);
+      } catch (error) {
+        if (error instanceof AppError) throw error;
+      }
+      if (attempt >= MAX_ATTEMPTS) throw new AppError("EXTERNAL_SERVICE_ERROR", failure);
+      await new Promise((resolve) => setTimeout(resolve, this.retryDelayMs * attempt));
     }
-    if (!response.ok) {
-      throw new AppError("EXTERNAL_SERVICE_ERROR", `A RPI respondeu HTTP ${response.status}.`);
-    }
-    return response;
   }
 
   /** Número da edição mais recente listada no índice oficial. */
   async latestEdition(): Promise<number> {
-    const html = await (await this.get(`${this.baseUrl}/rpi/`)).text();
+    const html = await this.read(`${this.baseUrl}/rpi/`, (response) => response.text());
     const numbers = [...html.matchAll(/RM(\d{4,5})\.zip/g)].map((m) => Number(m[1]));
     if (numbers.length === 0) {
       throw new AppError("EXTERNAL_SERVICE_ERROR", "Índice da RPI sem edições de Marcas.");
@@ -240,8 +256,10 @@ export class InpiRpiProvider {
 
   /** Baixa e descompacta o XML de Marcas de uma edição. */
   async downloadTrademarkXml(edition: number): Promise<string> {
-    const response = await this.get(`${this.baseUrl}/txt/RM${edition}.zip`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const bytes = await this.read(
+      `${this.baseUrl}/txt/RM${edition}.zip`,
+      async (response) => new Uint8Array(await response.arrayBuffer()),
+    );
     let files: Record<string, Uint8Array>;
     try {
       files = unzipSync(bytes, { filter: (file) => file.name.toLowerCase().endsWith(".xml") });

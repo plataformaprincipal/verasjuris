@@ -60,4 +60,29 @@ describe("provas das fontes públicas", () => {
     });
     await expect(provider.probe()).resolves.toContain("RPI 2920");
   });
+
+  it("INPI: tenta de novo quando a conexão cai no meio do arquivo", async () => {
+    let calls = 0;
+    const cut = () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(strToU8("PK"));
+            controller.error(new TypeError("terminated"));
+          },
+        }),
+      );
+    const run = (failures: number) =>
+      new InpiRpiProvider({
+        retryDelayMs: 0,
+        fetchImpl: answering(() => {
+          calls += 1;
+          return calls <= failures ? cut() : new Response('<a href="/txt/RM2920.zip">XML</a>');
+        }),
+      }).latestEdition();
+    await expect(run(2)).resolves.toBe(2920);
+    calls = 0;
+    await expect(run(9)).rejects.toThrow("caiu durante o download");
+    expect(calls).toBe(4);
+  });
 });

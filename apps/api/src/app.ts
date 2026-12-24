@@ -116,7 +116,7 @@ import {
   type ResearchGateway,
   type SocialSecurityProvider,
   type TimeTrackingImportProvider,
-  type DatajudProvider,
+  DatajudProvider,
   DjenProvider,
   InpiRpiProvider,
 } from "@verasjuris/ai";
@@ -198,7 +198,11 @@ import { registerControlRoutes } from "./modules/control/routes.js";
 import { registerAnalyticsRoutes } from "./modules/analytics/routes.js";
 import { registerWorkflowRoutes } from "./modules/workflows/routes.js";
 import { registerIntegrationRoutes } from "./modules/integrations/routes.js";
-import type { HubOptions } from "./modules/integration-hub/context.js";
+import {
+  createHubContext,
+  nativePlatformToken,
+  type HubOptions,
+} from "./modules/integration-hub/context.js";
 import { registerIntegrationHubRoutes } from "./modules/integration-hub/routes.js";
 import { registerSecurityRoutes } from "./modules/security/routes.js";
 import { registerPrivacyRoutes } from "./modules/privacy/routes.js";
@@ -591,15 +595,21 @@ export async function buildApp(options: BuildAppOptions) {
       await registerWorkflowRoutes(v1, deps);
       await registerIntegrationRoutes(v1, deps);
       const djen = options.djenProvider ?? new DjenProvider();
-      const datajud = options.datajudProvider ?? null;
+      const hubContext = createHubContext(deps, options.integrationHub);
+      // A chave colada no Admin vale mais que a do ambiente: o CNJ troca a chave sem aviso.
+      const datajud = async () => {
+        const apiKey = await nativePlatformToken(hubContext, "datajud");
+        return apiKey ? new DatajudProvider({ apiKey }) : (options.datajudProvider ?? null);
+      };
       const inpiProvider = options.inpiProvider ?? new InpiRpiProvider();
       await registerIntegrationHubRoutes(v1, deps, {
         nativeProbes: {
           djen: () => djen.probe(todayInBrazil()),
           inpi: () => inpiProvider.probe(),
           datajud: async () => {
-            if (!datajud) throw new Error("Falta a chave pública do Datajud (DATAJUD_API_KEY).");
-            return datajud.probe();
+            const provider = await datajud();
+            if (!provider) throw new Error("Falta a chave pública do CNJ: cole em Gerenciar.");
+            return provider.probe();
           },
         },
         ...options.integrationHub,

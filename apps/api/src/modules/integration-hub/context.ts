@@ -13,7 +13,7 @@ import {
   CALLABLE_ACCESS_MODES,
   type IntegrationConnectorStatus,
 } from "@verasjuris/types";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import type { ApiDeps } from "../auth/routes.js";
 
 export type HubConnector = typeof hubConnectors.$inferSelect;
@@ -82,6 +82,14 @@ async function syncCatalog(db: AppDatabase): Promise<void> {
     .insert(hubConnectors)
     .values(INTEGRATION_CATALOG.map((item) => ({ ...item, source: "catalog" as const })))
     .onConflictDoNothing({ target: hubConnectors.key });
+  // Módulo próprio não tem definição editável: quem fornece a credencial vem sempre do catálogo.
+  for (const { key, auth, credentialScope, docsUrl, nativePath } of INTEGRATION_CATALOG) {
+    if (!nativePath) continue;
+    await db
+      .update(hubConnectors)
+      .set({ auth, credentialScope, docsUrl })
+      .where(and(eq(hubConnectors.key, key), ne(hubConnectors.credentialScope, credentialScope)));
+  }
   // Uma versão nova do catálogo só alcança o que ninguém editou, testou ou ativou.
   const untouched = await db.query.hubConnectors.findMany({
     where: and(
@@ -130,6 +138,7 @@ export function missingConfiguration(
   connector: HubConnector,
   hasPlatformCredential: boolean,
 ): string[] {
+  if (connector.nativePath) return [];
   if (!isCallable(connector)) return connector.officialUrl ? [] : ["Endereço oficial"];
   const missing: string[] = [];
   if (!connector.baseUrl) missing.push("Endereço base da API");
@@ -178,10 +187,21 @@ export async function baselineStatus(
   db: AppDatabase,
   connector: HubConnector,
 ): Promise<IntegrationConnectorStatus> {
+  // Módulo próprio só sai de "estruturado" com a prova real.
+  if (connector.nativePath) return "structured";
   const platform = await findPlatformConnection(db, connector);
   return missingConfiguration(connector, Boolean(platform)).length === 0
     ? "configured"
     : "structured";
+}
+
+/** Chave guardada no Admin para um módulo próprio; null = nenhuma. */
+export async function nativePlatformToken(ctx: HubContext, key: string): Promise<string | null> {
+  const row = await loadConnector(ctx.db, key);
+  const connection = await findConnection(ctx.db, row.id, null);
+  if (!connection) return null;
+  const { token } = await openSecret<{ token?: string }>(ctx, connection.secretReference);
+  return token?.trim() || null;
 }
 
 export async function loadConnector(db: AppDatabase, key: string): Promise<HubConnector> {

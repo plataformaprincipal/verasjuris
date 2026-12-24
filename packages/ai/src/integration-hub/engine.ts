@@ -394,7 +394,7 @@ export function interpretHubResponse(
     );
   }
   if (status === 401 || status === 403) {
-    return failure("AUTH_REJECTED", "O sistema externo recusou a credencial.", status);
+    return failure("AUTH_REJECTED", `O sistema externo recusou o acesso (HTTP ${status}).`, status);
   }
   if (status === 404)
     return failure("NOT_FOUND", "O sistema externo não encontrou o registro.", status);
@@ -406,6 +406,13 @@ export function interpretHubResponse(
       "O sistema externo limitou as consultas. Tente mais tarde.",
       status,
     );
+  }
+
+  // Bloqueio contra robôs costuma vir com status 200 e uma página no lugar dos dados.
+  const isPage = /^\s*(?:<!doctype html|<html)/i.test(response.body);
+  if (status < 300 && isPage && operation.response.format !== "text") {
+    if (operation.mutating) return uncertain("INVALID_RESPONSE", status);
+    return failure("HTML_PAGE", "O site devolveu uma página no lugar dos dados.", status);
   }
 
   let data: unknown = response.body;
@@ -536,6 +543,15 @@ async function resolveAccessToken(call: HubCall, transport: HubTransport): Promi
   return { ...credentials, ...extra, access_token: token };
 }
 
+function networkMessage(code = ""): string {
+  if (code === "ENOTFOUND") return "O endereço do sistema externo não existe mais (DNS).";
+  if (code === "EAI_AGAIN") return "O endereço do sistema externo não foi localizado agora (DNS).";
+  if (/CERT|SIGNATURE|SELF_SIGNED|TLS|SSL|EPROTO/.test(code)) {
+    return `A conexão segura com o sistema externo falhou (${code}).`;
+  }
+  return `Não foi possível falar com o sistema externo${code ? ` (${code})` : ""}.`;
+}
+
 /** Executa a operação uma única vez. Nunca lança por falha externa: devolve o desfecho. */
 export async function executeHubCall(
   call: HubCall,
@@ -569,6 +585,6 @@ export async function executeHubCall(
     if (error.reason === "too_large") {
       return failure("TOO_LARGE", "A resposta é grande demais. Restrinja a consulta.", null);
     }
-    return failure("NETWORK", "Não foi possível falar com o sistema externo.", null);
+    return failure("NETWORK", networkMessage(error.code), null);
   }
 }

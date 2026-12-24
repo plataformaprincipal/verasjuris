@@ -5,6 +5,7 @@ import {
 } from "@verasjuris/types";
 import { XMLValidator } from "fast-xml-parser";
 import { describe, expect, it } from "vitest";
+import { interpretHubResponse } from "./engine.js";
 import {
   assertSafeHubUrl,
   buildHubRequest,
@@ -396,6 +397,61 @@ describe("amostras de homologação", () => {
       (item) => item.accessMode === "public_api" && item.operations.length > 0,
     );
     for (const item of open) expect(INTEGRATION_SAMPLES[item.key], item.key).toBeDefined();
+  });
+});
+
+describe("fontes públicas corrigidas", () => {
+  const build = (key: string, params: Record<string, string>) => {
+    const connector = INTEGRATION_CATALOG.find((item) => item.key === key)!;
+    return {
+      operation: connector.operations[0]!,
+      request: buildHubRequest({
+        baseUrl: connector.baseUrl!,
+        auth: connector.auth,
+        operation: connector.operations[0]!,
+        params,
+        credentials: { token: "t" },
+        timeoutMs: 1_000,
+      }),
+    };
+  };
+
+  it("EUR-Lex pede o formato que o Cellar aceita e os endereços extintos saíram", () => {
+    expect(build("eur_lex", { celex: "32016R0679" }).request.headers.accept).toBe(
+      "application/sparql-results+json",
+    );
+    const urls = INTEGRATION_CATALOG.map((item) => item.baseUrl).join();
+    expect(urls).not.toContain("dados.mj.gov.br");
+    expect(urls).not.toContain("queridodiario.ok.org.br");
+  });
+
+  it("diz a causa: página no lugar dos dados, acesso recusado e endereço extinto", async () => {
+    const { operation } = build("lexml", { termo: "consumidor", inicio: "1" });
+    const answer = (status: number, body: string) =>
+      interpretHubResponse(operation, { status, headers: {}, body });
+    expect(answer(200, "<!DOCTYPE html><html></html>").errorCode).toBe("HTML_PAGE");
+    expect(answer(403, "").message).toContain("HTTP 403");
+    expect(
+      answer(
+        200,
+        "<srw:searchRetrieveResponse><srw:numberOfRecords>7</srw:numberOfRecords></srw:searchRetrieveResponse>",
+      ).output,
+    ).toEqual({ total: "7" });
+    const lexml = INTEGRATION_CATALOG.find((item) => item.key === "lexml")!;
+    const outcome = await executeHubCall(
+      {
+        baseUrl: lexml.baseUrl!,
+        auth: lexml.auth,
+        operation,
+        params: { termo: "x", inicio: "1" },
+        credentials: {},
+        timeoutMs: 1_000,
+      },
+      async () => {
+        throw new HubTransportError("network", false, "ENOTFOUND");
+      },
+    );
+    expect(outcome.message).toContain("não existe mais");
   });
 });
 
