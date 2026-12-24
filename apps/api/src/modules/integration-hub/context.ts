@@ -259,6 +259,7 @@ export async function loadConnectorForOrganization(
 export function checkCredentials(
   connector: HubConnector,
   input: Record<string, string>,
+  providedElsewhere: readonly string[] = [],
 ): Record<string, string> {
   const fields = connector.auth.fields;
   const known = new Set(fields.map((f) => f.key));
@@ -269,7 +270,9 @@ export function checkCredentials(
   for (const field of fields) {
     const value = input[field.key]?.trim() ?? "";
     if (value) out[field.key] = value;
-    else if (field.required) throw new AppError("VALIDATION_ERROR", `Informe ${field.label}.`);
+    else if (field.required && !providedElsewhere.includes(field.key)) {
+      throw new AppError("VALIDATION_ERROR", `Informe ${field.label}.`);
+    }
   }
   if (Object.keys(out).length === 0) {
     throw new AppError("VALIDATION_ERROR", "Esta integração não usa credenciais.");

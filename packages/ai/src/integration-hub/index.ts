@@ -10,6 +10,7 @@ export { processImportedDocument, type ImportedDocument } from "./document-impor
 export {
   buildHubRequest,
   executeHubCall,
+  verifyHubAccess,
   interpretHubResponse,
   readPath,
   validateHubParams,
@@ -30,6 +31,7 @@ export {
 export {
   connectionBaseUrl,
   connectionTest,
+  isLoginOnlyTest,
   findCourt,
   isCourtSystem,
   needsProcessNumber,

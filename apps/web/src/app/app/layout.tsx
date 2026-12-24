@@ -28,6 +28,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
   const items = [
     { href: "/app", label: "Painel", icon: "painel" as const },
     { href: "/app/conta", label: "Conta", icon: "conta" as const },
+    { href: "/app/parceiro", label: "Painel do parceiro", icon: "parceiro" as const },
     ...(showProfiles ? [{ href: "/app/perfis", label: "Perfis", icon: "perfis" as const }] : []),
     ...(organization
       ? [
@@ -82,6 +83,9 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
             : []),
           ...(permissions.has("administrative_process.read")
             ? [
+                { href: "/app/assistido/inss", label: "INSS", icon: "previdenciario" as const },
+                { href: "/app/assistido", label: "Assistido", icon: "assistido" as const },
+                { href: "/app/consultas", label: "Consultas", icon: "consultas" as const },
                 { href: "/app/inpi", label: "INPI", icon: "inpi" as const },
                 {
                   href: "/app/procedimentos",

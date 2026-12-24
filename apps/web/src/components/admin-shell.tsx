@@ -15,6 +15,7 @@ import {
   Store,
   Users,
   UsersRound,
+  Handshake,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -26,6 +27,7 @@ const NAV = [
   { href: "/admin/organizacoes", label: "Organizações", icon: Building2 },
   { href: "/admin/equipe", label: "Equipe", icon: UsersRound },
   { href: "/admin/financeiro", label: "Financeiro", icon: CreditCard },
+  { href: "/admin/parceiros", label: "Parceiros", icon: Handshake },
   { href: "/admin/marketplace", label: "Marketplace", icon: Store },
   { href: "/admin/social", label: "Rede social", icon: Activity },
   { href: "/admin/juris-one", label: "Juris One", icon: Sparkles },

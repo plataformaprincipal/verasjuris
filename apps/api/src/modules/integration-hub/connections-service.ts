@@ -1,6 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   connectionTest,
+  isLoginOnlyTest,
+  verifyHubAccess,
   COURT_PRESETS,
   executeHubCall,
   findCourt,
@@ -101,28 +103,25 @@ async function runTest(
     throw new AppError("CONFLICT", "Esta integração ainda não tem um teste seguro de conexão.");
   }
   const operation = findOperation(connector, test.operation);
-  const params = validateHubParams(operation, {
-    ...test.params(),
-    ...(processNumber ? { numero: processNumber } : {}),
-  });
+  const loginOnly = isLoginOnlyTest(connector.key);
+  const params = loginOnly
+    ? {}
+    : validateHubParams(operation, {
+        ...test.params(),
+        ...(processNumber ? { numero: processNumber } : {}),
+      });
   const startedAt = new Date();
-  const outcome: HubOutcome = await executeHubCall(
-    {
-      baseUrl: connector.baseUrl!,
-      auth: connector.auth,
-      operation,
-      params,
-      credentials: await completeCredentials(
-        ctx,
-        connector,
-        organizationId,
-        account.user.id,
-        stored,
-      ),
-      timeoutMs: connector.timeoutMs,
-    },
-    ctx.transport,
-  );
+  const access = {
+    auth: connector.auth,
+    credentials: await completeCredentials(ctx, connector, organizationId, account.user.id, stored),
+    timeoutMs: connector.timeoutMs,
+  };
+  const outcome: HubOutcome = loginOnly
+    ? await verifyHubAccess(access, ctx.transport)
+    : await executeHubCall(
+        { ...access, baseUrl: connector.baseUrl!, operation, params },
+        ctx.transport,
+      );
   const finishedAt = new Date();
   await ctx.db.insert(hubExecutions).values({
     connectorId: connector.id,
@@ -140,12 +139,14 @@ async function runTest(
     finishedAt,
   });
   return outcome.status === "succeeded"
-    ? { ok: true, message: "Leitura real concluída. Conexão ativa." }
+    ? {
+        ok: true,
+        message: loginOnly
+          ? "Login confirmado. Conexão ativa."
+          : "Leitura real concluída. Conexão ativa.",
+      }
     : { ok: false, message: outcome.message ?? "O sistema externo não confirmou o acesso." };
 }
-
-const _formatCnj = (value: string) =>
-  value.replace(/^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$/, "$1-$2.$3.$4.$5.$6");
 
 async function save(
   ctx: HubContext,
@@ -280,7 +281,12 @@ export async function connect(
       "Informe um processo em que você atua neste tribunal. Ele só é lido, para provar o acesso.",
     );
   }
-  const stored: Record<string, string> = checkCredentials(connector, input.credentials);
+  // O certificado guardado em Minhas conexões ocupa o lugar do arquivo e da senha.
+  const stored: Record<string, string> = checkCredentials(
+    connector,
+    input.credentials,
+    input.certificateId ? ["pfx_base64", "pfx_password"] : [],
+  );
   if (input.certificateId) stored.certificate_id = input.certificateId;
   const result = await runTest(
     ctx,

@@ -389,7 +389,8 @@ export async function addRequirement(
   const current = await requireRequest(ctx.db, organizationId, id);
   if (current.status === "closed") throw new AppError("CONFLICT", "Este pedido já foi encerrado.");
   const dueOn =
-    input.dueOn ?? (await dueDate(input.receivedOn, { days: input.days!, counting: "calendar" }));
+    input.dueOn ??
+    (await dueDate(input.receivedOn, { days: input.days!, counting: input.counting }));
   if (dueOn < input.receivedOn) {
     throw new AppError("VALIDATION_ERROR", "O prazo final é anterior ao recebimento.");
   }
@@ -399,7 +400,7 @@ export async function addRequirement(
     actor: "party",
     basis: input.dueOn
       ? "Data informada na exigência."
-      : `${input.days} dias corridos a partir do recebimento. Confira na exigência.`,
+      : `${input.days} dias ${input.counting === "business" ? "úteis" : "corridos"} a partir do recebimento. Confira na exigência.`,
     dueOn,
   });
   const [row] = await ctx.db

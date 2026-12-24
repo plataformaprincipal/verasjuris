@@ -408,6 +408,7 @@ export async function getCase(ctx: HubContext, account: SessionAccount, id: stri
       area: item.area,
       state: item.stateCode,
       summary: item.summary,
+      sharesDocuments: item.shareDocuments,
       client: { name: profile?.displayName ?? client.email, email: client.email },
       protocolNumber: request.protocolNumber,
       protocolDate: request.protocolDate,

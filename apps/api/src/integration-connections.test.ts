@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import type { HubHttpRequest, HubHttpResponse } from "@verasjuris/ai";
 import {
   hubCertificates,
@@ -168,6 +169,102 @@ describe("Minhas conexões", () => {
       const res = await call(app, "POST", hub(`/connections/${key}`), { credentials }, cookie);
       expect(res.json(), `${key} ${res.body}`).toMatchObject({ ok: true });
       expect(sent, key).toHaveLength(1);
+      await call(app, "DELETE", hub(`/connectors/${key}/credentials`), undefined, cookie);
+    }
+  });
+
+  it("conecta EUIPO, USPTO, SEFAZ e e-CAC, e mostra o motivo das que faltam", async () => {
+    const connect = async (key: string, credentials: Json, extra: Json = {}) => {
+      sent = [];
+      const res = await call(
+        app,
+        "POST",
+        hub(`/connections/${key}`),
+        { credentials, ...extra },
+        cookie,
+      );
+      return res.json<Json>();
+    };
+    respond = (request) =>
+      request.url.includes("accessToken")
+        ? json({ access_token: "tk" })
+        : json({ trademarks: [], count: 0 });
+    expect(await connect("euipo", { client_id: "app-1", client_secret: "s" })).toMatchObject({
+      ok: true,
+    });
+    expect(sent[1]!.headers).toMatchObject({
+      authorization: "Bearer tk",
+      "x-ibm-client-id": "app-1",
+    });
+    expect(new URL(sent[1]!.url).searchParams.get("query")).toBe(
+      'wordMarkSpecification.verbalElement=="OATLY"',
+    );
+    expect(await connect("uspto", { token: "chave-uspto" })).toMatchObject({ ok: true });
+    expect(sent[0]!.headers["x-api-key"]).toBe("chave-uspto");
+
+    const pfxBase64 = makeTestCertificate("ICP-Brasil", new Date("2040-01-01"));
+    const saved = await call(
+      app,
+      "POST",
+      hub("/certificates"),
+      { pfxBase64, password: "senha", consent: true },
+      cookie,
+    );
+    const certificateId = saved.json<Json>().certificate.id;
+    const nfe = (cStat: string, inner = ""): HubHttpResponse => ({
+      status: 200,
+      headers: {},
+      body: `<soap:Envelope xmlns:soap="x"><soap:Body><r><retDistDFeInt><cStat>${cStat}</cStat><xMotivo>motivo ${cStat}</xMotivo><ultNSU>7</ultNSU><maxNSU>9</maxNSU>${inner}</retDistDFeInt></r></soap:Body></soap:Envelope>`,
+    });
+    const sefaz = { cnpj: "11222333000181", uf: "25" };
+    respond = () => nfe("656");
+    expect(await connect("sefaz_estaduais", sefaz, { certificateId })).toMatchObject({
+      ok: false,
+      message: "motivo 656",
+    });
+    respond = () => nfe("137");
+    expect(await connect("sefaz_estaduais", sefaz, { certificateId })).toMatchObject({ ok: true });
+    expect(sent[0]!.clientCertificate?.passphrase).toBe("senha");
+    expect(String(sent[0]!.body)).toContain("<CNPJ>11222333000181</CNPJ>");
+    const zipped = gzipSync('<?xml version="1.0"?><resNFe><xNome>Fornecedor X</xNome></resNFe>');
+    respond = () =>
+      nfe("138", `<lote><docZip NSU="8">${zipped.toString("base64")}</docZip></lote>`);
+    const notes = await call(
+      app,
+      "POST",
+      hub("/connectors/sefaz_estaduais/operations/listar_notas/execute"),
+      { params: { ultimo_nsu: "7" } },
+      cookie,
+    );
+    expect(notes.json<Json>().output, notes.body).toMatchObject({ maior_nsu: "9" });
+    expect(notes.body).toContain("Fornecedor X");
+
+    respond = () => json({ access_token: "a", jwt_token: "j" });
+    const ecac = { client_id: "k", client_secret: "s", cnpj_contratante: "11222333000181" };
+    expect(await connect("ecac", ecac, { certificateId })).toMatchObject({
+      ok: true,
+      message: "Login confirmado. Conexão ativa.",
+    });
+    expect(sent.map((item) => item.url)).toEqual([
+      "https://autenticacao.sapi.serpro.gov.br/authenticate",
+    ]);
+
+    const catalog = await call(app, "GET", hub("/connectors"), undefined, cookie);
+    const items = catalog.json<{ items: Json[] }>().items;
+    for (const key of [
+      "esocial",
+      "bry",
+      "serasa_experian",
+      "spc_brasil",
+      "autoridades_certificadoras",
+    ]) {
+      const item = items.find((entry) => entry.key === key)!;
+      expect(item, key).toMatchObject({ selfService: false, connectionStatus: null });
+      expect(item.limitations, key).toMatch(/^Em preparação/);
+      expect(item.operations.some((operation: Json) => operation.available)).toBe(false);
+    }
+    await call(app, "DELETE", hub(`/certificates/${certificateId}`), undefined, cookie);
+    for (const key of ["euipo", "uspto", "sefaz_estaduais", "ecac"]) {
       await call(app, "DELETE", hub(`/connectors/${key}/credentials`), undefined, cookie);
     }
   });

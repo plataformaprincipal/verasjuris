@@ -22,7 +22,13 @@ const TESTS: Record<string, ConnectionTest> = {
   google_calendar: { operation: "listar_eventos", params: () => ({ desde: today() }) },
   onedrive: { operation: "buscar_arquivos", params: () => ({ termo: "a" }) },
   dropbox: { operation: "buscar_arquivos", params: () => ({ termo: "a" }) },
+  uspto: { operation: "buscar_patentes", params: () => ({ termo: "battery" }) },
+  euipo: { operation: "buscar_marcas", params: () => ({ nome: "OATLY" }) },
+  sefaz_estaduais: { operation: "listar_notas", params: () => ({ ultimo_nsu: "0" }) },
 };
+
+/** O Serpro cobra por consulta: a prova é só o login com o certificado, que não é cobrado. */
+export const isLoginOnlyTest = (key: string) => key === "ecac";
 
 export const isCourtSystem = (key: string) => COURT_SYSTEMS.has(key);
 
@@ -35,6 +41,7 @@ export function connectionTest(
   operations: IntegrationOperation[],
 ): ConnectionTest | null {
   if (TESTS[key]) return TESTS[key];
+  if (isLoginOnlyTest(key)) return { operation: "consultar", params: () => ({}) };
   return needsProcessNumber(operations)
     ? { operation: "consultar_processo", params: () => ({}) }
     : null;

@@ -7,6 +7,7 @@ import {
   AdminRequests,
   AdminUsage,
 } from "../../../../components/integration-hub/admin-hub";
+import { AdminGuides } from "../../../../components/assisted/admin-guides";
 import { Tabs } from "../../../../components/integration-hub/shared";
 import {
   fetchPlatformIntegrations,
@@ -83,6 +84,7 @@ function HealthPanel() {
 
 const TABS = [
   { id: "hub", label: "Central" },
+  { id: "guides", label: "Roteiros" },
   { id: "requests", label: "Solicitações" },
   { id: "usage", label: "Consumo" },
   { id: "health", label: "Saúde da plataforma" },
@@ -98,6 +100,7 @@ export default function AdminIntegrationsPage() {
       />
       <Tabs label="Seções das integrações" items={TABS} current={tab} onSelect={setTab} />
       {tab === "hub" ? <AdminConnectors /> : null}
+      {tab === "guides" ? <AdminGuides /> : null}
       {tab === "requests" ? <AdminRequests /> : null}
       {tab === "usage" ? <AdminUsage /> : null}
       {tab === "health" ? <HealthPanel /> : null}

@@ -130,6 +130,7 @@ export const assistedRequirementSchema = z
     description: z.string().trim().min(5, "Diga o que o órgão pediu.").max(1000),
     receivedOn: day,
     days: z.number().int().min(1).max(365).optional(),
+    counting: z.enum(["calendar", "business"]).default("calendar"),
     dueOn: day.optional(),
   })
   .refine((value) => value.days !== undefined || value.dueOn !== undefined, {

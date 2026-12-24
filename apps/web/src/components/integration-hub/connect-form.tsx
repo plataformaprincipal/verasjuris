@@ -33,6 +33,9 @@ export function ConnectForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fields = item.fields.filter((field) => !PFX.includes(field.key));
+  const certificateRequired = item.fields.some(
+    (field) => field.key === "pfx_base64" && field.required,
+  );
 
   async function submit() {
     setBusy(true);
@@ -109,19 +112,24 @@ export function ConnectForm({
       {item.acceptsCertificate ? (
         <FormField
           id="connect-certificate"
-          label="Certificado digital (opcional)"
+          label={certificateRequired ? "Certificado digital" : "Certificado digital (opcional)"}
           hint={
-            certificates.length > 0
-              ? "Use se o tribunal exigir certificado no acesso."
-              : "Se o tribunal exigir, guarde o seu certificado A1 nesta página primeiro."
+            certificateRequired
+              ? certificates.length > 0
+                ? undefined
+                : "Guarde o certificado A1 nesta página primeiro."
+              : certificates.length > 0
+                ? "Use se o tribunal exigir certificado no acesso."
+                : "Se o tribunal exigir, guarde o seu certificado A1 nesta página primeiro."
           }
         >
           <Select
             id="connect-certificate"
+            required={certificateRequired}
             value={certificateId}
             onChange={(e) => setCertificateId(e.target.value)}
           >
-            <option value="">Não usar</option>
+            <option value="">{certificateRequired ? "Selecione" : "Não usar"}</option>
             {certificates.map((certificate) => (
               <option key={certificate.id} value={certificate.id}>
                 {certificate.holderName}
