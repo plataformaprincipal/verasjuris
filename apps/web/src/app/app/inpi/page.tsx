@@ -146,9 +146,10 @@ export default function InpiPage() {
       />
 
       <Alert tone="info" title="Como funciona">
-        A RPI sai às terças. A consulta automática roda às terças e quartas. Prazos da LPI são em
-        dias corridos (art. 221) e contam da publicação; o vencimento sugerido vai para o dia útil
-        seguinte quando cai em fim de semana ou feriado. Confirme cada prazo.
+        A RPI sai às terças. A consulta não é automática: toque em “Consultar última RPI” toda
+        semana. Prazos da LPI são em dias corridos (art. 221) e contam da publicação; o vencimento
+        sugerido vai para o dia útil seguinte quando cai em fim de semana ou feriado. Confirme cada
+        prazo.
         {monitors?.lastRun
           ? ` Última edição processada: ${monitors.lastRun.edition} (${formatDate(monitors.lastRun.publishedOn)}).`
           : ""}
