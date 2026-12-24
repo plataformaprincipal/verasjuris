@@ -15,6 +15,7 @@ import { bootstrapEtapa6, type Etapa6Setup } from "./etapa6.fixtures.js";
 import { syncCommercialCatalog } from "./modules/commerce/catalog-sync.js";
 import { EntitlementService } from "./modules/finance/entitlement-service.js";
 import { nextPeriod } from "./modules/store/fulfillment.js";
+import { checkStatistics } from "./modules/store/statistics-check.js";
 import { bonusDays } from "./modules/store/service.js";
 import { call } from "./test-helpers.js";
 
@@ -329,6 +330,20 @@ describe("loja da plataforma", () => {
       (item) => item.id === row.id,
     )!;
     expect(after.currentPeriodEnd!.getTime()).toBeGreaterThan(row.currentPeriodEnd!.getTime());
+  });
+
+  it("Jurimetria sai de venda quando a estatística do CNJ falha", async () => {
+    const canBuy = async () =>
+      (await call(app, "GET", "/v1/store"))
+        .json<Json>()
+        .products.find((i: Json) => i.sku === "AI_JURIMETRIA").canBuy;
+    expect(await canBuy()).toBe(true);
+    await checkStatistics(database.db, async () => null);
+    expect(await canBuy()).toBe(false);
+    expect((await buy({ sku: "AI_JURIMETRIA" })).status).toBe(409);
+    const answer = { encontrados: 9, amostra: 9, comDecisao: 4, diasAteDecisao: null };
+    await checkStatistics(database.db, async () => ({ statistics: async () => answer }) as never);
+    expect(await canBuy()).toBe(true);
   });
 
   it("proposta: pedido, preço do Admin, pagamento, limites combinados e renovação", async () => {

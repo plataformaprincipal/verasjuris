@@ -36,6 +36,7 @@ import { dispatchTransactionalEmail } from "../email/dispatch.js";
 import { commercialSettings } from "../platform-admin/settings.js";
 import { addDays, revokeOrder, type fulfillOrder } from "./fulfillment.js";
 import { listMyProposals, payableProposal } from "./proposals.js";
+import { statisticsAvailable } from "./statistics-check.js";
 import { planUsage } from "./quota.js";
 import { salesStatus } from "./sales.js";
 
@@ -62,7 +63,7 @@ type Product = NonNullable<Awaited<ReturnType<typeof loadProducts>>[number]>;
 
 async function loadProducts(db: AppDatabase, sku?: string) {
   await ensureCommercialCatalogSeeded(db);
-  return db.query.monetizationProducts.findMany({
+  const rows = await db.query.monetizationProducts.findMany({
     where: and(
       eq(monetizationProducts.commercialVersion, COMMERCIAL_VERSION),
       eq(monetizationProducts.active, true),
@@ -71,6 +72,10 @@ async function loadProducts(db: AppDatabase, sku?: string) {
     ),
     with: { prices: true, commercialEntitlements: true },
   });
+  if (await statisticsAvailable(db)) return rows;
+  return rows.map((row) =>
+    row.key === "AI_JURIMETRIA" ? { ...row, homologationStatus: "partial" as const } : row,
+  );
 }
 
 export const activePrice = (product: Pick<Product, "prices">, interval: string) =>
