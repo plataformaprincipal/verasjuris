@@ -1,6 +1,7 @@
 export {
   createDatabase,
   isUniqueViolation,
+  runtimeDatabaseUrl,
   uniqueViolationInfo,
   type AppDatabase,
 } from "./client.js";

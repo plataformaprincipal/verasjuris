@@ -116,6 +116,7 @@ writeFileSync(
   )}\n`,
 );
 const BRAZIL_ROUTES = [
+  "/cron/[a-z-]+",
   "/v1/organizations/[^/]+/court-communications/monitors/[^/]+/run",
   "/v1/organizations/[^/]+/judicial-processes/[^/]+/datajud-sync",
   "/v1/organizations/[^/]+/inpi/run",
@@ -133,6 +134,12 @@ writeFileSync(
       routes: [
         ...BRAZIL_ROUTES.map((route) => ({ src: `^${route}/?$`, dest: "/brasil" })),
         { src: "/(.*)", dest: "/" },
+      ],
+      // Horários em UTC. A Vercel chama com o CRON_SECRET do projeto.
+      crons: [
+        { path: "/cron/court-communications", schedule: "15 9,16 * * *" },
+        { path: "/cron/inpi-rpi", schedule: "30 15 * * 2,3" },
+        { path: "/cron/hub-retest", schedule: "20 4 * * *" },
       ],
     },
     null,

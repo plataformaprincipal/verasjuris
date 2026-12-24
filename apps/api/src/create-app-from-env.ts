@@ -10,7 +10,7 @@ import {
   NotConfiguredPublicOpportunityProvider,
 } from "@verasjuris/ai";
 import { loadDotEnv, parseApiEnv, createLogger, type ApiEnv } from "@verasjuris/config";
-import { assertReferenceData, createDatabase } from "@verasjuris/database";
+import { assertReferenceData, createDatabase, runtimeDatabaseUrl } from "@verasjuris/database";
 import { createEmailProviderFromEnv } from "@verasjuris/email";
 import { createMalwareScanner, createStorageProvider } from "@verasjuris/storage";
 import type { FastifyInstance } from "fastify";
@@ -43,7 +43,7 @@ export async function createAppFromEnv(
     );
   }
 
-  const database = createDatabase(env.DATABASE_URL);
+  const database = createDatabase(runtimeDatabaseUrl(env.DATABASE_URL), 5);
   try {
     await assertReferenceData(database.db);
   } catch (error) {
@@ -60,6 +60,7 @@ export async function createAppFromEnv(
   const app = await buildApp({
     db: database.db,
     appEncryptionKey,
+    cronSecret: env.CRON_SECRET,
     logger,
     webOrigin: env.WEB_ORIGIN,
     isProduction: env.NODE_ENV === "production",

@@ -1,13 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { processImportedDocument, type ImportedDocument } from "@verasjuris/ai";
 import { recordAudit } from "@verasjuris/audit";
-import type { SessionAccount } from "@verasjuris/auth";
 import { hubConnectors } from "@verasjuris/database";
 import { AppError } from "@verasjuris/types";
 import { eq, inArray } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
-import { requirePlatformPermission } from "../platform-admin/authorize.js";
-import { ensureHubCatalog, openSecret, sealSecret, type HubContext } from "./context.js";
+import {
+  actorId,
+  ensureHubCatalog,
+  openSecret,
+  requireHubManager,
+  sealSecret,
+  type HubActor,
+  type HubContext,
+} from "./context.js";
 import type { HomologationReport } from "./public-homologation.js";
 
 /**
@@ -177,10 +183,12 @@ async function proveDocument(ctx: HubContext, key: string): Promise<string> {
 
 export async function homologateNativeConnectors(
   ctx: HubContext,
-  account: SessionAccount,
+  account: HubActor,
   meta: RequestMeta,
+  /** Rotina diária: só repete o que não está no ar. */
+  onlyPending = false,
 ): Promise<{ items: HomologationReport[] }> {
-  requirePlatformPermission(account, "platform.integrations.manage");
+  requireHubManager(account);
   if (!ctx.liveCalls) {
     throw new AppError("NOT_CONFIGURED", "As chamadas externas estão desligadas na plataforma.");
   }
@@ -196,7 +204,9 @@ export async function homologateNativeConnectors(
   });
   const items = await Promise.all(
     rows
-      .filter((row) => row.status !== "unavailable")
+      .filter(
+        (row) => row.status !== "unavailable" && !(onlyPending && row.status === "operational"),
+      )
       .map(async (row): Promise<HomologationReport> => {
         const base = { key: row.key, name: row.name };
         const outcome = await proofs[row.key]!().then(
@@ -216,11 +226,11 @@ export async function homologateNativeConnectors(
             statusNotes: outcome.detail,
             updatedAt: now,
             homologatedAt: outcome.ok ? now : null,
-            homologatedByUserId: outcome.ok ? account.user.id : null,
+            homologatedByUserId: outcome.ok ? actorId(account) : null,
           })
           .where(eq(hubConnectors.id, row.id));
         await recordAudit(ctx.db, {
-          actorUserId: account.user.id,
+          actorUserId: actorId(account),
           organizationId: null,
           action: "integration_hub.native_homologation",
           resourceType: "hub_connector",

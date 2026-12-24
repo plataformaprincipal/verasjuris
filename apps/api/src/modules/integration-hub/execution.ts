@@ -20,6 +20,9 @@ import type { RequestMeta } from "../auth/service.js";
 import { getDocumentDownloadStream } from "../documents/service.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
 import {
+  actorId,
+  requireHubManager,
+  type HubActor,
   checkCredentials,
   findConnection,
   findPlatformConnection,
@@ -712,7 +715,7 @@ export type TestInput = {
 /** Teste real do Admin: uma chamada, sem créditos. O sucesso libera a homologação. */
 export async function testOperation(
   ctx: HubContext,
-  account: SessionAccount,
+  account: HubActor,
   connectorKey: string,
   operationKey: string,
   input: TestInput,
@@ -720,7 +723,7 @@ export async function testOperation(
   /** Prova extra do conteúdo; sem ela, uma resposta vazia não conta como teste aprovado. */
   proves?: (outcome: HubOutcome) => boolean,
 ) {
-  requirePlatformPermission(account, "platform.integrations.manage");
+  requireHubManager(account);
   const connector = await loadConnector(ctx.db, connectorKey);
   const operation = findOperation(connector, operationKey);
   const platform = await findPlatformConnection(ctx.db, connector);
@@ -778,7 +781,7 @@ export async function testOperation(
   const finishedAt = new Date();
   await ctx.db.insert(hubExecutions).values({
     connectorId: connector.id,
-    userId: account.user.id,
+    userId: actorId(account),
     operationKey: operation.key,
     mode: "test",
     mutating: operation.mutating,
@@ -808,7 +811,7 @@ export async function testOperation(
       );
   }
   await recordAudit(ctx.db, {
-    actorUserId: account.user.id,
+    actorUserId: actorId(account),
     action: "integration_hub.tested",
     resourceType: "hub_connector",
     resourceId: connector.id,

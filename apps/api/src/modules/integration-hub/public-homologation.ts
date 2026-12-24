@@ -1,13 +1,13 @@
 import { INTEGRATION_SAMPLES, readPath, type CatalogSample } from "@verasjuris/ai";
-import type { SessionAccount } from "@verasjuris/auth";
 import { hubConnectors } from "@verasjuris/database";
 import { AppError } from "@verasjuris/types";
 import { and, eq } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
-import { requirePlatformPermission } from "../platform-admin/authorize.js";
 import { transitionConnector } from "./admin-service.js";
 import {
   ensureHubCatalog,
+  requireHubManager,
+  type HubActor,
   findPlatformConnection,
   loadConnector,
   missingConfiguration,
@@ -38,7 +38,7 @@ const filled = (value: unknown): boolean =>
 
 async function homologateOne(
   ctx: HubContext,
-  account: SessionAccount,
+  account: HubActor,
   row: HubConnector,
   samples: CatalogSample[],
   meta: RequestMeta,
@@ -90,10 +90,10 @@ async function homologateOne(
 
 export async function homologatePublicConnectors(
   ctx: HubContext,
-  account: SessionAccount,
+  account: HubActor,
   meta: RequestMeta,
 ) {
-  requirePlatformPermission(account, "platform.integrations.manage");
+  requireHubManager(account);
   if (!ctx.liveCalls) {
     throw new AppError("NOT_CONFIGURED", "As chamadas externas estão desligadas na plataforma.");
   }

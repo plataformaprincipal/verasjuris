@@ -131,6 +131,7 @@ describe("Peticionamento e importação", () => {
       storage: new LocalPrivateStorageProvider(storageRoot),
       malwareScanner: createMalwareScanner({ MALWARE_SCANNER_PROVIDER: "not_configured" }),
       appEncryptionKey: "chave-de-teste",
+      cronSecret: "segredo-do-agendador",
       integrationHub: {
         liveCalls: true,
         nativeProbes: {
@@ -595,6 +596,32 @@ describe("Peticionamento e importação", () => {
     expect(status).toMatchObject({ cnis: "operational", djen: "operational", inpi: "structured" });
     // O PDF de modelo não fica guardado.
     await expect(readdir(path.join(storageRoot, SAMPLE_FOLDER))).resolves.toEqual([]);
+  });
+
+  it("rotina diária: exige o segredo e testa só o que não está no ar", async () => {
+    const cron = (secret?: string) =>
+      app.inject({
+        method: "GET",
+        url: "/cron/hub-retest",
+        headers: secret ? { authorization: `Bearer ${secret}` } : {},
+      });
+    expect((await cron()).statusCode).toBe(401);
+    expect((await cron("errado")).statusCode).toBe(401);
+    respond = () => ({ status: 503, headers: {}, body: "" });
+    inpiDown = false;
+    const ran = await cron("segredo-do-agendador");
+    expect(ran.statusCode, ran.body).toBe(200);
+    const items = Object.fromEntries(
+      ran.json<{ items: Json[] }>().items.map((item) => [item.key, item.result]),
+    );
+    expect(items).toMatchObject({ inpi: "activated", aneel: "failed" });
+    expect(items).not.toHaveProperty("djen");
+    const capture = await app.inject({
+      method: "GET",
+      url: "/cron/court-communications",
+      headers: { authorization: "Bearer segredo-do-agendador" },
+    });
+    expect(capture.json()).toEqual({ monitors: 0, created: 0, failed: 0, skipped: 0 });
   });
 
   it("guarda no Admin a chave do Datajud e a chave única do dados.gov.br", async () => {
