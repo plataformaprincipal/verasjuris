@@ -1,4 +1,5 @@
-import { extractDocumentText } from "../text-extraction.js";
+import { readPdfLayout } from "../pdf-layout.js";
+import { extractDocumentText, normalizeMimeType } from "../text-extraction.js";
 
 /**
  * Leitura local de documentos baixados dos sites oficiais. Sem rede e sem IA:
@@ -129,7 +130,21 @@ export type ImportedDocument = {
     validationCode: string | null;
   };
   /** Vínculos lidos do CNIS, para revisão humana. */
-  employment: Array<{ employer: string; cnpj: string | null; start: string; end: string | null }>;
+  employment: Array<{
+    employer: string;
+    cnpj: string | null;
+    start: string;
+    end: string | null;
+    affiliation: string | null;
+    /** Competência AAAA-MM, em centavos. */
+    earnings: Array<{
+      competence: string;
+      remunerationCents: number | null;
+      contributionCents: number | null;
+    }>;
+  }>;
+  /** Campos com nome no relatório (líquido devido, RMI, limite de crédito...). */
+  highlights: Array<{ label: string; amountCents: number | null; text: string | null }>;
   warnings: string[];
 };
 
@@ -172,28 +187,151 @@ function toIso(day: string, month: string, year: string): string | null {
 const unique = <T>(values: T[], limit = 50) => [...new Set(values)].slice(0, limit);
 const matches = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((m) => m[0]);
 
-function readEmployment(text: string): ImportedDocument["employment"] {
-  const out: ImportedDocument["employment"] = [];
+const MONEY = /(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?![\d,])/g;
+const cents = (match: RegExpMatchArray) => Number(`${digits(match[1]!)}${match[2]}`);
+
+const NIT = /\d{3}\.\d{5}\.\d{2}-\d/;
+const CNPJ = /(?<![\d.])\d{2}\.\d{3}\.\d{3}(?:\/\d{4}-\d{2})?(?![\d-])/;
+const AFFILIATION =
+  /\s+(empregado dom[eé]stico|empregado(?: ou agente p[uú]blico)?|contribuinte individual|facultativo|trabalhador avulso|segurado especial|aut[oô]nomo|empres[aá]rio[^\d]*|agente p[uú]blico|benef[ií]cio[^\d]*)$/i;
+
+type Job = ImportedDocument["employment"][number];
+
+/** "02/2010 1.234,56 03/2010 1.300,00" ou, em contribuições, "01/2016 15/02/2016 176,00 880,00". */
+function readEarnings(line: string, contributions: boolean): Job["earnings"] {
+  const marks = [...line.matchAll(/(?<![\d/])(0[1-9]|1[0-2])\/((?:19|20)\d{2})(?!\d)/g)];
+  return marks.flatMap((mark, index) => {
+    const part = line.slice(mark.index + mark[0].length, marks[index + 1]?.index);
+    const values = [...part.matchAll(MONEY)].map(cents);
+    if (values.length === 0) return [];
+    return [
+      {
+        competence: `${mark[2]}-${mark[1]}`,
+        contributionCents: contributions ? values[0]! : null,
+        remunerationCents: contributions ? (values[1] ?? null) : values[0]!,
+      },
+    ];
+  });
+}
+
+function readEmployment(text: string): Job[] {
+  const out: Job[] = [];
+  let contributions = false;
   for (const line of text.split("\n")) {
-    const cnpj = /\d{2}\.\d{3}\.\d{3}(?:\/\d{4}-\d{2})?/.exec(line);
-    const dates = [...line.matchAll(/(\d{2})\/(\d{2})\/(\d{4})/g)].flatMap(
-      (m) => toIso(m[1]!, m[2]!, m[3]!) ?? [],
-    );
-    if (!cnpj || dates.length === 0) continue;
-    const after = line.slice(cnpj.index + cnpj[0].length);
-    const employer = (
-      /^[\s-]*([^\d]{3,120}?)(?=\s*\d{2}\/|\s{2,}|$)/.exec(after)?.[1] ?? ""
-    ).trim();
-    if (!employer) continue;
-    const full = digits(cnpj[0]);
-    out.push({
-      employer,
-      cnpj: isValidCnpj(full) ? full : null,
-      start: dates[0]!,
-      end: dates[1] && dates[1] >= dates[0]! ? dates[1] : null,
-    });
+    const dates = [...line.matchAll(/(?<!\d)(\d{2})\/(\d{2})\/(\d{4})(?!\d)/g)];
+    const start = dates[0] ? toIso(dates[0][1]!, dates[0][2]!, dates[0][3]!) : null;
+    const cnpj = CNPJ.exec(line);
+    // Vínculo começa pela sequência e pelo NIT, ou traz o CNPJ do empregador.
+    const numbered = new RegExp(`^\\s*\\d{1,3}\\s+${NIT.source}`).test(line);
+    if (start && (cnpj || numbered)) {
+      let name = line.slice(0, dates[0]!.index);
+      if (cnpj && cnpj.index < name.length) name = name.slice(cnpj.index + cnpj[0].length);
+      else name = name.replace(/^\s*\d{1,3}\s+/, "").replace(NIT, "");
+      name = name
+        .replace(/\s+/g, " ")
+        .replace(/^[\s-]+/, "")
+        .trim();
+      const affiliation = AFFILIATION.exec(` ${name}`);
+      const employer = affiliation ? ` ${name}`.slice(0, affiliation.index).trim() : name;
+      if (employer.length < 3 && !affiliation) continue;
+      const end = dates[1] ? toIso(dates[1][1]!, dates[1][2]!, dates[1][3]!) : null;
+      const full = cnpj ? digits(cnpj[0]) : "";
+      out.push({
+        employer: (employer || affiliation![1]!).slice(0, 120),
+        cnpj: isValidCnpj(full) ? full : null,
+        start,
+        end: end && end >= start ? end : null,
+        affiliation: affiliation?.[1]?.trim() ?? null,
+        earnings: [],
+      });
+      contributions = false;
+      continue;
+    }
+    if (/compet[eê]ncia/i.test(line) && !/\d{2}\/\d{4}/.test(line)) {
+      contributions = /sal[aá]rio[\s-]*(?:de\s+)?contribui/i.test(line);
+      continue;
+    }
+    const current = out.at(-1);
+    if (current) current.earnings.push(...readEarnings(line, contributions));
   }
-  return out.slice(0, 200);
+  return out.slice(0, 200).map((job) => ({ ...job, earnings: job.earnings.slice(0, 720) }));
+}
+
+type Field = { label: string; re: RegExp; money?: true };
+const CALC_FIELDS: Field[] = [
+  { label: "Reclamante", re: /^reclamante\s*:?\s+(?=\S)/i },
+  { label: "Reclamado", re: /^reclamad[oa](?:\(a\))?\s*:?\s+(?=\S)/i },
+  { label: "Data da liquidação", re: /data (?:da |de )?liquida[cç][aã]o\s*:?\s*/i },
+  { label: "Bruto devido", re: /bruto devido(?: ao reclamante)?/i, money: true },
+  { label: "Líquido devido", re: /l[ií]quido devido(?: ao reclamante)?/i, money: true },
+  { label: "Total devido pelo reclamado", re: /total devido pel[oa] reclamad[oa]/i, money: true },
+  { label: "Renda mensal inicial (RMI)", re: /renda mensal inicial|\bRMI\b/i, money: true },
+  { label: "Salário de benefício", re: /sal[aá]rio de benef[ií]cio/i, money: true },
+  { label: "Atrasados", re: /(?:total (?:dos |de )?)?atrasados/i, money: true },
+  { label: "Honorários", re: /honor[aá]rios/i, money: true },
+  { label: "Valor da causa", re: /valor da causa/i, money: true },
+  { label: "Data de início do benefício", re: /\bDIB\b\s*:?\s*/ },
+  { label: "Tempo de contribuição", re: /tempo (?:total )?de contribui[cç][aã]o\s*:?\s*/i },
+];
+const FIELDS: Record<string, Field[]> = {
+  calculo_judicial: CALC_FIELDS,
+  registrato: [
+    { label: "Data-base", re: /data[- ]base\s*:?\s*/i },
+    { label: "Dívida em dia", re: /\bem dia\b/i, money: true },
+    { label: "Dívida vencida", re: /\bvencid[ao]s?\b/i, money: true },
+    { label: "Prejuízo", re: /\bpreju[ií]zo\b/i, money: true },
+    { label: "Limite de crédito", re: /limites? de cr[eé]dito/i, money: true },
+    { label: "Total", re: /^total(?: geral)?\b/i, money: true },
+  ],
+};
+
+/** Só lê valor escrito na mesma linha do nome do campo; não soma nem deduz nada. */
+function readHighlights(text: string, kind: string): ImportedDocument["highlights"] {
+  const out: ImportedDocument["highlights"] = [];
+  const fields = FIELDS[kind] ?? [];
+  for (const line of text.split("\n")) {
+    for (const { label, re, money } of fields) {
+      const match = re.exec(line);
+      if (!match) continue;
+      const rest = line.slice(match.index + match[0].length);
+      const values = [...rest.matchAll(MONEY)];
+      if (money && values.length !== 1) continue;
+      const value = rest
+        .split(/\s{2,}/)
+        .find((part) => part.trim())
+        ?.replace(/^[\s:-]+/, "")
+        .trim();
+      if (!money && !value) continue;
+      const item = {
+        label,
+        amountCents: money ? cents(values[0]!) : null,
+        text: money ? null : value!.slice(0, 120),
+      };
+      if (!out.some((other) => JSON.stringify(other) === JSON.stringify(item))) out.push(item);
+      break;
+    }
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+
+/** PDF com texto é lido por posição; imagem cai no OCR feito no aparelho. */
+async function readText(data: Uint8Array, mimeType: string) {
+  if (normalizeMimeType(mimeType) === "application/pdf") {
+    const layout = await readPdfLayout(data);
+    const text = layout?.pages.join("\n") ?? "";
+    const letters = (text.match(/\p{L}/gu) ?? []).length;
+    if (layout && letters >= 20 * layout.pages.length) {
+      return {
+        method: "native_text" as const,
+        text,
+        pageCount: layout.pages.length,
+        ocrRequired: false,
+        warnings: layout.truncated ? ["text_truncated"] : [],
+      };
+    }
+  }
+  return extractDocumentText({ data, mimeType });
 }
 
 export async function processImportedDocument(input: {
@@ -203,7 +341,7 @@ export async function processImportedDocument(input: {
   /** Texto já reconhecido por OCR, usado quando o arquivo é só imagem. */
   ocr?: { text: string; pageCount: number } | null;
 }): Promise<ImportedDocument> {
-  const native = await extractDocumentText({ data: input.data, mimeType: input.mimeType });
+  const native = await readText(input.data, input.mimeType);
   const fromOcr = native.ocrRequired && Boolean(input.ocr?.text.trim());
   const extraction = fromOcr
     ? { ...native, text: input.ocr!.text, pageCount: input.ocr!.pageCount }
@@ -223,6 +361,7 @@ export async function processImportedDocument(input: {
       validationCode: null,
     },
     employment: [],
+    highlights: [],
     warnings: [],
   };
   if (!fromOcr && (extraction.method === "unavailable" || extraction.ocrRequired)) {
@@ -312,6 +451,7 @@ export async function processImportedDocument(input: {
       validationCode: validation?.[1] ?? null,
     },
     employment,
+    highlights: recognized ? readHighlights(text, recognized.kind.key) : [],
     warnings,
   };
 }

@@ -162,22 +162,27 @@ function PublicHomologation({ onDone }: { onDone: () => void }) {
   async function run() {
     setBusy(true);
     setError(null);
-    const res = await hubAdmin.homologatePublic();
-    setBusy(false);
-    if (isApiFailure(res)) {
-      setError(hubError(res));
-      return;
+    setReport(null);
+    const items: HubHomologationReport["items"] = [];
+    for (const step of [hubAdmin.homologateNative, hubAdmin.homologatePublic]) {
+      const res = await step();
+      if (isApiFailure(res)) setError(hubError(res));
+      else {
+        items.push(...res.items);
+        setReport({ items: [...items] });
+      }
     }
-    setReport(res);
+    setBusy(false);
     onDone();
   }
 
   return (
     <section className="vj-card vj-stack">
-      <h2 className="vj-card-title">APIs públicas</h2>
+      <h2 className="vj-card-title">Testar com prova real</h2>
       <p className="vj-hint">
-        Faz uma consulta real e gratuita por operação. Só ativa quem devolver o dado esperado. Leva
-        até dois minutos.
+        Consulta de verdade as fontes públicas, o DJEN, o INPI e o Datajud, e confere a leitura de
+        CNIS, Registrato, PJe-Calc e Cálculo Jurídico com um PDF de modelo. Só ativa quem passar.
+        Leva até três minutos.
       </p>
       <div className="vj-form-actions">
         <Button loading={busy} loadingLabel="Testando as fontes" onClick={() => void run()}>
@@ -191,7 +196,7 @@ function PublicHomologation({ onDone }: { onDone: () => void }) {
             <li key={item.key}>
               <strong>{item.name}</strong>{" "}
               <Badge tone={RESULTS[item.result].tone}>{RESULTS[item.result].label}</Badge>
-              {item.result === "activated" || item.result === "already_active" ? null : (
+              {item.result === "already_active" ? null : (
                 <span className="vj-hint"> {item.detail}</span>
               )}
             </li>

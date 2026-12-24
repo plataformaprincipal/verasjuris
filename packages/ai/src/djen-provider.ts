@@ -293,6 +293,30 @@ export class DjenProvider {
     return { items, total, pages: Math.min(page, this.maxPages) };
   }
 
+  /**
+   * Prova de funcionamento: uma consulta mínima dos últimos dias em um tribunal.
+   * Devolve só contagem e data; nenhum dado de parte ou advogado sai daqui.
+   */
+  async probe(today: string, tribunal = "TJPB"): Promise<string> {
+    const from = new Date(`${today}T12:00:00.000Z`);
+    from.setUTCDate(from.getUTCDate() - 10);
+    const params = new URLSearchParams({
+      siglaTribunal: tribunal,
+      dataDisponibilizacaoInicio: from.toISOString().slice(0, 10),
+      dataDisponibilizacaoFim: today,
+      pagina: "1",
+      itensPorPagina: "5",
+    });
+    const body = await this.getJson(`${this.baseUrl}/comunicacao?${params}`);
+    const items = asArray(pick(body, "items", "content", "comunicacoes")).map(parseDjenItem);
+    const first = items.find((item) => item?.processNumber && item.text);
+    if (!first) {
+      throw new AppError("EXTERNAL_SERVICE_ERROR", "O DJEN respondeu sem comunicações legíveis.");
+    }
+    const total = Number(pick(body, "count", "total")) || items.length;
+    return `${tribunal}: ${total} comunicações em 10 dias; a mais recente lida é de ${first.availableOn}.`;
+  }
+
   /** URL pública da certidão de publicação, quando houver hash. */
   certificateUrl(hash: string): string {
     return `${this.baseUrl}/comunicacao/${encodeURIComponent(hash)}/certidao`;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Alert, Badge, Button, FormField } from "@verasjuris/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createDocumentWithFile } from "../../lib/documents";
 import { ocrDocument } from "../../lib/ocr";
 import {
@@ -16,7 +16,21 @@ import {
   type HubImport,
 } from "../../lib/integration-hub";
 
-export function ImportPanel({ orgId, connector }: { orgId: string; connector: HubConnector }) {
+/** A hospedagem recusa envios maiores que 4,5 MB. */
+const MAX_BYTES = 4 * 1024 * 1024;
+
+export function ImportPanel({
+  orgId,
+  connector,
+  action,
+  showHistory = true,
+}: {
+  orgId: string;
+  connector: Pick<HubConnector, "key" | "name">;
+  /** O que fazer com o documento lido (ex.: levar o CNIS para o caso). */
+  action?: (item: HubImport) => ReactNode;
+  showHistory?: boolean;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [items, setItems] = useState<HubImport[]>([]);
   const [busy, setBusy] = useState(false);
@@ -25,13 +39,18 @@ export function ImportPanel({ orgId, connector }: { orgId: string; connector: Hu
   const [inputKey, setInputKey] = useState(0);
 
   const load = useCallback(async () => {
+    if (!showHistory) return;
     const res = await hub.imports(orgId, connector.key);
     if (!isApiFailure(res)) setItems(res.items);
-  }, [orgId, connector.key]);
+  }, [orgId, connector.key, showHistory]);
   useEffect(() => void load(), [load]);
 
   async function submit() {
     if (!file) return;
+    if (file.size > MAX_BYTES) {
+      setError("O arquivo passa de 4 MB. Reduza ou divida o PDF e envie de novo.");
+      return;
+    }
     setBusy(true);
     setProgress("Lendo o documento");
     setError(null);
@@ -87,7 +106,7 @@ export function ImportPanel({ orgId, connector }: { orgId: string; connector: Hu
         <FormField
           id="import-file"
           label="Arquivo"
-          hint="PDF (inclusive digitalizado), foto JPG ou PNG, TXT ou CSV, até 10 MB."
+          hint="PDF (inclusive digitalizado), foto JPG ou PNG, TXT ou CSV, até 4 MB."
         >
           <input
             key={inputKey}
@@ -106,13 +125,19 @@ export function ImportPanel({ orgId, connector }: { orgId: string; connector: Hu
         </div>
       </form>
       {items.map((item) => (
-        <ImportResult key={item.id} item={item} />
+        <ImportResult key={item.id} item={item} action={action} />
       ))}
     </section>
   );
 }
 
-function ImportResult({ item }: { item: HubImport }) {
+function ImportResult({
+  item,
+  action,
+}: {
+  item: HubImport;
+  action?: (item: HubImport) => ReactNode;
+}) {
   const { result } = item;
   const rows: Array<[string, string[]]> = result
     ? [
@@ -121,6 +146,10 @@ function ImportResult({ item }: { item: HubImport }) {
         ["CPF", result.fields.cpfs],
         ["CNPJ", result.fields.cnpjs],
         ["Processos", result.fields.processNumbers.map(formatProcessNumber)],
+        ...(result.highlights ?? []).map((field): [string, string[]] => [
+          field.label,
+          [field.amountCents === null ? (field.text ?? "") : money(field.amountCents)],
+        ]),
         ["Valores", result.fields.amountsCents.slice(0, 10).map(money)],
       ]
     : [];
@@ -159,7 +188,7 @@ function ImportResult({ item }: { item: HubImport }) {
         {rows
           .filter(([, values]) => values.length > 0)
           .map(([label, values]) => (
-            <div key={label}>
+            <div key={`${label}-${values[0]}`}>
               <dt className="vj-meta">{label}</dt>
               <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{values.join(", ")}</dd>
             </div>
@@ -172,11 +201,14 @@ function ImportResult({ item }: { item: HubImport }) {
             {result.employment.map((job) => (
               <li key={`${job.employer}-${job.start}`}>
                 {job.employer}: {formatDay(job.start)} a {job.end ? formatDay(job.end) : "sem fim"}
+                {job.affiliation ? ` · ${job.affiliation}` : ""}
+                {job.earnings?.length ? ` · ${job.earnings.length} competência(s) com valor` : ""}
               </li>
             ))}
           </ul>
         </details>
       ) : null}
+      {result ? action?.(item) : null}
     </article>
   );
 }

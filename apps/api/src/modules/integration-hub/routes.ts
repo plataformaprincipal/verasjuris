@@ -29,6 +29,7 @@ import { createHubContext, type HubOptions } from "./context.js";
 import { executeForOrganization, testOperation } from "./execution.js";
 import * as filings from "./filing-service.js";
 import * as imports from "./import-service.js";
+import { homologateNativeConnectors } from "./native-homologation.js";
 import * as org from "./org-service.js";
 import { homologatePublicConnectors } from "./public-homologation.js";
 import * as requests from "./requests-service.js";
@@ -272,6 +273,9 @@ export async function registerIntegrationHubRoutes(
   });
   app.post(`${root}/homologate-public`, async (request) =>
     homologatePublicConnectors(ctx, await requireAccount(deps, request), meta(request)),
+  );
+  app.post(`${root}/homologate-native`, async (request) =>
+    homologateNativeConnectors(ctx, await requireAccount(deps, request), meta(request)),
   );
   app.get(`${root}/usage`, async (request) =>
     admin.getHubUsage(ctx, await requireAccount(deps, request)),

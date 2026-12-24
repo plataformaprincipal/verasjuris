@@ -595,6 +595,13 @@ export async function fetchCnisImports(
   };
 }
 
+export async function createCnisImport(orgId: string, body: Record<string, unknown>) {
+  return request<{ import: CnisImport }>(orgPath(orgId, "/cnis-imports"), {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
 export async function fetchCnisImport(orgId: string, importId: string) {
   const data = await request<{
     import: CnisImport;

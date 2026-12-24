@@ -27,7 +27,8 @@ export function StatusBadge({
   status: IntegrationConnectorStatus;
   native?: boolean;
 }) {
-  if (native) return <Badge tone="success">Módulo próprio</Badge>;
+  // Módulo próprio sem prova real não aparece como pronto.
+  if (native && status === "structured") return <Badge tone="warning">Aguardando teste</Badge>;
   return <Badge tone={TONES[status]}>{INTEGRATION_CONNECTOR_STATUS_LABELS[status]}</Badge>;
 }
 

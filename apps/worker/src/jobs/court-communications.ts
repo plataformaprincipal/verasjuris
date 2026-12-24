@@ -1,12 +1,9 @@
 import { DjenProvider } from "@verasjuris/ai";
 import {
   captureAllActiveMonitors,
-  captureForMonitor,
   COURT_COMMUNICATIONS_CAPTURE_JOB,
-  type CaptureResult,
 } from "@verasjuris/api/court-communications/capture";
-import { courtCommunicationMonitors, type AppDatabase } from "@verasjuris/database";
-import { eq } from "drizzle-orm";
+import type { AppDatabase } from "@verasjuris/database";
 import type { JobHandler, JobRecord } from "@verasjuris/events";
 
 export { COURT_COMMUNICATIONS_CAPTURE_JOB };
@@ -44,18 +41,4 @@ export function createCourtCommunicationsCaptureHandler(deps: {
       });
     }
   };
-}
-
-/** Captura de um único monitor (sob demanda). */
-export async function captureMonitorById(
-  db: AppDatabase,
-  monitorId: string,
-  window: { from?: string; to?: string },
-  djen: DjenProvider = new DjenProvider({ baseUrl: process.env.DJEN_BASE_URL || undefined }),
-): Promise<CaptureResult | null> {
-  const monitor = await db.query.courtCommunicationMonitors.findFirst({
-    where: eq(courtCommunicationMonitors.id, monitorId),
-  });
-  if (!monitor) return null;
-  return captureForMonitor(db, djen, monitor, window);
 }

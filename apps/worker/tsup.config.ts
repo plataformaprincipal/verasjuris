@@ -18,7 +18,8 @@ export default defineConfig([
     outDir: "dist",
     clean: false,
     sourcemap: true,
-    noExternal: [/^@verasjuris\//],
+    // O pacote publicado não leva node_modules: tudo precisa ir embutido.
+    noExternal: [/.*/],
     splitting: false,
     outExtension: () => ({ js: ".cjs" }),
   },

@@ -752,6 +752,8 @@ async function startEmailCode(
     });
   });
   const minutes = LOGIN_CODE_TTL_MS / 60_000;
+  // Código que não saiu não conta no limite: a pessoa pode tentar de novo na hora.
+  const forget = () => db.delete(loginChallenges).where(eq(loginChallenges.tokenHash, hash));
   const { result: sent } = await dispatchTransactionalEmail(db, email.provider, {
     kind: "login_code",
     to: user.email,
@@ -764,6 +766,9 @@ async function startEmailCode(
     recipientUserId: user.id,
     idempotencyKey: `login_code:${hash.slice(0, 40)}`,
     category: "security",
+  }).catch(async (error: unknown) => {
+    await forget();
+    throw error;
   });
   await recordAudit(db, {
     actorUserId: user.id,
@@ -776,6 +781,7 @@ async function startEmailCode(
     metadata: { delivery: sent.status },
   });
   if (sent.status !== "sent" && sent.status !== "captured") {
+    await forget();
     throw new AppError(
       "EXTERNAL_SERVICE_ERROR",
       "Não foi possível enviar o código por e-mail. Nenhuma sessão foi aberta. Tente de novo.",

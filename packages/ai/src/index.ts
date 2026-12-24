@@ -91,6 +91,7 @@ export {
   type TextExtractionMethod,
   type TextExtractionResult,
 } from "./text-extraction.js";
+export { readPdfLayout, type PdfLayoutText } from "./pdf-layout.js";
 export {
   DOCUMENT_CLASSIFICATION_INSTRUCTIONS,
   DOCUMENT_CLASSIFICATION_METHODS,

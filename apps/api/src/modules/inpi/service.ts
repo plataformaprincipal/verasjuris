@@ -20,7 +20,7 @@ import { requireOrganizationPermission } from "../auth/routes.js";
 import type { RequestMeta } from "../auth/service.js";
 import { createDeadline } from "../deadlines/service.js";
 import { createTask } from "../tasks/service.js";
-import { processRpiEdition, type InpiRunResult } from "./capture.js";
+import { processRpiEdition } from "./capture.js";
 
 /** INPI é processo administrativo: usa as permissões do módulo administrativo. */
 const READ = "administrative_process.read" as const;
@@ -28,7 +28,6 @@ const MANAGE = "administrative_process.update" as const;
 
 export type InpiDeps = {
   provider: InpiRpiProvider;
-  remoteRun?: (input: { organizationId: string; edition?: number }) => Promise<InpiRunResult>;
 };
 
 type Dispatch = typeof inpiDispatches.$inferSelect;
@@ -235,13 +234,11 @@ export async function runInpiNow(
 ) {
   requireOrganizationPermission(account, organizationId, MANAGE);
   try {
-    const result = deps.remoteRun
-      ? await deps.remoteRun({ organizationId, edition: input.edition })
-      : await processRpiEdition(db, deps.provider, {
-          organizationId,
-          edition: input.edition,
-          force: true,
-        });
+    const result = await processRpiEdition(db, deps.provider, {
+      organizationId,
+      edition: input.edition,
+      force: true,
+    });
     return { result };
   } catch (error) {
     throw new AppError(

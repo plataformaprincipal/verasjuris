@@ -1,23 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "version": 2,
+  "framework": null,
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
   "buildCommand": "cd ../.. && pnpm --filter @verasjuris/worker build",
-  "builds": [
-    {
-      "src": "dist/vercel.cjs",
-      "use": "@vercel/node",
-      "config": {
-        "maxDuration": 300
-      }
-    }
-  ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "dist/vercel.cjs"
-    }
-  ],
   "regions": ["gru1"],
   "crons": [
     {

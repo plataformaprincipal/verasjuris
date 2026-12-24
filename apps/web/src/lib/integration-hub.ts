@@ -245,7 +245,20 @@ export type HubImportResult = {
     issuedAt: string | null;
     validationCode: string | null;
   };
-  employment: Array<{ employer: string; cnpj: string | null; start: string; end: string | null }>;
+  employment: Array<{
+    employer: string;
+    cnpj: string | null;
+    start: string;
+    end: string | null;
+    // Ausentes em importações antigas.
+    affiliation?: string | null;
+    earnings?: Array<{
+      competence: string;
+      remunerationCents: number | null;
+      contributionCents: number | null;
+    }>;
+  }>;
+  highlights?: Array<{ label: string; amountCents: number | null; text: string | null }>;
   warnings: string[];
 };
 
@@ -446,6 +459,7 @@ export const hubAdmin = {
   courts: () => api<{ items: HubCourt[] }>(root("/courts")),
   addCourt: (court: string) => api<One>(root("/courts"), "POST", { court }),
   homologatePublic: () => api<HubHomologationReport>(root("/homologate-public"), "POST", {}),
+  homologateNative: () => api<HubHomologationReport>(root("/homologate-native"), "POST", {}),
   usage: () => api<HubUsage>(root("/usage")),
   requests: () => api<{ items: HubRequest[] }>(root("/requests")),
   review: (id: string, body: unknown) =>

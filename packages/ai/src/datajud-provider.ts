@@ -298,6 +298,17 @@ export class DatajudProvider implements CourtIntegrationProvider {
     return hits.map(parseDatajudHit).filter((p): p is DatajudProcess => p !== null);
   }
 
+  /** Prova de funcionamento: pega um processo público qualquer e o relê pelo número. */
+  async probe(alias = "tjpb"): Promise<string> {
+    const [sample] = await this.search(alias, { query: { match_all: {} }, size: 1 });
+    const number = sample ? parseDatajudHit(sample)?.processNumber : undefined;
+    const [found] = number ? await this.fetchByNumber(number) : [];
+    if (!found || found.movements.length === 0) {
+      throw new AppError("EXTERNAL_SERVICE_ERROR", "O Datajud respondeu sem processo legível.");
+    }
+    return `${found.tribunal}: processo público lido com ${found.movements.length} movimentações.`;
+  }
+
   async searchProcess(input: CourtProcessSearchInput): Promise<readonly CourtProcessRecord[]> {
     const processes = await this.fetchByNumber(input.query, input.signal);
     return processes.map((p) => ({

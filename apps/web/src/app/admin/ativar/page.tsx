@@ -1,6 +1,11 @@
 "use client";
 
-import { Alert, Button, ErrorState, PageHeader } from "@verasjuris/ui";
+import { Alert, Button, ErrorState, FormField, Input, PageHeader } from "@verasjuris/ui";
+import {
+  evaluatePasswordRequirements,
+  passwordPolicyError,
+  type PasswordRequirements,
+} from "@verasjuris/validation";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import {
@@ -9,6 +14,15 @@ import {
   platformAdminErrorMessage,
 } from "../../../lib/platform-admin";
 
+const REQUIREMENTS: Array<[keyof PasswordRequirements, string]> = [
+  ["minLength", "8 caracteres ou mais"],
+  ["uppercase", "Uma letra maiúscula"],
+  ["lowercase", "Uma letra minúscula"],
+  ["number", "Um número"],
+  ["special", "Um símbolo, como @, # ou !"],
+  ["notCommon", "Não ser uma senha muito comum"],
+];
+
 function ActivateForm() {
   const params = useSearchParams();
   const tokenFromQuery = params.get("token") ?? "";
@@ -16,6 +30,7 @@ function ActivateForm() {
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -23,6 +38,11 @@ function ActivateForm() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    const policy = passwordPolicyError(password);
+    if (policy) {
+      setError(policy);
+      return;
+    }
     if (password !== passwordConfirm) {
       setError("As senhas não coincidem.");
       return;
@@ -35,11 +55,13 @@ function ActivateForm() {
     });
     setBusy(false);
     if (isApiFailure(res)) {
-      setError(platformAdminErrorMessage(res));
+      setError(res.error?.details?.[0]?.message ?? platformAdminErrorMessage(res));
       return;
     }
     setDone(res.next.message);
   }
+
+  const requirements = evaluatePasswordRequirements(password);
 
   if (done) {
     return (
@@ -56,48 +78,67 @@ function ActivateForm() {
 
   return (
     <form className="vj-card vj-stack" onSubmit={(e) => void submit(e)}>
-      <label className="vj-stack" hidden={tokenFromQuery !== ""}>
-        Token de ativação
-        <input
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          required
-          autoComplete="off"
-          spellCheck={false}
+      {tokenFromQuery ? null : (
+        <FormField id="token" label="Código do convite">
+          <Input
+            id="token"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            required
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </FormField>
+      )}
+      <FormField id="displayName" label="Nome de exibição (opcional)">
+        <Input
+          id="displayName"
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
         />
-      </label>
-      <label className="vj-stack">
-        Nome de exibição
-        <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-      </label>
-      <label className="vj-stack">
-        Senha forte
-        <input
-          type="password"
+      </FormField>
+      <FormField id="password" label="Senha">
+        <Input
+          id="password"
+          type={visible ? "text" : "password"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
           autoComplete="new-password"
+          aria-describedby="password-requirements"
         />
-      </label>
-      <label className="vj-stack">
-        Confirmar senha
-        <input
-          type="password"
+      </FormField>
+      <ul id="password-requirements" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {REQUIREMENTS.map(([key, label]) => {
+          const met = password !== "" && requirements[key];
+          return (
+            <li key={key} style={{ fontWeight: met ? 600 : 400 }}>
+              <span aria-hidden="true">{met ? "✓" : "○"}</span> {label}
+              <span className="vj-visually-hidden">{met ? " (atendido)" : " (falta)"}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <FormField id="passwordConfirm" label="Confirmar senha">
+        <Input
+          id="passwordConfirm"
+          type={visible ? "text" : "password"}
           value={passwordConfirm}
           onChange={(e) => setPasswordConfirm(e.target.value)}
           required
           autoComplete="new-password"
         />
-      </label>
+      </FormField>
+      <div>
+        <Button variant="ghost" aria-pressed={visible} onClick={() => setVisible(!visible)}>
+          {visible ? "Ocultar senha" : "Mostrar senha"}
+        </Button>
+      </div>
       {error ? <ErrorState title="Não foi possível ativar">{error}</ErrorState> : null}
       <Button type="submit" disabled={busy}>
         {busy ? "Ativando…" : "Ativar conta administrativa"}
       </Button>
-      <p className="vj-hint">
-        Use ao menos 8 caracteres, com maiúscula, minúscula, número e símbolo. A cada login,
-        enviaremos um código ao seu e-mail.
-      </p>
+      <p className="vj-hint">A cada login, enviaremos um código ao seu e-mail.</p>
     </form>
   );
 }
