@@ -260,4 +260,16 @@ export class InpiRpiProvider {
     const xml = await this.downloadTrademarkXml(edition);
     return extractTrademarkProcesses(xml, filter);
   }
+
+  /** Prova de funcionamento: baixa a última edição e interpreta um processo dela. */
+  async probe(): Promise<string> {
+    const edition = await this.latestEdition();
+    const xml = await this.downloadTrademarkXml(edition);
+    const number = /<processo numero="(\d{9})"/.exec(xml)?.[1];
+    const data = extractTrademarkProcesses(xml, { processNumbers: number ? [number] : [] });
+    if (!data.processes[0]?.dispatches.length) {
+      throw new AppError("EXTERNAL_SERVICE_ERROR", "A RPI veio sem despachos legíveis.");
+    }
+    return `RPI ${data.edition}, publicada em ${data.publishedOn}, baixada e interpretada.`;
+  }
 }

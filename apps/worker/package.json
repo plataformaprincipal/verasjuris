@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "tsup",
+    "build": "tsup && node scripts/prepare-vercel-output.mjs",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit"
   },

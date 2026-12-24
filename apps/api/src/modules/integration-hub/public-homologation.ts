@@ -23,7 +23,7 @@ import { testOperation } from "./execution.js";
 
 const CONCURRENCY = 4;
 
-type Report = {
+export type HomologationReport = {
   key: string;
   name: string;
   result: "activated" | "already_active" | "failed" | "needs_credential";
@@ -42,7 +42,7 @@ async function homologateOne(
   row: HubConnector,
   samples: CatalogSample[],
   meta: RequestMeta,
-): Promise<Report> {
+): Promise<HomologationReport> {
   const base = { key: row.key, name: row.name };
   if (row.status === "operational") {
     return { ...base, result: "already_active", detail: "Já estava ativa." };
@@ -102,13 +102,13 @@ export async function homologatePublicConnectors(
     where: and(eq(hubConnectors.source, "catalog"), eq(hubConnectors.accessMode, "public_api")),
   });
   const queue = rows.filter((row) => INTEGRATION_SAMPLES[row.key] && row.status !== "unavailable");
-  const items: Report[] = [];
+  const items: HomologationReport[] = [];
   const worker = async () => {
     for (let row = queue.shift(); row; row = queue.shift()) {
       const current = row;
       items.push(
         await homologateOne(ctx, account, current, INTEGRATION_SAMPLES[current.key]!, meta).catch(
-          (error: unknown): Report => ({
+          (error: unknown): HomologationReport => ({
             key: current.key,
             name: current.name,
             result: "failed",

@@ -87,10 +87,6 @@ export async function createAppFromEnv(
     datajudProvider: env.DATAJUD_API_KEY
       ? new DatajudProvider({ apiKey: env.DATAJUD_API_KEY })
       : null,
-    courtCaptureWorker:
-      env.WORKER_INTERNAL_URL && env.WORKER_INVOKE_SECRET
-        ? { url: env.WORKER_INTERNAL_URL, secret: env.WORKER_INVOKE_SECRET }
-        : null,
     ocrProvider: new NotConfiguredOCRProvider(),
     publicOpportunityProvider: new NotConfiguredPublicOpportunityProvider(),
     auctionProvider: new NotConfiguredAuctionProvider(),

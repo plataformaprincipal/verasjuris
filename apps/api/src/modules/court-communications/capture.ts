@@ -250,29 +250,3 @@ export async function captureAllActiveMonitors(
   }
   return { results, skipped };
 }
-
-/** Captura delegada ao worker (região gru1), que tem IP brasileiro. */
-export function createRemoteCapture(options: {
-  workerUrl: string;
-  secret: string;
-  fetchImpl?: typeof fetch;
-}): (monitorId: string, window: { from?: string; to?: string }) => Promise<CaptureResult> {
-  const url = `${options.workerUrl.replace(/\/+$/, "")}/internal/court-communications/capture`;
-  const fetchImpl = options.fetchImpl ?? fetch;
-  return async (monitorId, window) => {
-    const response = await fetchImpl(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-worker-invoke-secret": options.secret },
-      body: JSON.stringify({ monitorId, ...window }),
-      signal: AbortSignal.timeout(55_000),
-    });
-    const body = (await response.json().catch(() => ({}))) as {
-      result?: CaptureResult;
-      error?: { message?: string };
-    };
-    if (!response.ok || !body.result) {
-      throw new Error(body.error?.message ?? `Worker respondeu HTTP ${response.status}.`);
-    }
-    return body.result;
-  };
-}

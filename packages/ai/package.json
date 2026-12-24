@@ -14,6 +14,7 @@
     "@verasjuris/types": "workspace:*",
     "fast-xml-parser": "5.12.1",
     "fflate": "0.8.2",
+    "unpdf": "3.1.0",
     "zod": "3.25.76"
   },
   "devDependencies": {

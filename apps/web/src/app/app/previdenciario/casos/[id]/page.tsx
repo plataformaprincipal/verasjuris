@@ -12,6 +12,7 @@ import {
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { NoPermission, SectionTabs } from "../../../../../components/ai-ui";
+import { CnisCaseImport } from "../../../../../components/integration-hub/cnis-case-import";
 import {
   BenefitsTable,
   CalculationsTable,
@@ -108,6 +109,13 @@ export default function CasoPrevidenciarioDetailPage() {
     },
     [caseId],
   );
+
+  // Atualiza só esta lista: recarregar a página apagaria o resultado da leitura.
+  async function refreshCnis() {
+    if (!org.orgId) return;
+    const res = await fetchCnisImports(org.orgId, { previdentiaryCaseId: caseId, limit: 50 });
+    if (!isApiFailure(res)) setCnisImports(res.items);
+  }
 
   useEffect(() => {
     if (!org.ready) return;
@@ -243,6 +251,16 @@ export default function CasoPrevidenciarioDetailPage() {
                 ))}
               </ul>
             )}
+            {org.orgId &&
+            org.permissions.includes("previdentiary.manage_cnis") &&
+            org.permissions.includes("integration.manage") ? (
+              <CnisCaseImport
+                orgId={org.orgId}
+                caseId={caseId}
+                clientId={item.clientId}
+                onAdded={() => void refreshCnis()}
+              />
+            ) : null}
             <p className="vj-meta">{CNIS_NOT_OFFICIAL_DISCLAIMER}</p>
           </section>
 

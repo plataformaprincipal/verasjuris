@@ -230,6 +230,9 @@ importers:
       fflate:
         specifier: ^0.8.3
         version: 0.8.4
+      unpdf:
+        specifier: 3.1.0
+        version: 3.1.0(@napi-rs/canvas@0.1.100)(pdfjs-dist@4.10.38)
       zod:
         specifier: 3.25.76
         version: 3.25.76
@@ -2631,6 +2634,17 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
+  unpdf@3.1.0:
+    resolution: {integrity: sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg==}
+    peerDependencies:
+      '@napi-rs/canvas': ^0.1.69 || ^1.0.0
+      pdfjs-dist: '*'
+    peerDependenciesMeta:
+      '@napi-rs/canvas':
+        optional: true
+      pdfjs-dist:
+        optional: true
+
   vite@8.3.1:
     resolution: {integrity: sha512-/bvH9E9tmCXRGp2uXY3WbOldqpTwFkbha/8ANaEQ6VkxhH60KyqLwgZq6lG2y+4uT55x9+9eUHMpQ7uGnOCKjA==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -4362,6 +4376,11 @@ snapshots:
   ufo@1.6.4: {}
 
   undici-types@8.9.0: {}
+
+  unpdf@3.1.0(@napi-rs/canvas@0.1.100)(pdfjs-dist@4.10.38):
+    optionalDependencies:
+      '@napi-rs/canvas': 0.1.100
+      pdfjs-dist: 4.10.38
 
   vite@8.3.1(@types/node@26.6.3)(esbuild@0.27.7)(tsx@4.23.15):
     dependencies:

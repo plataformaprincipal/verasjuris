@@ -190,9 +190,8 @@ import { registerFinanceRoutes } from "./modules/finance/routes.js";
 import { registerCommerceRoutes } from "./modules/commerce/routes.js";
 import { registerEmailRoutes } from "./modules/email/routes.js";
 import { registerTaskRoutes } from "./modules/tasks/routes.js";
-import { createRemoteCapture } from "./modules/court-communications/capture.js";
+import { todayInBrazil } from "./modules/court-communications/capture.js";
 import { registerAdminProcedureRoutes } from "./modules/admin-procedures/routes.js";
-import { createRemoteRpiRun } from "./modules/inpi/capture.js";
 import { registerInpiRoutes } from "./modules/inpi/routes.js";
 import { registerCourtCommunicationRoutes } from "./modules/court-communications/routes.js";
 import { registerControlRoutes } from "./modules/control/routes.js";
@@ -323,8 +322,6 @@ export type BuildAppOptions = {
   djenProvider?: DjenProvider;
   /** Datajud (movimentações). Ausente = NOT_CONFIGURED. */
   datajudProvider?: DatajudProvider | null;
-  /** Worker com IP brasileiro para captura sob demanda no DJEN. */
-  courtCaptureWorker?: { url: string; secret: string } | null;
   /** RPI do INPI. Padrão: provedor público real. */
   inpiProvider?: InpiRpiProvider;
   keyManagementProvider?: KeyManagementProvider;
@@ -593,25 +590,26 @@ export async function buildApp(options: BuildAppOptions) {
       await registerAnalyticsRoutes(v1, deps);
       await registerWorkflowRoutes(v1, deps);
       await registerIntegrationRoutes(v1, deps);
-      await registerIntegrationHubRoutes(v1, deps, options.integrationHub);
+      const djen = options.djenProvider ?? new DjenProvider();
+      const datajud = options.datajudProvider ?? null;
+      const inpiProvider = options.inpiProvider ?? new InpiRpiProvider();
+      await registerIntegrationHubRoutes(v1, deps, {
+        nativeProbes: {
+          djen: () => djen.probe(todayInBrazil()),
+          inpi: () => inpiProvider.probe(),
+          datajud: async () => {
+            if (!datajud) throw new Error("Falta a chave pública do Datajud (DATAJUD_API_KEY).");
+            return datajud.probe();
+          },
+        },
+        ...options.integrationHub,
+      });
       await registerCourtCommunicationRoutes(v1, deps, {
-        djen: options.djenProvider ?? new DjenProvider(),
-        datajud: options.datajudProvider ?? null,
-        remoteCapture: options.courtCaptureWorker
-          ? createRemoteCapture({
-              workerUrl: options.courtCaptureWorker.url,
-              secret: options.courtCaptureWorker.secret,
-            })
-          : undefined,
+        djen,
+        datajud,
       });
       await registerInpiRoutes(v1, deps, {
-        provider: options.inpiProvider ?? new InpiRpiProvider(),
-        remoteRun: options.courtCaptureWorker
-          ? createRemoteRpiRun({
-              workerUrl: options.courtCaptureWorker.url,
-              secret: options.courtCaptureWorker.secret,
-            })
-          : undefined,
+        provider: inpiProvider,
       });
       await registerAdminProcedureRoutes(v1, deps);
       await registerSecurityRoutes(v1, deps);

@@ -24,11 +24,17 @@ export type HubContext = {
   transport: HubTransport;
   /** FEATURE_EXTERNAL_INTEGRATIONS: desligada, nenhuma chamada externa sai. */
   liveCalls: boolean;
+  /** Consulta real de prova dos módulos próprios; devolve o que foi comprovado. */
+  nativeProbes: Record<string, () => Promise<string>>;
   secrets: SecretReferenceCodec;
   hash: (value: string) => string;
 };
 
-export type HubOptions = { transport?: HubTransport; liveCalls?: boolean };
+export type HubOptions = {
+  transport?: HubTransport;
+  liveCalls?: boolean;
+  nativeProbes?: Record<string, () => Promise<string>>;
+};
 
 export function createHubContext(deps: ApiDeps, options: HubOptions = {}): HubContext {
   const flag = process.env.FEATURE_EXTERNAL_INTEGRATIONS?.trim().toLowerCase();
@@ -38,6 +44,7 @@ export function createHubContext(deps: ApiDeps, options: HubOptions = {}): HubCo
     deps,
     transport: options.transport ?? secureHubTransport,
     liveCalls: options.liveCalls ?? (flag === "1" || flag === "true"),
+    nativeProbes: options.nativeProbes ?? {},
     secrets: createSecretReferenceCodec({
       kms: deps.keyManagementProvider ?? new NotConfiguredKeyManagementProvider(),
       appEncryptionKey: deps.appEncryptionKey,

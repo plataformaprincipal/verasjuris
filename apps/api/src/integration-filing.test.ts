@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { HubHttpRequest, HubHttpResponse } from "@verasjuris/ai";
@@ -52,6 +52,8 @@ function makePdf(text: string): Buffer {
   return Buffer.from(body, "latin1");
 }
 
+import { SAMPLE_FOLDER, samplePdf } from "./modules/integration-hub/native-homologation.js";
+
 describe("Peticionamento e importação", () => {
   const started = createTestDatabase();
   const email = new MemoryEmailProvider();
@@ -63,6 +65,7 @@ describe("Peticionamento e importação", () => {
   let cookie: string;
   let userId: string;
   let orgId: string;
+  let inpiDown = true;
   let sent: HubHttpRequest[] = [];
   let respond: (request: HubHttpRequest) => HubHttpResponse;
   const pfxBase64 = makeTestCertificate("ICP-Brasil", new Date("2040-01-01"));
@@ -130,6 +133,13 @@ describe("Peticionamento e importação", () => {
       appEncryptionKey: "chave-de-teste",
       integrationHub: {
         liveCalls: true,
+        nativeProbes: {
+          djen: async () => "TJPB: 10 comunicações.",
+          inpi: async () => {
+            if (inpiDown) throw new Error("A RPI respondeu HTTP 503.");
+            return "RPI 2920.";
+          },
+        },
         transport: async (request) => {
           sent.push(request);
           return respond(request);
@@ -557,6 +567,58 @@ describe("Peticionamento e importação", () => {
     });
     const portal = sent.filter((request) => request.url.includes("transparencia"));
     expect(portal.every((r) => r.headers["chave-api-dados"] === "chave-portal")).toBe(true);
+  });
+
+  it("prova os módulos próprios e tira do ar quem reprovar", async () => {
+    const run = async () => {
+      const res = await call(app, "POST", root("/homologate-native"), {}, cookie);
+      expect(res.statusCode, res.body).toBe(200);
+      return Object.fromEntries(
+        res.json<{ items: Json[] }>().items.map((item) => [item.key, item.result]),
+      );
+    };
+    const documents = {
+      cnis: "activated",
+      registrato: "activated",
+      pje_calc: "activated",
+      calculo_juridico: "activated",
+    };
+    expect(await run()).toEqual({ ...documents, djen: "activated", inpi: "failed" });
+    inpiDown = false;
+    expect(await run()).toMatchObject({ inpi: "activated" });
+    inpiDown = true;
+    await run();
+    const list = await call(app, "GET", root("/connectors"), undefined, cookie);
+    const status = Object.fromEntries(
+      list.json<{ items: Json[] }>().items.map((item) => [item.key, item.status]),
+    );
+    expect(status).toMatchObject({ cnis: "operational", djen: "operational", inpi: "structured" });
+    // O PDF de modelo não fica guardado.
+    await expect(readdir(path.join(storageRoot, SAMPLE_FOLDER))).resolves.toEqual([]);
+  });
+
+  it("lê PDF em tabela e guarda competências e valores", async () => {
+    const documentId = await upload(
+      "calculo.pdf",
+      samplePdf([
+        [[40, "PJe-Calc - Planilha de Cálculo"]],
+        [
+          [40, "Líquido Devido ao Reclamante"],
+          [450, "10.000,00"],
+        ],
+      ]),
+    );
+    const res = await call(
+      app,
+      "POST",
+      hub("/connectors/pje_calc/imports"),
+      { documentId },
+      cookie,
+    );
+    expect(res.json<Json>().import.result).toMatchObject({
+      matchesSource: true,
+      highlights: [{ label: "Líquido devido", amountCents: 1_000_000 }],
+    });
   });
 
   it("atualiza a definição do catálogo só onde ninguém mexeu", async () => {

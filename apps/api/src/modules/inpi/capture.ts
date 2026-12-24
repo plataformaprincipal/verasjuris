@@ -284,29 +284,3 @@ async function insertDispatches(
   }
   return created;
 }
-
-/** Delegação ao worker (download pesado e IP brasileiro). */
-export function createRemoteRpiRun(options: {
-  workerUrl: string;
-  secret: string;
-  fetchImpl?: typeof fetch;
-}): (input: { organizationId: string; edition?: number }) => Promise<InpiRunResult> {
-  const url = `${options.workerUrl.replace(/\/+$/, "")}/internal/inpi/process`;
-  const fetchImpl = options.fetchImpl ?? fetch;
-  return async (input) => {
-    const response = await fetchImpl(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-worker-invoke-secret": options.secret },
-      body: JSON.stringify(input),
-      signal: AbortSignal.timeout(120_000),
-    });
-    const body = (await response.json().catch(() => ({}))) as {
-      result?: InpiRunResult;
-      error?: { message?: string };
-    };
-    if (!response.ok || !body.result) {
-      throw new Error(body.error?.message ?? `Worker respondeu HTTP ${response.status}.`);
-    }
-    return body.result;
-  };
-}

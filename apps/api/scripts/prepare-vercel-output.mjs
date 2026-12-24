@@ -6,6 +6,8 @@
  * - Handler CJS como index.cjs (package.json da API é "type": "module").
  * - ajv/ajv-formats são copiados para node_modules do .func porque o Ajv
  *   gera `require("ajv/dist/runtime/...")` em runtime (não embutível estaticamente).
+ * - `brasil.func` é a mesma API em São Paulo (gru1), só para as rotas que consultam fontes
+ *   que recusam IP estrangeiro (DJEN) ou ficam no Brasil. Mesma sessão e permissões.
  */
 import {
   cpSync,
@@ -99,12 +101,36 @@ writeFileSync(
   )}\n`,
 );
 
+const brazilDir = path.join(outputRoot, "functions", "brasil.func");
+cpSync(funcDir, brazilDir, { recursive: true });
+writeFileSync(
+  path.join(brazilDir, ".vc-config.json"),
+  `${JSON.stringify(
+    {
+      ...JSON.parse(readFileSync(path.join(funcDir, ".vc-config.json"), "utf8")),
+      regions: ["gru1"],
+      maxDuration: 300,
+    },
+    null,
+    2,
+  )}\n`,
+);
+const BRAZIL_ROUTES = [
+  "/v1/organizations/[^/]+/court-communications/monitors/[^/]+/run",
+  "/v1/organizations/[^/]+/judicial-processes/[^/]+/datajud-sync",
+  "/v1/organizations/[^/]+/inpi/run",
+  "/v1/platform/integration-hub/homologate-native",
+];
+
 writeFileSync(
   path.join(outputRoot, "config.json"),
   `${JSON.stringify(
     {
       version: 3,
-      routes: [{ src: "/(.*)", dest: "/" }],
+      routes: [
+        ...BRAZIL_ROUTES.map((route) => ({ src: `^${route}/?$`, dest: "/brasil" })),
+        { src: "/(.*)", dest: "/" },
+      ],
     },
     null,
     2,
@@ -118,6 +144,8 @@ const required = [
   path.join(funcDir, "package.json"),
   path.join(funcDir, "node_modules", "ajv", "package.json"),
   path.join(funcDir, "node_modules", "ajv-formats", "package.json"),
+  path.join(brazilDir, ".vc-config.json"),
+  path.join(brazilDir, "index.cjs"),
 ];
 for (const file of required) {
   if (!existsSync(file)) fail(`saída incompleta: ${file}`);

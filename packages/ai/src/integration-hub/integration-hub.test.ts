@@ -432,10 +432,49 @@ describe("importação de documentos", () => {
         cnpj: "11222333000181",
         start: "2010-02-01",
         end: "2015-12-31",
+        affiliation: null,
+        earnings: [],
       },
-      { employer: "OUTRA EMPRESA", cnpj: null, start: "2016-01-05", end: null },
+      {
+        employer: "OUTRA EMPRESA",
+        cnpj: null,
+        start: "2016-01-05",
+        end: null,
+        affiliation: null,
+        earnings: [],
+      },
     ]);
     expect(result.warnings.join()).toContain("dígito verificador");
+  });
+
+  it("lê competências do vínculo e do contribuinte individual", async () => {
+    const { employment } = await read(
+      [
+        "CNIS - Cadastro Nacional de Informações Sociais NIT Vínculo",
+        "1 123.45678.90-0 11.222.333/0001-81 EMPRESA MODELO LTDA Empregado 01/02/2010 31/12/2015",
+        "Competência Remuneração Indicadores",
+        "02/2010 1.234,56 03/2010 1.300,00 PREM-EXT",
+        "2 123.45678.90-0 RECOLHIMENTO Contribuinte Individual 01/01/2016",
+        "Competência Data Pgto. Contribuição Salário Contribuição",
+        "01/2016 15/02/2016 176,00 880,00",
+      ].join("\n"),
+      "cnis",
+    );
+    expect(employment).toMatchObject([
+      {
+        employer: "EMPRESA MODELO LTDA",
+        affiliation: "Empregado",
+        earnings: [
+          { competence: "2010-02", remunerationCents: 123_456 },
+          { competence: "2010-03", remunerationCents: 130_000 },
+        ],
+      },
+      {
+        employer: "RECOLHIMENTO",
+        affiliation: "Contribuinte Individual",
+        earnings: [{ competence: "2016-01", contributionCents: 17_600, remunerationCents: 88_000 }],
+      },
+    ]);
   });
 
   it("avisa quando o arquivo não é do sistema escolhido ou não tem texto", async () => {

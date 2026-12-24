@@ -23,16 +23,11 @@ import { requireOrganizationPermission } from "../auth/routes.js";
 import type { RequestMeta } from "../auth/service.js";
 import { createDeadline } from "../deadlines/service.js";
 import { createTask } from "../tasks/service.js";
-import { captureForMonitor, type CaptureResult } from "./capture.js";
+import { captureForMonitor } from "./capture.js";
 
 export type CourtCommunicationDeps = {
   djen: DjenProvider;
   datajud: DatajudProvider | null;
-  /** Quando presente, a captura sob demanda roda no worker (IP brasileiro). */
-  remoteCapture?: (
-    monitorId: string,
-    window: { from?: string; to?: string },
-  ) => Promise<CaptureResult>;
 };
 
 const READ = "judicial_process.read" as const;
@@ -277,19 +272,7 @@ export async function runMonitorNow(
 ) {
   requireOrganizationPermission(account, organizationId, MANAGE);
   const monitor = await findMonitor(db, organizationId, monitorId);
-  let result: CaptureResult;
-  if (deps.remoteCapture) {
-    try {
-      result = await deps.remoteCapture(monitor.id, input);
-    } catch (error) {
-      throw new AppError(
-        "EXTERNAL_SERVICE_ERROR",
-        error instanceof Error ? `Captura indisponível: ${error.message}` : "Captura indisponível.",
-      );
-    }
-  } else {
-    result = await captureForMonitor(db, deps.djen, monitor, input);
-  }
+  const result = await captureForMonitor(db, deps.djen, monitor, input);
   const updated = await findMonitor(db, organizationId, monitorId);
   return { result, monitor: serializeMonitor(updated) };
 }
