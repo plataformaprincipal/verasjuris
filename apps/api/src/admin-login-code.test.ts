@@ -132,6 +132,22 @@ describe("Login administrativo com código por e-mail", () => {
     expect((await login(people[1])).statusCode).toBe(429);
   });
 
+  it("falha no envio não abre sessão nem consome o limite", async () => {
+    const original = email.send;
+    email.send = () => Promise.reject(new Error("fora do ar"));
+    try {
+      const failed = await login(people[0]);
+      expect(failed.statusCode).toBeGreaterThanOrEqual(500);
+      expect(failed.headers["set-cookie"]).toBeUndefined();
+    } finally {
+      email.send = original;
+    }
+    const pending = await database.db.query.loginChallenges.findMany({
+      where: sql`created_at > now() - interval '15 minutes'`,
+    });
+    expect(pending).toHaveLength(0);
+  });
+
   it("sessão sem código confirmado não abre o painel; usuário comum entra como antes", async () => {
     const cookie = await signIn(people[0]);
     await database.db.execute(sql`update sessions set mfa_verified_at = null`);
