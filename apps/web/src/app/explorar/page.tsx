@@ -1,28 +1,17 @@
 import type { Metadata } from "next";
-import { ExploreDemo } from "../../components/explore-demo";
-import { ExploreSocial } from "../../components/explore-social";
-import { ExploreRouteChrome } from "../../components/public-route-chrome";
 import { PublicPageShell } from "../../components/public-page-shell";
+import { Network } from "../../components/social/network";
 
 export const metadata: Metadata = {
-  title: "Explorar",
-  description:
-    "Rede social jurídica do VerasJuris: publicações públicas, temas e demonstrações. Conteúdo demonstrativo é identificado; operações reais exigem autenticação.",
+  title: "Rede",
+  description: "Rede de quem trabalha com direito: publicações, stories, pessoas e conversas.",
 };
 
-export default async function ExplorePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string }>;
-}) {
-  const params = await searchParams;
-  const labView = params.view;
-
+export default function ExplorePage() {
   return (
     <PublicPageShell wide>
-      <ExploreRouteChrome>
-        {labView ? <ExploreDemo initialView={labView} /> : <ExploreSocial />}
-      </ExploreRouteChrome>
+      <h1 className="vj-title">Rede VerasJuris</h1>
+      <Network />
     </PublicPageShell>
   );
 }

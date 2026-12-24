@@ -301,7 +301,12 @@ describe("Marketplace cart checkout — idempotência e falha parcial", () => {
       app,
       "POST",
       `${root()}/marketplace/cart/checkout`,
-      { paymentMethod: "pix", acceptTerms: true, idempotencyKey: key },
+      {
+        paymentMethod: "pix",
+        acceptTerms: true,
+        payerDocument: "529.982.247-25",
+        idempotencyKey: key,
+      },
       s.memberA,
     );
     expect(first.statusCode).toBe(200);
@@ -324,7 +329,12 @@ describe("Marketplace cart checkout — idempotência e falha parcial", () => {
       app,
       "POST",
       `${root()}/marketplace/cart/checkout`,
-      { paymentMethod: "pix", acceptTerms: true, idempotencyKey: key },
+      {
+        paymentMethod: "pix",
+        acceptTerms: true,
+        payerDocument: "529.982.247-25",
+        idempotencyKey: key,
+      },
       s.memberA,
     );
     expect(second.statusCode).toBe(200);
@@ -372,14 +382,24 @@ describe("Marketplace cart checkout — idempotência e falha parcial", () => {
         app,
         "POST",
         `${root()}/marketplace/cart/checkout`,
-        { paymentMethod: "boleto", acceptTerms: true, idempotencyKey: key },
+        {
+          paymentMethod: "boleto",
+          acceptTerms: true,
+          payerDocument: "529.982.247-25",
+          idempotencyKey: key,
+        },
         s.memberA,
       ),
       call(
         app,
         "POST",
         `${root()}/marketplace/cart/checkout`,
-        { paymentMethod: "boleto", acceptTerms: true, idempotencyKey: key },
+        {
+          paymentMethod: "boleto",
+          acceptTerms: true,
+          payerDocument: "529.982.247-25",
+          idempotencyKey: key,
+        },
         s.memberA,
       ),
     ]);
@@ -415,7 +435,12 @@ describe("Marketplace cart checkout — idempotência e falha parcial", () => {
       app,
       "POST",
       `${root()}/marketplace/cart/checkout`,
-      { paymentMethod: "pix", acceptTerms: true, idempotencyKey: key },
+      {
+        paymentMethod: "pix",
+        acceptTerms: true,
+        payerDocument: "529.982.247-25",
+        idempotencyKey: key,
+      },
       s.memberA,
     );
     expect(first.statusCode).toBe(200);
@@ -436,7 +461,12 @@ describe("Marketplace cart checkout — idempotência e falha parcial", () => {
       app,
       "POST",
       `${root()}/marketplace/cart/checkout`,
-      { paymentMethod: "pix", acceptTerms: true, idempotencyKey: key },
+      {
+        paymentMethod: "pix",
+        acceptTerms: true,
+        payerDocument: "529.982.247-25",
+        idempotencyKey: key,
+      },
       s.memberA,
     );
     expect(resume.statusCode).toBe(200);
@@ -465,7 +495,12 @@ describe("Marketplace cart checkout — idempotência e falha parcial", () => {
       app,
       "POST",
       `${root()}/marketplace/cart/checkout`,
-      { paymentMethod: "pix", acceptTerms: true, idempotencyKey: key },
+      {
+        paymentMethod: "pix",
+        acceptTerms: true,
+        payerDocument: "529.982.247-25",
+        idempotencyKey: key,
+      },
       s.memberA,
     );
     const checkoutId = checkout.json<{ checkoutId: string }>().checkoutId;

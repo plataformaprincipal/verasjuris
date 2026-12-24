@@ -61,7 +61,6 @@ export type PlatformMe = {
 export type PlatformDashboard = {
   period: { dayStart: string; monthStart: string; generatedAt: string };
   metrics: Record<string, number | null>;
-  notes: string[];
 };
 
 export type IntegrationHealthItem = {

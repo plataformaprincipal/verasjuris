@@ -31,7 +31,7 @@ import {
 } from "../partner-money/service.js";
 import { storeDeps } from "../store/routes.js";
 import { adminMarketplace, decideDispute, hideService, saveCategory } from "./admin.js";
-import { publicOffer, toggleFavorite } from "./catalog.js";
+import { publicOffer, saveSellerProfile, sellerProfile, toggleFavorite } from "./catalog.js";
 import {
   acceptQuote,
   cancelQuote,
@@ -72,6 +72,22 @@ export async function registerMarketplaceOrderRoutes(
   );
   app.delete("/marketplace/favorites/:id", async (request) =>
     toggleFavorite(db, await who(request), id(request), false),
+  );
+
+  app.get("/marketplace/seller", async (request) => sellerProfile(db, await who(request)));
+  app.put("/marketplace/seller", async (request) =>
+    saveSellerProfile(
+      db,
+      await who(request),
+      parseInput(
+        z.object({
+          headline: z.string().trim().max(200).default(""),
+          description: z.string().trim().max(6_000).default(""),
+          selling: z.boolean(),
+        }),
+        request.body,
+      ),
+    ),
   );
 
   app.get("/marketplace/quotes", async (request) => myQuotes(db, await who(request)));

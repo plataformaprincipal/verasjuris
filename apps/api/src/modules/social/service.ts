@@ -561,7 +561,12 @@ export async function getFeed(
   } else {
     filters.push(eq(socialPosts.visibility, "public"));
   }
-  if (query.authorUserId) filters.push(eq(socialPosts.authorUserId, query.authorUserId));
+  if (query.authorUserId) {
+    // O perfil mostra o que a pessoa escreveu e o que republicou.
+    filters.push(
+      sql`(${socialPosts.authorUserId} = ${query.authorUserId} or ${socialPosts.visibility} = 'public' and exists (select 1 from ${socialReposts} r where r.post_id = ${socialPosts.id} and r.user_id = ${query.authorUserId}))`,
+    );
+  }
   if (query.q) filters.push(ilike(socialPosts.body, `%${escapeLike(query.q)}%`));
   if (query.hashtag) {
     filters.push(sql`${query.hashtag} = any(string_to_array(${socialPosts.hashtags}, ' '))`);
@@ -617,7 +622,10 @@ export async function getFeed(
       .where(
         and(
           ...filters,
-          inArray(socialPosts.authorUserId, followingIds),
+          or(
+            inArray(socialPosts.authorUserId, followingIds),
+            sql`exists (select 1 from ${socialReposts} r join ${socialFollows} f on f.following_user_id = r.user_id where r.post_id = ${socialPosts.id} and f.follower_user_id = ${viewerId})`,
+          ),
           // Seguir não basta para ver publicação restrita: precisa haver conexão aceita.
           or(
             eq(socialPosts.visibility, "public"),
@@ -1167,6 +1175,16 @@ export async function unblockUser(
   return { blocked: false };
 }
 
+export async function listBlocked(db: AppDatabase, account: SessionAccount) {
+  const rows = await db.query.socialBlocks.findMany({
+    where: eq(socialBlocks.blockerUserId, account.user.id),
+    limit: 200,
+  });
+  return {
+    items: await Promise.all(rows.map((row) => publicAuthorProjection(db, row.blockedUserId))),
+  };
+}
+
 export async function reportPost(
   db: AppDatabase,
   account: SessionAccount,
@@ -1512,7 +1530,16 @@ export async function listConnections(db: AppDatabase, account: SessionAccount) 
     )
     .orderBy(desc(socialConnections.updatedAt))
     .limit(200);
-  return { items: rows.map(serializeConnection) };
+  const items = [];
+  for (const row of rows) {
+    const incoming = row.addresseeUserId === account.user.id;
+    items.push({
+      ...serializeConnection(row),
+      incoming,
+      user: await publicAuthorProjection(db, incoming ? row.requesterUserId : row.addresseeUserId),
+    });
+  }
+  return { items };
 }
 
 export async function listFollowers(
@@ -1520,6 +1547,8 @@ export async function listFollowers(
   account: SessionAccount | null,
   userId: string,
 ) {
+  // Só quem pode ver o perfil vê a lista.
+  await getPublicProfile(db, account, userId);
   const rows = await db
     .select()
     .from(socialFollows)
@@ -1541,6 +1570,7 @@ export async function listFollowing(
   account: SessionAccount | null,
   userId: string,
 ) {
+  await getPublicProfile(db, account, userId);
   const rows = await db
     .select()
     .from(socialFollows)
@@ -1743,7 +1773,30 @@ export async function getPublicProfile(
   const author = await publicAuthorProjection(db, userId);
   let following = false;
   let connected = false;
+  let connection: { id: string; status: string; incoming: boolean } | null = null;
   if (viewerId && viewerId !== userId) {
+    const link = await db.query.socialConnections.findFirst({
+      where: and(
+        inArray(socialConnections.status, ["pending", "accepted"]),
+        or(
+          and(
+            eq(socialConnections.requesterUserId, viewerId),
+            eq(socialConnections.addresseeUserId, userId),
+          ),
+          and(
+            eq(socialConnections.requesterUserId, userId),
+            eq(socialConnections.addresseeUserId, viewerId),
+          ),
+        ),
+      ),
+    });
+    if (link) {
+      connection = {
+        id: link.id,
+        status: link.status,
+        incoming: link.addresseeUserId === viewerId,
+      };
+    }
     const follow = await db.query.socialFollows.findFirst({
       where: and(
         eq(socialFollows.followerUserId, viewerId),
@@ -1771,6 +1824,8 @@ export async function getPublicProfile(
     author,
     following,
     connected,
+    connection,
+    mine: viewerId === userId,
     counts: {
       followers: followersCount?.value ?? 0,
       following: followingCount?.value ?? 0,

@@ -136,7 +136,7 @@ export async function requestQuote(
     await notifyUser(db, row!.targetProfessionalId, {
       title: "Novo pedido de orçamento",
       message: input.title,
-      resourceType: "marketplace_request",
+      resourceType: "marketplace_opportunity",
       resourceId: row!.id,
     });
   }

@@ -851,6 +851,7 @@ export * from "./accessibility.js";
 export * from "./patch.js";
 export * from "./inbox.js";
 export * from "./orders.js";
+export * from "./policies.js";
 export * from "./ui-translate.js";
 export * from "./assistant.js";
 export * from "./integrations.js";

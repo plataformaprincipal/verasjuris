@@ -1,104 +1,111 @@
 import { SESSION_COOKIE } from "@verasjuris/security/constants";
-import { ONBOARDING_PERSONA_META } from "@verasjuris/validation";
+import { ButtonLink, EmptyState } from "@verasjuris/ui";
+import {
+  Bot,
+  Briefcase,
+  CalendarDays,
+  FileText,
+  Hourglass,
+  ListChecks,
+  Search,
+  Store,
+} from "lucide-react";
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { Suspense } from "react";
-import { MarketplaceInicioHub } from "../../components/marketplace-inicio-hub";
-import { personaFromAccount } from "../../lib/persona-home";
-import { modulesForPersona } from "../../lib/persona-workspace";
+import { NoticeList } from "../../components/notices";
+import { CreateOrganizationForm } from "../../components/organization-forms";
 import { activeOrganizationId, getSession } from "../../lib/session";
-import { actionLabel, apiInternalUrl } from "../../lib/types";
+import { apiInternalUrl } from "../../lib/types";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Painel" };
 
-type AccountEvent = { id: string; occurredAt: string; action: string };
-
-async function fetchJson<T>(path: string, token: string): Promise<T | null> {
-  const response = await fetch(`${apiInternalUrl()}${path}`, {
-    headers: { cookie: `${SESSION_COOKIE}=${token}` },
-    cache: "no-store",
-  });
-  if (!response.ok) return null;
-  return (await response.json()) as T;
-}
+const QUICK = [
+  ["/app/juris-one", "Falar com o Juris One", Bot, "ai.use"],
+  ["/app/casos", "Casos", Briefcase, "matter.read"],
+  ["/app/documentos", "Documentos", FileText, "document.read"],
+  ["/app/assistido", "INSS e outros pedidos", ListChecks, "administrative_process.read"],
+  ["/app/consultas", "Consultas oficiais", Search, "administrative_process.read"],
+  ["/app/marketplace", "Marketplace", Store, null],
+] as const;
 
 export default async function DashboardPage() {
   const session = await getSession();
   if (session.state !== "authenticated") return null;
   const activeId = await activeOrganizationId(session.account);
-  const organization =
-    session.account.memberships.find((item) => item.organizationId === activeId) ?? null;
+  const organization = session.account.memberships.find((item) => item.organizationId === activeId);
   const permissions = new Set(organization?.permissions ?? []);
-  const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
-  let events: AccountEvent[] = [];
-  let taskTotal: number | null = null;
-  let calendarUpcoming: number | null = null;
-  let deadlineSuggested: number | null = null;
-  let deadlineConfirmed: number | null = null;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
 
-  if (token) {
-    const audit = await fetchJson<{ events: AccountEvent[] }>("/v1/account/audit", token);
-    events = audit?.events ?? [];
-    if (organization) {
-      if (permissions.has("task.read")) {
-        const tasks = await fetchJson<{ total: number }>(
-          `/v1/organizations/${organization.organizationId}/tasks/overview`,
-          token,
-        );
-        if (tasks) taskTotal = tasks.total;
-      }
-      if (permissions.has("calendar.read")) {
-        const calendar = await fetchJson<{ upcomingWeek: number }>(
-          `/v1/organizations/${organization.organizationId}/calendar/overview`,
-          token,
-        );
-        if (calendar) calendarUpcoming = calendar.upcomingWeek;
-      }
-      if (permissions.has("deadline.read")) {
-        const deadlines = await fetchJson<{ suggested: number; confirmed: number }>(
-          `/v1/organizations/${organization.organizationId}/deadlines/overview`,
-          token,
-        );
-        if (deadlines) {
-          deadlineSuggested = deadlines.suggested;
-          deadlineConfirmed = deadlines.confirmed;
-        }
-      }
-    }
-  }
-
-  const actionLabels: Record<string, string> = {};
-  for (const event of events) {
-    actionLabels[event.action] = actionLabel(event.action);
-  }
-
-  const persona = personaFromAccount(session.account);
-  const personaLabel = persona ? ONBOARDING_PERSONA_META[persona].label : "";
-  const modules = modulesForPersona(persona, permissions);
+  const read = async (permission: string, path: string) => {
+    if (!organization || !token || !permissions.has(permission)) return null;
+    const response = await fetch(
+      `${apiInternalUrl()}/v1/organizations/${organization.organizationId}/${path}/overview`,
+      { headers: { cookie: `${SESSION_COOKIE}=${token}` }, cache: "no-store" },
+    ).catch(() => null);
+    return response?.ok ? ((await response.json()) as Record<string, number>) : null;
+  };
+  const [tasks, calendar, deadlines] = await Promise.all([
+    read("task.read", "tasks"),
+    read("calendar.read", "calendar"),
+    read("deadline.read", "deadlines"),
+  ]);
+  const numbers = [
+    tasks && (["/app/tarefas", "Tarefas", tasks.total, ListChecks] as const),
+    calendar &&
+      (["/app/agenda", "Compromissos nesta semana", calendar.upcomingWeek, CalendarDays] as const),
+    deadlines && (["/app/prazos", "Prazos a conferir", deadlines.suggested, Hourglass] as const),
+    deadlines &&
+      (["/app/prazos", "Prazos confirmados", deadlines.confirmed, CalendarDays] as const),
+  ].filter((item) => item !== null);
 
   return (
-    <Suspense
-      fallback={
-        <div className="vj-stack">
-          <p>…</p>
+    <div className="vj-stack">
+      <h1 className="vj-title">Olá, {session.account.user.displayName.split(" ")[0]}</h1>
+      {organization ? null : (
+        <EmptyState title="Crie seu espaço de trabalho">
+          É onde ficam seus casos, documentos e equipe.
+          <CreateOrganizationForm />
+        </EmptyState>
+      )}
+      {numbers.length ? (
+        <div className="vj-figures">
+          {numbers.map(([href, label, value, Icon]) => (
+            <a key={label} href={href}>
+              <span>
+                <Icon size={18} aria-hidden="true" /> {label}
+              </span>
+              <strong>{value ?? 0}</strong>
+            </a>
+          ))}
         </div>
-      }
-    >
-      <MarketplaceInicioHub
-        organizationName={organization?.organizationName ?? null}
-        organizationSlug={organization?.organizationSlug ?? null}
-        verificationStatus={session.account.professionalVerificationStatus}
-        events={events}
-        actionLabels={actionLabels}
-        taskTotal={taskTotal}
-        calendarUpcoming={calendarUpcoming}
-        deadlineSuggested={deadlineSuggested}
-        deadlineConfirmed={deadlineConfirmed}
-        persona={persona}
-        personaLabel={personaLabel}
-        displayName={session.account.user.displayName}
-        modules={modules}
-      />
-    </Suspense>
+      ) : null}
+      <section className="vj-stack" aria-labelledby="atalhos">
+        <h2 id="atalhos" className="vj-section-title">
+          Atalhos
+        </h2>
+        <div className="vj-quick">
+          {QUICK.filter(([, , , permission]) => !permission || permissions.has(permission)).map(
+            ([href, label, Icon]) => (
+              <a key={href} href={href}>
+                <Icon size={22} aria-hidden="true" />
+                {label}
+              </a>
+            ),
+          )}
+        </div>
+      </section>
+      <section className="vj-stack" aria-labelledby="avisos">
+        <h2 id="avisos" className="vj-section-title">
+          Avisos
+        </h2>
+        <NoticeList />
+        <div>
+          <ButtonLink href="/ferramentas" variant="ghost">
+            Ver todas as ferramentas
+          </ButtonLink>
+        </div>
+      </section>
+    </div>
   );
 }

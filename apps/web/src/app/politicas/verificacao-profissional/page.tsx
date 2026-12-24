@@ -1,12 +1,9 @@
-import { DraftPolicyPage } from "../../../components/draft-policy-page";
+import type { Metadata } from "next";
+import { LivePolicy } from "../../../components/legal/live-policy";
+import { POLICIES } from "@verasjuris/validation";
+
+export const metadata: Metadata = { title: POLICIES["verificacao-profissional"].title };
 
 export default function Page() {
-  return (
-    <DraftPolicyPage title="Política de Verificação Profissional">
-      <p>
-        Escopo preliminar da política “Política de Verificação Profissional”. Texto DRAFT para
-        navegação institucional; substituir por versão APPROVED/PUBLISHED quando houver aprovação.
-      </p>
-    </DraftPolicyPage>
-  );
+  return <LivePolicy slug="verificacao-profissional" />;
 }

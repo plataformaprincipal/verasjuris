@@ -8,6 +8,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
+import { listNotices, noticeCounts, readNotices } from "./notices.js";
 import {
   closeSupport,
   deleteMessage,
@@ -32,6 +33,10 @@ export async function registerInboxRoutes(app: FastifyInstance, deps: ApiDeps): 
   const id = (request: FastifyRequest) =>
     parseInput(uuidSchema, (request.params as { id: string }).id);
   const paced = { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } };
+
+  app.get("/notices", async (request) => listNotices(db, await who(request)));
+  app.get("/notices/count", async (request) => noticeCounts(db, await who(request)));
+  app.post("/notices/read", async (request) => readNotices(db, await who(request)));
 
   app.get("/inbox", async (request) => {
     const { tipo } = parseInput(

@@ -1,61 +1,32 @@
-"use client";
-
-import { ButtonLink } from "@verasjuris/ui";
-import { useLocale } from "../../components/locale-provider";
+import type { Metadata } from "next";
+import { Catalog } from "../../components/market/catalog";
 import { PublicPageShell } from "../../components/public-page-shell";
 import { RequireAuthCta } from "../../components/require-auth-cta";
-import { MarketplacePublicCatalog } from "../../components/marketplace-public-catalog";
-import { getFeature } from "../../lib/public-catalog";
 
-export default function MarketplaceJuridicoPage() {
-  const { t } = useLocale();
-  const feature = getFeature("marketplace-juridico");
+export const metadata: Metadata = {
+  title: "Marketplace jurídico",
+  description:
+    "Encontre advogados, serviços e modelos digitais. Peça orçamento, converse e acompanhe o pedido.",
+};
 
+export default function MarketplacePage() {
   return (
-    <PublicPageShell>
+    <PublicPageShell wide>
       <div className="vj-stack">
+        <h1 className="vj-title">Marketplace jurídico</h1>
+        <p className="vj-lead">
+          Escolha uma oferta ou conte o que precisa e receba orçamentos. O valor só vai para o
+          profissional depois da entrega.
+        </p>
         <div>
-          <p className="vj-meta">{t("marketplace.public.meta")}</p>
-          <h1 className="vj-display">{t("marketplace.public.knowTitle")}</h1>
-          <p className="vj-lead">{t("marketplace.public.lead")}</p>
-          <div className="vj-form-actions">
-            <RequireAuthCta
-              actionLabel={t("marketplace.public.requestProposal")}
-              title={t("marketplace.public.requestTitle")}
-              message={t("marketplace.public.requestMessage")}
-              redirectTo="/marketplace/solicitacoes/nova"
-            />
-            <ButtonLink href="/explorar?view=marketplace" variant="secondary">
-              {t("marketplace.public.demoCta")}
-            </ButtonLink>
-            <ButtonLink href="/ferramentas/marketplace-juridico" variant="ghost">
-              {t("marketplace.public.moduleDetails")}
-            </ButtonLink>
-          </div>
+          <RequireAuthCta
+            actionLabel="Pedir orçamentos"
+            title="Entre para pedir orçamentos"
+            message="Descreva o que precisa e receba propostas de profissionais com a OAB conferida."
+            redirectTo="/app/marketplace?aba=orcamentos&novo=1"
+          />
         </div>
-
-        <section className="vj-card">
-          <h2 className="vj-section-title">{t("marketplace.public.howTitle")}</h2>
-          <ol>
-            <li>{t("marketplace.public.how1")}</li>
-            <li>{t("marketplace.public.how2")}</li>
-            <li>{t("marketplace.public.how3")}</li>
-            <li>{t("marketplace.public.how4")}</li>
-          </ol>
-        </section>
-
-        <MarketplacePublicCatalog />
-
-        {feature ? (
-          <section className="vj-card vj-card-calm">
-            <h2 className="vj-section-title">{t("marketplace.public.limitationsTitle")}</h2>
-            <ul>
-              {feature.limitations.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        <Catalog />
       </div>
     </PublicPageShell>
   );

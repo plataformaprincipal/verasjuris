@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { isApiFailure } from "../lib/integration-hub";
 import { store, type StoreProduct } from "../lib/store";
 import { HomeTry } from "./home-try";
-import { MarketplacePublicCatalog } from "./marketplace-public-catalog";
+import { Catalog } from "./market/catalog";
 import { PublicPageShell, PublicSection } from "./public-page-shell";
 import { PlanGrid } from "./store/plan-grid";
 
@@ -148,7 +148,7 @@ export function HomeCommercial() {
       </PublicSection>
 
       <PublicSection title="Serviços no marketplace">
-        <MarketplacePublicCatalog />
+        <Catalog compact />
       </PublicSection>
 
       {plans.length ? (

@@ -28,6 +28,8 @@ import {
 import { meta, readAccount, requireAccount, type ApiDeps } from "../auth/routes.js";
 import {
   blockUser,
+  listBlocked,
+  unblockUser,
   createComment,
   createPost,
   createRepost,
@@ -306,6 +308,15 @@ export async function registerSocialRoutes(app: FastifyInstance, deps: ApiDeps) 
     const userId = parseInput(uuidSchema, (request.params as Params).userId);
     return blockUser(deps.db, account, userId, meta(request));
   });
+
+  app.delete("/social/users/:userId/block", async (request) => {
+    const account = await requireAccount(deps, request);
+    const userId = parseInput(uuidSchema, (request.params as Params).userId);
+    return unblockUser(deps.db, account, userId, meta(request));
+  });
+  app.get("/social/blocks", async (request) =>
+    listBlocked(deps.db, await requireAccount(deps, request)),
+  );
 
   app.get("/social/me", async (request) => {
     const account = await requireAccount(deps, request);

@@ -2,6 +2,7 @@
 import type { SessionAccount } from "@verasjuris/auth";
 import {
   lawyerProfiles,
+  partnerAccounts,
   marketplaceCheckoutAttemptItems,
   marketplaceDeliveries,
   marketplaceEngagements,
@@ -212,4 +213,82 @@ export async function toggleFavorite(
       );
   }
   return { favorite: on };
+}
+
+/** Perfil de quem vende. Nasce do cadastro de parceiro e só aparece com a OAB conferida. */
+export async function sellerProfile(db: AppDatabase, account: SessionAccount) {
+  const [profile, partner, services] = await Promise.all([
+    db.query.lawyerProfiles.findFirst({ where: eq(lawyerProfiles.userId, account.user.id) }),
+    db.query.partnerAccounts.findFirst({ where: eq(partnerAccounts.userId, account.user.id) }),
+    db.query.professionalServices.findMany({
+      where: eq(professionalServices.professionalProfileId, account.user.id),
+      orderBy: desc(professionalServices.createdAt),
+    }),
+  ]);
+  return {
+    /** none: falta o cadastro de parceiro. */
+    status: profile?.marketplaceEnabled
+      ? profile.marketplaceStatus
+      : partner || profile
+        ? "draft"
+        : "none",
+    verified: profile?.oabVerificationStatus === "verified",
+    headline: profile?.marketplaceHeadline ?? "",
+    description: profile?.marketplaceDescription ?? "",
+    services: services.map((row) => ({
+      id: row.id,
+      categoryId: row.categoryId,
+      title: row.title,
+      description: row.description,
+      kind: row.kind,
+      deliveryMode: row.deliveryMode,
+      pricingModel: row.pricingModel,
+      basePriceCents: row.basePriceCents,
+      estimatedDuration: row.estimatedDuration,
+      city: row.city,
+      state: row.state,
+      imageMediaId: row.imageMediaId,
+      hasFile: row.fileMediaId !== null,
+      active: row.active,
+      hiddenReason: row.hiddenReason,
+    })),
+  };
+}
+
+export async function saveSellerProfile(
+  db: AppDatabase,
+  account: SessionAccount,
+  input: { headline: string; description: string; selling: boolean },
+) {
+  const me = account.user.id;
+  const [profile, partner] = await Promise.all([
+    db.query.lawyerProfiles.findFirst({ where: eq(lawyerProfiles.userId, me) }),
+    db.query.partnerAccounts.findFirst({ where: eq(partnerAccounts.userId, me) }),
+  ]);
+  if (!profile && !partner) {
+    throw new AppError("CONFLICT", "Faça primeiro o cadastro de parceiro, com a sua OAB.");
+  }
+  if (profile?.marketplaceStatus === "suspended") {
+    throw new AppError("AUTHORIZATION_ERROR", "Seu perfil foi suspenso. Fale com o atendimento.");
+  }
+  const verified = profile?.oabVerificationStatus === "verified" || partner?.status === "approved";
+  const values = {
+    marketplaceHeadline: input.headline || null,
+    marketplaceDescription: input.description || null,
+    marketplaceEnabled: input.selling,
+    marketplaceStatus: input.selling ? (verified ? "active" : "pending") : "draft",
+    ...(verified ? { oabVerificationStatus: "verified" as const } : {}),
+    updatedAt: new Date(),
+  };
+  await db
+    .insert(lawyerProfiles)
+    .values({
+      userId: me,
+      professionalName: partner?.professionalName ?? account.user.displayName,
+      oabNumber: partner?.oabNumber ?? null,
+      oabUf: partner?.oabState ?? null,
+      ...values,
+    })
+    .onConflictDoUpdate({ target: lawyerProfiles.userId, set: values });
+  return sellerProfile(db, account);
 }

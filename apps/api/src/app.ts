@@ -231,6 +231,7 @@ import { fillUiTranslations } from "./modules/i18n/ui.js";
 import { prunePublicUse } from "./modules/ai/governor.js";
 import { assistantDeps, registerAssistantRoutes } from "./modules/assistant/routes.js";
 import { runDueSchedules } from "./modules/assistant/scheduler.js";
+import { registerOversightRoutes } from "./modules/platform-admin/oversight.js";
 import { registerPlatformAdminRoutes } from "./modules/platform-admin/routes.js";
 import { registerJurisOnePublicRoutes } from "./modules/juris-one-public/routes.js";
 import { registerPublicApiRoutes } from "./modules/public-api/routes.js";
@@ -696,6 +697,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerAssistantRoutes(v1, deps);
       await registerJurisOnePublicRoutes(v1, deps);
       await registerPlatformAdminRoutes(v1, deps);
+      await registerOversightRoutes(v1, deps);
       await registerInstitutionalRoutes(v1, deps);
     },
     { prefix: "/v1" },

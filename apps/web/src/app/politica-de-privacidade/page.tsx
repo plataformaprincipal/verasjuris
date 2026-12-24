@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LivePolicy } from "../../components/legal/live-policy";
 import { LegalDocumentView } from "../../components/legal/legal-document-view";
 import { PublicPageShell } from "../../components/public-page-shell";
 import { getLegalDocument } from "../../lib/legal";
@@ -12,8 +13,10 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <PublicPageShell wide>
-      <LegalDocumentView document={document} />
-    </PublicPageShell>
+    <LivePolicy slug="politica-de-privacidade">
+      <PublicPageShell wide>
+        <LegalDocumentView document={document} />
+      </PublicPageShell>
+    </LivePolicy>
   );
 }

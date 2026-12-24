@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
-import { PUBLIC_CATALOG } from "../lib/public-catalog";
-import { SOLUTIONS } from "../lib/solutions";
+import { SOLUTIONS, TOOLS } from "../lib/tools";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.verasjuris.com";
@@ -8,14 +7,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const staticRoutes = [
     "",
-    "/plataforma",
     "/ferramentas",
     "/explorar",
     "/juris-one",
-    "/inteligencia-artificial",
     "/marketplace-juridico",
-    "/integracoes",
-    "/automacao",
     "/planos",
     "/solucoes",
     "/idiomas",
@@ -27,11 +22,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/termos-de-uso",
     "/termos-de-servico",
     "/politica-de-privacidade",
-    "/politicas/termos",
-    "/politicas/privacidade",
-    "/politicas/servico",
     "/politicas/cookies",
     "/politicas/seguranca",
+    "/politicas/marketplace",
+    "/politicas/pagamentos",
+    "/politicas/reembolso",
+    "/politicas/ia",
+    "/politicas/uso-aceitavel",
     "/entrar",
     "/cadastro",
   ];
@@ -43,7 +40,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly" as const,
       priority: path === "" ? 1 : 0.7,
     })),
-    ...PUBLIC_CATALOG.map((feature) => ({
+    ...TOOLS.map((feature) => ({
       url: `${base}/ferramentas/${feature.slug}`,
       lastModified: now,
       changeFrequency: "monthly" as const,

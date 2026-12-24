@@ -1,34 +1,29 @@
 import type { Metadata } from "next";
-import { FeatureCatalogBrowser } from "../../components/feature-catalog-ui";
-import { ToolsRouteChrome } from "../../components/public-route-chrome";
 import { PublicPageShell } from "../../components/public-page-shell";
-import type { CatalogCategory } from "../../lib/public-catalog";
-import { listCategories } from "../../lib/public-catalog";
+import { ToolGrid } from "../../components/tool-grid";
 
 export const metadata: Metadata = {
   title: "Ferramentas",
-  description:
-    "Catálogo público das ferramentas VerasJuris, com busca, filtros e disponibilidade real.",
+  description: "Tudo que você pode fazer no VerasJuris: casos, prazos, IA, tribunais e mais.",
 };
 
-export default async function FerramentasPage({
+export default async function ToolsPage({
   searchParams,
 }: {
   searchParams: Promise<{ categoria?: string; q?: string }>;
 }) {
-  const params = await searchParams;
-  const categories = listCategories();
-  const initialCategory = categories.includes(params.categoria as CatalogCategory)
-    ? (params.categoria as CatalogCategory)
-    : null;
-
+  const { categoria, q } = await searchParams;
   return (
-    <PublicPageShell>
-      <ToolsRouteChrome categories={categories}>
-        <div className="vj-stack">
-          <FeatureCatalogBrowser initialCategory={initialCategory} initialQuery={params.q ?? ""} />
-        </div>
-      </ToolsRouteChrome>
+    <PublicPageShell wide>
+      <div className="vj-stack">
+        <h1 className="vj-title">Ferramentas</h1>
+        <p className="vj-lead">O que você pode fazer aqui hoje.</p>
+        <ToolGrid
+          key={`${categoria}-${q}`}
+          {...(categoria ? { group: categoria } : {})}
+          {...(q ? { q } : {})}
+        />
+      </div>
     </PublicPageShell>
   );
 }

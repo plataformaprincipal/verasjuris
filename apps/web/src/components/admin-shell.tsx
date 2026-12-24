@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  Banknote,
   Building2,
   ChevronLeft,
   ChevronRight,
@@ -9,6 +10,7 @@ import {
   HeadphonesIcon,
   LayoutDashboard,
   Plug,
+  ScrollText,
   Shield,
   Sparkles,
   Store,
@@ -31,10 +33,12 @@ const NAV = [
   { href: "/admin/planos", label: "Planos e preços", icon: Tags },
   { href: "/admin/parceiros", label: "Parceiros", icon: Handshake },
   { href: "/admin/marketplace", label: "Marketplace", icon: Store },
+  { href: "/admin/repasses", label: "Repasses", icon: Banknote },
   { href: "/admin/social", label: "Rede social", icon: Activity },
   { href: "/admin/ia", label: "Inteligência artificial", icon: Sparkles },
   { href: "/admin/suporte", label: "Suporte", icon: HeadphonesIcon },
   { href: "/admin/integracoes", label: "Integrações", icon: Plug },
+  { href: "/admin/politicas", label: "Políticas e termos", icon: ScrollText },
   { href: "/admin/seguranca", label: "Segurança", icon: Shield },
 ] as const;
 

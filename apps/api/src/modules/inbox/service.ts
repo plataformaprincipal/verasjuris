@@ -424,6 +424,15 @@ async function assertCanTalk(db: AppDatabase, me: string, other: string, existin
   });
   const rule = target?.whoCanMessage ?? "connections";
   if (rule === "everyone") return;
+  // Quem anuncia no marketplace recebe perguntas de interessados.
+  const seller = await db.query.lawyerProfiles.findFirst({
+    where: and(
+      eq(lawyerProfiles.userId, other),
+      eq(lawyerProfiles.marketplaceEnabled, true),
+      eq(lawyerProfiles.marketplaceStatus, "active"),
+    ),
+  });
+  if (seller && rule !== "nobody") return;
   const connected = await db.query.socialConnections.findFirst({
     where: and(
       eq(socialConnections.status, "accepted"),

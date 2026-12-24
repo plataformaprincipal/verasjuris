@@ -1,0 +1,151 @@
+import { z } from "zod";
+
+/**
+ * Políticas que o Admin edita. `body` é o texto inicial (títulos com "## ", itens com "- ");
+ * sem `body`, o site usa o documento que já existe naquela página até haver uma versão publicada.
+ */
+export const POLICIES = {
+  marketplace: {
+    title: "Política do marketplace",
+    href: "/politicas/marketplace",
+    body: `## Quem presta o serviço
+O serviço é prestado pelo profissional contratado, que responde por ele. O VerasJuris oferece a vitrine, o pagamento, a conversa e o atendimento. A contratação de advogado cria relação direta entre cliente e advogado, com sigilo profissional.
+
+## Quem pode anunciar
+- Advogados com inscrição na OAB conferida pela administração.
+- Profissionais de outras áreas e autores de produtos digitais aprovados pela administração.
+- Anúncios de advocacia seguem o Código de Ética da OAB e o Provimento 205/2021: sem promessa de resultado, sem comparação com colegas, sem preço, desconto ou cupom na vitrine.
+
+## Pagamento
+O cliente paga à plataforma pelo Asaas. O valor fica reservado e só é repassado ao profissional depois da entrega aceita, descontada a taxa do pagamento e a comissão, quando houver. O profissional vê todos os descontos antes de receber.
+
+## Entrega
+O cliente tem 7 dias para confirmar a entrega, pedir ajuste ou abrir disputa. Sem resposta nesse prazo, a entrega é considerada aceita.
+
+## Cancelamento, devolução e disputa
+- Antes do início do serviço: devolução integral.
+- Depois do início: devolução do que ainda não foi feito.
+- Compras pela internet podem ser desfeitas em até 7 dias, salvo serviço já concluído a pedido do cliente.
+- Em desacordo, abra uma disputa em até 30 dias. O repasse fica parado até a decisão da administração.
+
+## O que não é permitido
+- Anúncio falso, ilegal ou com dados de terceiros.
+- Pagamento por fora para fugir das regras de proteção.
+- Avaliação comprada ou combinada.
+
+O descumprimento pode levar à retirada do anúncio, à suspensão da conta e à devolução ao cliente.`,
+  },
+  "uso-aceitavel": {
+    title: "Política de uso aceitável",
+    href: "/politicas/uso-aceitavel",
+    body: `## Use a plataforma para fins lícitos
+Você responde pelo que publica, envia e pede na sua conta. Mantenha a senha em segredo e avise se notar acesso estranho.
+
+## Não é permitido
+- Acessar conta, processo ou dado de outra pessoa sem autorização.
+- Publicar ofensa, discriminação, ameaça, golpe, spam ou conteúdo ilegal.
+- Expor dados sigilosos de clientes, processos em segredo de justiça ou dados de crianças.
+- Enviar vírus, sobrecarregar o sistema ou tentar contornar limites, travas e cobranças.
+- Usar robôs para copiar conteúdo em massa.
+- Apresentar texto da inteligência artificial como verificado sem revisão.
+
+## Rede social
+Quem publica responde pelo conteúdo. Qualquer pessoa pode denunciar. A administração analisa, registra a decisão e avisa quem publicou quando um conteúdo é removido.
+
+## O que acontece
+Conforme a gravidade: aviso, remoção do conteúdo, suspensão ou encerramento da conta. Você pode pedir revisão pelo atendimento.`,
+  },
+  ia: {
+    title: "Política de inteligência artificial",
+    href: "/politicas/ia",
+    body: `## Para que serve
+O Juris One ajuda a pesquisar, resumir, organizar e redigir. Ele não substitui o advogado e não dá parecer final. Pode errar: confira fatos, prazos, leis e decisões antes de usar.
+
+## O que ele não faz sozinho
+Peticionar, assinar, movimentar dinheiro, excluir dados e outras ações sensíveis só acontecem depois da sua autorização, caso a caso, com o conteúdo mostrado antes.
+
+## Seus dados
+- O texto e os arquivos que você envia são processados por um fornecedor de inteligência artificial contratado para prestar o serviço.
+- Envie só o necessário e evite dados sensíveis que não ajudem na tarefa.
+- Cada conta vê apenas os próprios dados.
+- Você pode apagar conversas e memórias.
+
+## Limites
+O uso é medido em créditos, com limites por conta e para a plataforma inteira. Ao chegar ao limite, o uso para: não há cobrança automática além do que você contratou.
+
+## Transparência
+O que foi gerado por inteligência artificial é identificado como tal, e as ações do agente ficam registradas.`,
+  },
+  seguranca: {
+    title: "Política de segurança",
+    href: "/politicas/seguranca",
+    body: `## Como protegemos
+- Tráfego criptografado e senhas guardadas de forma irreversível.
+- Credenciais de integrações criptografadas.
+- Separação dos dados por organização e por permissão.
+- Código por e-mail em todo acesso da equipe administrativa.
+- Registro das ações importantes.
+
+## Sua parte
+Use senha única, não compartilhe o acesso e encerre as sessões que não reconhecer em Segurança, na sua conta. Nunca pedimos a sua senha, nem a do gov.br.
+
+## Incidentes
+Se houver incidente com risco relevante aos seus dados, comunicamos os afetados e a Autoridade Nacional de Proteção de Dados, como manda a LGPD.
+
+## Falhas de segurança
+Encontrou uma falha? Avise o atendimento sem acessar dados de outras pessoas nem divulgar o problema antes da correção.`,
+  },
+  "direitos-autorais": {
+    title: "Direitos autorais",
+    href: "/politicas/direitos-autorais",
+    body: `## O que é seu continua seu
+Você mantém os direitos sobre documentos, peças, publicações e produtos que envia. Autoriza a plataforma apenas a guardar, mostrar e entregar esse conteúdo para o serviço funcionar.
+
+## Produtos digitais
+Quem vende declara ter os direitos sobre o arquivo. A compra permite usar o arquivo no próprio trabalho. Revender ou distribuir o arquivo não é permitido, salvo autorização do autor.
+
+## Conteúdo da plataforma
+A marca, o visual e os textos do VerasJuris não podem ser copiados sem autorização. Textos de leis e decisões judiciais são públicos.
+
+## Violação
+Se o seu conteúdo foi usado sem autorização, escreva ao atendimento com o endereço da página, a prova da autoria e o seu contato. Analisamos, ouvimos quem publicou e retiramos o que for irregular.`,
+  },
+  "verificacao-profissional": {
+    title: "Verificação profissional",
+    href: "/politicas/verificacao-profissional",
+    body: `## O que conferimos
+A administração confere o nome, o número e a seccional da OAB informados. O selo "OAB conferida" mostra que a inscrição foi verificada na data da análise.
+
+## O que o selo não significa
+Não é indicação, garantia de resultado nem avaliação da qualidade do serviço. Você pode consultar a situação atual no Cadastro Nacional dos Advogados, da OAB.
+
+## Mudanças
+O profissional deve avisar sobre suspensão, licença ou cancelamento da inscrição. A administração pode conferir de novo e retirar o selo.
+
+## Informação falsa
+Quem informa dados falsos tem o perfil suspenso, e o caso pode ser comunicado à OAB e às autoridades.`,
+  },
+  pagamentos: { title: "Política de pagamentos", href: "/politicas/pagamentos" },
+  reembolso: { title: "Cancelamento e reembolso", href: "/politicas/reembolso" },
+  cookies: { title: "Política de cookies", href: "/politicas/cookies" },
+  lgpd: { title: "Seus direitos na LGPD", href: "/politicas/lgpd" },
+  "termos-de-uso": { title: "Termos de uso", href: "/termos-de-uso" },
+  "politica-de-privacidade": { title: "Política de privacidade", href: "/politica-de-privacidade" },
+  "termos-de-servico": { title: "Termos de serviço", href: "/termos-de-servico" },
+} as const satisfies Record<string, { title: string; href: string; body?: string }>;
+
+export type PolicySlug = keyof typeof POLICIES;
+export const policySlugSchema = z.enum(Object.keys(POLICIES) as [PolicySlug, ...PolicySlug[]]);
+
+export const savePolicySchema = z
+  .object({
+    body: z.string().trim().min(100, "O texto está curto demais.").max(60_000),
+    publish: z.boolean().default(false),
+    /** Quem publica declara que o texto foi revisado por advogado. */
+    reviewed: z.boolean().default(false),
+  })
+  .refine((value) => !value.publish || value.reviewed, {
+    message: "Para publicar, confirme que o texto foi revisado.",
+    path: ["reviewed"],
+  });
+export type SavePolicyInput = z.infer<typeof savePolicySchema>;
