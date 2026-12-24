@@ -2224,6 +2224,7 @@ const legalResearch = [
       "https://eur-lex.europa.eu",
       {
         docsUrl: "https://op.europa.eu/en/web/cellar/cellar-data/metadata/knowledge-graph",
+        timeoutMs: 45_000,
         baseUrl: "https://publications.europa.eu/webapi/rdf",
         protocol: "rest",
         cacheTtlSeconds: 24 * HOUR,

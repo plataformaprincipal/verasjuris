@@ -205,6 +205,22 @@ export type DatajudProviderOptions = {
 
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
 
+/** A página do CNJ mostra "Authorization: APIKey xxx". Aceita a cópia da linha inteira. */
+const cleanKey = (value: string) =>
+  value
+    .replace(/[^\x21-\x7e]+/g, " ")
+    .replace(/^.*\bapikey\b[\s:]*/i, "")
+    .replace(/["'\s]/g, "");
+
+function failureReason(error: unknown, timeoutMs: number): string {
+  const { name, cause } = (error ?? {}) as { name?: string; cause?: { code?: unknown } };
+  if (name === "AbortError") {
+    return `O Datajud não respondeu em ${Math.round(timeoutMs / 1000)} segundos.`;
+  }
+  const code = typeof cause?.code === "string" ? ` (${cause.code})` : "";
+  return `Não foi possível consultar o Datajud agora${code}.`;
+}
+
 export class DatajudProvider implements CourtIntegrationProvider {
   readonly id = DATAJUD_PROVIDER_ID;
   readonly capabilities: readonly CourtIntegrationCapability[] = [
@@ -226,7 +242,7 @@ export class DatajudProvider implements CourtIntegrationProvider {
       .replace(/^(?:authorization:\s*)?(?:apikey\s+)?/i, "")
       .trim();
     if (!key) throw new AppError("NOT_CONFIGURED", "DATAJUD_API_KEY não configurada.");
-    this.apiKey = key;
+    this.apiKey = cleanKey(key);
     this.baseUrl = (options.baseUrl ?? DATAJUD_DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.timeoutMs = options.timeoutMs ?? 20_000;
@@ -278,7 +294,7 @@ export class DatajudProvider implements CourtIntegrationProvider {
           await this.sleep(800 * 2 ** attempt);
           continue;
         }
-        throw new AppError("EXTERNAL_SERVICE_ERROR", "Não foi possível consultar o Datajud agora.");
+        throw new AppError("EXTERNAL_SERVICE_ERROR", failureReason(error, this.timeoutMs));
       } finally {
         clearTimeout(timer);
         signal?.removeEventListener("abort", onAbort);
