@@ -10,6 +10,7 @@ export { processImportedDocument, type ImportedDocument } from "./document-impor
 export {
   buildHubRequest,
   executeHubCall,
+  verifyHubAccess,
   interpretHubResponse,
   readPath,
   validateHubParams,
@@ -27,3 +28,14 @@ export {
   type HubHttpResponse,
   type HubTransport,
 } from "./transport.js";
+export {
+  connectionBaseUrl,
+  connectionTest,
+  isLoginOnlyTest,
+  findCourt,
+  isCourtSystem,
+  needsProcessNumber,
+  OAUTH_PROVIDERS,
+  type ConnectionTest,
+  type OAuthProvider,
+} from "./connections.js";

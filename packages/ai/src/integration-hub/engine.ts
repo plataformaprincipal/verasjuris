@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import {
   AppError,
   type FieldIssue,
@@ -7,6 +8,7 @@ import {
 } from "@verasjuris/types";
 import { createHash, randomUUID } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
+import { connectionBaseUrl } from "./connections.js";
 import {
   assertSafeHubUrl,
   HubTransportError,
@@ -33,6 +35,8 @@ export type HubCall = {
   params: HubParams;
   credentials: HubCredentials;
   timeoutMs: number;
+  /** Alguns provedores trocam o refresh token a cada uso; o novo precisa ser guardado. */
+  onRefreshToken?: (token: string) => Promise<void>;
 };
 
 export type HubOutcome = {
@@ -420,7 +424,7 @@ export function interpretHubResponse(
     if (operation.response.format === "json") {
       data = response.body.trim() === "" ? null : (JSON.parse(response.body) as unknown);
     } else if (operation.response.format === "xml") {
-      data = xmlParser.parse(extractXml(response.body)) as unknown;
+      data = xmlParser.parse(expandDocZip(extractXml(response.body))) as unknown;
     }
   } catch {
     data = undefined;
@@ -454,7 +458,7 @@ export function interpretHubResponse(
   const { success } = operation.response;
   if (success) {
     const actual = pick(success.path);
-    if (scalar(actual) !== success.equals) {
+    if (!success.equals.split("|").includes(scalar(actual))) {
       if (actual === undefined && operation.mutating) return uncertain("UNCONFIRMED", status);
       const detail = success.messagePath ? scalar(pick(success.messagePath)).slice(0, 300) : "";
       return failure("REJECTED", detail || "O sistema externo não confirmou a operação.", status);
@@ -474,6 +478,49 @@ export function interpretHubResponse(
     return failure("INVALID_RESPONSE", "A resposta não trouxe os campos esperados.", status);
   }
   return { status: "succeeded", httpStatus: status, message: null, errorCode: null, output, data };
+}
+
+/** NF-e: cada nota vem compactada (gzip em Base64) dentro de <docZip>. */
+const DOC_ZIP = /(<(?:\w+:)?docZip\b[^>]*>)([A-Za-z0-9+/=\s]+)(<\/(?:\w+:)?docZip>)/g;
+const MAX_UNZIPPED = 5 * 1024 * 1024;
+function expandDocZip(xml: string): string {
+  let total = 0;
+  return xml.replace(DOC_ZIP, (all, open: string, content: string, close: string) => {
+    if (total >= MAX_UNZIPPED) return all;
+    try {
+      const inner = gunzipSync(Buffer.from(content, "base64"), {
+        maxOutputLength: MAX_UNZIPPED - total,
+      });
+      total += inner.length;
+      return `${open}${inner.toString("utf8").replace(/^\s*<\?xml[^>]*\?>/, "")}${close}`;
+    } catch {
+      return all;
+    }
+  });
+}
+
+/** Prova só o login, para serviço que cobra por consulta. Não executa operação alguma. */
+export async function verifyHubAccess(
+  call: Pick<HubCall, "auth" | "credentials" | "timeoutMs">,
+  transport: HubTransport = secureHubTransport,
+): Promise<HubOutcome> {
+  try {
+    await resolveAccessToken(call as HubCall, transport);
+  } catch (error) {
+    if (error instanceof AppError) return failure("AUTH_REJECTED", error.message, null);
+    if (error instanceof HubTransportError) {
+      return failure("NETWORK", "Não foi possível autenticar no sistema externo.", null);
+    }
+    throw error;
+  }
+  return {
+    status: "succeeded",
+    httpStatus: 200,
+    message: null,
+    errorCode: null,
+    output: null,
+    data: null,
+  };
 }
 
 function uncertain(errorCode: string, httpStatus: number | null): HubOutcome {
@@ -535,6 +582,10 @@ async function resolveAccessToken(call: HubCall, transport: HubTransport): Promi
       "O sistema externo não autorizou o acesso. Revise as credenciais.",
     );
   }
+  const rotated = answer.refresh_token;
+  if (refresh && typeof rotated === "string" && rotated && rotated !== credentials.refresh_token) {
+    await call.onRefreshToken?.(rotated);
+  }
   const extra = Object.fromEntries(
     Object.entries(answer).filter(
       (entry): entry is [string, string] => typeof entry[1] === "string",
@@ -560,7 +611,8 @@ export async function executeHubCall(
   let request: HubHttpRequest;
   try {
     const credentials = await resolveAccessToken(call, transport);
-    request = buildHubRequest({ ...call, credentials });
+    const baseUrl = connectionBaseUrl(call.baseUrl, credentials);
+    request = buildHubRequest({ ...call, baseUrl, credentials });
   } catch (error) {
     if (error instanceof AppError) return failure("NOT_SENT", error.message, null);
     if (error instanceof HubTransportError) {

@@ -58,6 +58,7 @@ export type NextActionHint =
   | "none";
 
 export type OrgMember = {
+  userId: string;
   membershipId: string;
   displayName: string;
   email: string;

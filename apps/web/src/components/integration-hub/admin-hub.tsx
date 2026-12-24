@@ -57,6 +57,7 @@ export function AdminConnectors() {
   if (error) return <Alert tone="error" title={error} />;
   if (!items) return <LoadingState label="Carregando integrações" />;
   const current = items.find((item) => item.key === selected);
+  const down = items.filter((item) => item.down);
   const visible = items.filter(
     (item) =>
       matchesSearch(item, filters.search) &&
@@ -99,6 +100,21 @@ export function AdminConnectors() {
             <strong>{items.filter((item) => item.status === "configured").length}</strong> em teste,
             de {items.length} no total.
           </p>
+          {down.length > 0 ? (
+            <Alert
+              tone="warning"
+              title={`${down.length === 1 ? "1 fonte fora do ar" : `${down.length} fontes fora do ar`}`}
+            >
+              {down
+                .map((item) =>
+                  item.lastWorkedAt
+                    ? `${item.name} (funcionou em ${dateTime(item.lastWorkedAt)})`
+                    : item.name,
+                )
+                .join(", ")}
+              . Os usuários já veem o aviso na Central.
+            </Alert>
+          ) : null}
           <PublicHomologation onDone={() => void load()} />
           <CourtDirectory
             onCreated={(key) => {

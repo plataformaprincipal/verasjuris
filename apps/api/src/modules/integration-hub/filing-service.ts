@@ -35,6 +35,7 @@ import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import type { z } from "zod";
 import { requireOrganizationPermission } from "../auth/routes.js";
 import type { RequestMeta } from "../auth/service.js";
+import { useCertificate } from "./certificate-service.js";
 import {
   loadConnectorForOrganization,
   openSecret,
@@ -374,9 +375,11 @@ export async function sendFiling(
     throw new AppError("CONFLICT", "Este protocolo já foi enviado. Confira o resultado.");
   }
   const draft = await openSecret<Draft>(ctx, filing.payloadReference);
-  const certificate = input.certificate
-    ? openCertificate(input.certificate.pfxBase64, input.certificate.password)
-    : null;
+  const certificate = input.certificateId
+    ? (await useCertificate(ctx, organizationId, account.user.id, input.certificateId)).certificate
+    : input.certificate
+      ? openCertificate(input.certificate.pfxBase64, input.certificate.password)
+      : null;
   if (certificate) assertCertificateHolder(certificate.summary.subject, lawyer.name);
   const fingerprint = await fingerprintOf(ctx, filing, draft);
   const authorization: Authorization = {
@@ -498,14 +501,17 @@ export async function resolveFiling(
     );
   }
   const { name } = await loadFiling(ctx, organizationId, id);
-  const received = input.outcome === "received";
+  const received = input.outcome !== "not_received";
+  const manual = input.outcome === "filed_manually";
   const [row] = await ctx.db
     .update(hubFilings)
     .set({
       status: received ? "protocolled" : "rejected",
-      message: received
-        ? "Protocolo informado pelo advogado após conferência no tribunal."
-        : "O advogado conferiu que o tribunal não recebeu. Pode enviar de novo.",
+      message: manual
+        ? "Protocolado pelo advogado no site do tribunal."
+        : received
+          ? "Protocolo informado pelo advogado após conferência no tribunal."
+          : "O advogado conferiu que o tribunal não recebeu. Pode enviar de novo.",
       ...(received
         ? { resultReference: await sealSecret(ctx, { protocolo: input.protocol }) }
         : {}),
@@ -515,7 +521,9 @@ export async function resolveFiling(
       and(
         eq(hubFilings.id, id),
         eq(hubFilings.organizationId, organizationId),
-        eq(hubFilings.status, "uncertain"),
+        manual
+          ? inArray(hubFilings.status, ["draft", "rejected"])
+          : eq(hubFilings.status, "uncertain"),
       ),
     )
     .returning();

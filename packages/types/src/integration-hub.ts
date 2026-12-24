@@ -281,3 +281,55 @@ export const FILING_OPERATIONS: Record<IntegrationFilingKind, string> = {
   intermediate: "peticionar",
 };
 export const FILING_TRACKING_OPERATION = "consultar_processo";
+
+/** Como a pessoa usa cada integração. É o selo mostrado na Central. */
+export const INTEGRATION_MODES = [
+  "automatic",
+  "connect",
+  "document",
+  "assisted",
+  "lookup",
+] as const;
+export type IntegrationMode = (typeof INTEGRATION_MODES)[number];
+
+export const INTEGRATION_MODE_LABELS: Record<IntegrationMode, string> = {
+  automatic: "Automático",
+  connect: "Conecte sua conta",
+  document: "Leitura de PDF",
+  assisted: "Assistido",
+  lookup: "Consulta",
+};
+
+export const INTEGRATION_MODE_HINTS: Record<IntegrationMode, string> = {
+  automatic: "O sistema consulta sozinho.",
+  connect: "O sistema trabalha com o acesso que você conectar.",
+  document: "Você envia o arquivo e o sistema lê os dados.",
+  assisted: "O sistema prepara tudo. Você envia no site oficial, com o seu login.",
+  lookup: "Pesquise no site oficial e guarde o resultado no caso.",
+};
+
+/** Preparadas pelo VerasJuris e enviadas pela própria pessoa no site oficial. */
+export const ASSISTED_INTEGRATIONS: ReadonlySet<string> = new Set([
+  ...["inss", "crps", "cadunico", "dataprev"],
+  ...["pgfn_regularize", "simples_nacional", "redesim", "juntas_comerciais"],
+  ...["onr_saec", "cenprot", "crc_nacional", "censec", "e_notariado", "serp", "rtdpj_brasil"],
+  ...["cnib", "fgts_digital", "ministerio_trabalho", "mpt"],
+  ...["incra", "sigef", "sncr", "spu", "icmbio", "ana"],
+  ...["ans", "anvisa", "anatel", "anac", "susep", "anpd"],
+  ...["sei", "govbr", "fala_br", "oab_seccionais", "tces"],
+]);
+
+/** Sites públicos de pesquisa. */
+export const LOOKUP_INTEGRATIONS: ReadonlySet<string> = new Set([
+  ...["stf", "tst", "tnu", "cjf", "carf", "planalto", "imprensa_nacional"],
+  ...["cna_oab", "cnsa_oab", "iti_validar", "icp_brasil", "cade", "cgu", "sistema_mediador"],
+  ...["hudoc", "corte_idh", "oit", "uncitral", "hcch", "wipo"],
+]);
+
+export function integrationMode(key: string, accessMode: IntegrationAccessMode): IntegrationMode {
+  if (ASSISTED_INTEGRATIONS.has(key)) return "assisted";
+  if (LOOKUP_INTEGRATIONS.has(key)) return "lookup";
+  if (accessMode === "public_api") return "automatic";
+  if (accessMode === "document_import") return "document";
+  return accessMode === "external_redirect" ? "lookup" : "connect";
+}

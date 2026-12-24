@@ -22,6 +22,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu as MenuIcon,
+  KeyRound,
+  Signature,
   Plug,
   ScrollText,
   Shield,
@@ -41,6 +43,8 @@ import {
   Store,
   Video,
   Wallet,
+  ListChecks,
+  Search,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -76,6 +80,11 @@ type NavItem = {
     | "inpi"
     | "procedimentos"
     | "integracoes"
+    | "conexoes"
+    | "assinar"
+    | "assistido"
+    | "consultas"
+    | "parceiro"
     | "ia"
     | "configuracoes-ia"
     | "oportunidades"
@@ -114,6 +123,11 @@ const icons = {
   inpi: Tags,
   procedimentos: Scale,
   integracoes: Plug,
+  conexoes: KeyRound,
+  assinar: Signature,
+  assistido: ListChecks,
+  consultas: Search,
+  parceiro: Handshake,
   crm: Handshake,
   leads: ContactRound,
   clientes: UsersRound,

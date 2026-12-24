@@ -1,6 +1,11 @@
 import { Readable } from "node:stream";
 import {
   addCourtSchema,
+  connectIntegrationSchema,
+  integrationAccessSchema,
+  oauthAppSchema,
+  oauthCompleteSchema,
+  saveCertificateSchema,
   createFilingSchema,
   createIntegrationConnectorSchema,
   createIntegrationRequestSchema,
@@ -27,6 +32,8 @@ import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
 import * as admin from "./admin-service.js";
 import { createHubContext, type HubOptions } from "./context.js";
 import { executeForOrganization, testOperation } from "./execution.js";
+import * as certificates from "./certificate-service.js";
+import * as connections from "./connections-service.js";
 import * as filings from "./filing-service.js";
 import * as imports from "./import-service.js";
 import { homologateNativeConnectors } from "./native-homologation.js";
@@ -72,6 +79,78 @@ export async function registerIntegrationHubRoutes(
       await requireAccount(deps, request),
       orgId(request),
       key(request),
+      meta(request),
+    ),
+  );
+  app.get(`${base}/connections`, async (request) =>
+    connections.listConnections(ctx, await requireAccount(deps, request), orgId(request)),
+  );
+  app.post(`${base}/connections/:key`, { bodyLimit: 128 * 1024 }, async (request) => {
+    const account = await requireAccount(deps, request);
+    const input = parseInput(connectIntegrationSchema, request.body);
+    return connections.connect(ctx, account, orgId(request), key(request), input, meta(request));
+  });
+  app.post(`${base}/connections/:key/test`, async (request) => {
+    const account = await requireAccount(deps, request);
+    const { processNumber } = parseInput(connectIntegrationSchema, request.body ?? {});
+    return connections.retest(
+      ctx,
+      account,
+      orgId(request),
+      key(request),
+      processNumber,
+      meta(request),
+    );
+  });
+  app.put(`${base}/connections/:key/access`, async (request) => {
+    const account = await requireAccount(deps, request);
+    const { allowedUserIds } = parseInput(integrationAccessSchema, request.body);
+    return connections.setAccess(
+      ctx,
+      account,
+      orgId(request),
+      key(request),
+      allowedUserIds,
+      meta(request),
+    );
+  });
+  app.post(`${base}/connections/:key/oauth`, async (request) =>
+    connections.startOAuth(ctx, await requireAccount(deps, request), orgId(request), key(request)),
+  );
+  app.post("/integration-hub/oauth/complete", async (request) => {
+    const account = await requireAccount(deps, request);
+    return connections.completeOAuth(
+      ctx,
+      account,
+      parseInput(oauthCompleteSchema, request.body),
+      meta(request),
+    );
+  });
+  app.post(`${base}/certificates`, { bodyLimit: 128 * 1024 }, async (request, reply) => {
+    const account = await requireAccount(deps, request);
+    const input = parseInput(saveCertificateSchema, request.body);
+    return reply
+      .status(201)
+      .send(await certificates.saveCertificate(ctx, account, orgId(request), input, meta(request)));
+  });
+  app.put(`${base}/certificates/:id/access`, async (request) => {
+    const account = await requireAccount(deps, request);
+    const { allowedUserIds } = parseInput(integrationAccessSchema, request.body);
+    return certificates.shareCertificate(
+      ctx,
+      account,
+      orgId(request),
+      id(request),
+      allowedUserIds ?? [],
+      meta(request),
+    );
+  });
+  app.delete(`${base}/certificates/:id`, async (request) =>
+    certificates.removeCertificate(
+      ctx,
+      await requireAccount(deps, request),
+      orgId(request),
+      id(request),
       meta(request),
     ),
   );
@@ -263,6 +342,11 @@ export async function registerIntegrationHubRoutes(
       return testOperation(ctx, account, key(request), operation(request), input, meta(request));
     },
   );
+  app.put(`${root}/connectors/:key/oauth-app`, async (request) => {
+    const account = await requireAccount(deps, request);
+    const input = parseInput(oauthAppSchema, request.body);
+    return connections.saveOAuthApp(ctx, account, key(request), input, meta(request));
+  });
   app.get(`${root}/courts`, async (request) =>
     admin.listCourts(ctx, await requireAccount(deps, request)),
   );

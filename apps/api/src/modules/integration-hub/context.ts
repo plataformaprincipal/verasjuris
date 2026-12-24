@@ -142,6 +142,29 @@ export function isCallable(connector: Pick<HubConnector, "accessMode">): boolean
   return CALLABLE_ACCESS_MODES.includes(connector.accessMode);
 }
 
+/** A própria pessoa conecta a conta dela, sem esperar o Admin. "Indisponível" pausa tudo. */
+export function isSelfService(connector: HubConnector): boolean {
+  return (
+    isCallable(connector) &&
+    !connector.nativePath &&
+    connector.status !== "unavailable" &&
+    ["organization", "either"].includes(connector.credentialScope) &&
+    connector.baseUrl !== null &&
+    connector.operations.length > 0 &&
+    connector.auth.fields.length > 0
+  );
+}
+
+/** Homologada pelo Admin para todos ou ativada pela conexão da própria organização. */
+export function isOperationAvailable(
+  connector: HubConnector,
+  operationKey: string,
+  connection: { status: string } | null | undefined,
+): boolean {
+  if (connector.status === "operational" && connector.operationTests[operationKey]) return true;
+  return connection?.status === "active" && isSelfService(connector);
+}
+
 /** O que falta para o conector sair de "estruturado". Vazio = configurado. */
 export function missingConfiguration(
   connector: HubConnector,
@@ -236,6 +259,7 @@ export async function loadConnectorForOrganization(
 export function checkCredentials(
   connector: HubConnector,
   input: Record<string, string>,
+  providedElsewhere: readonly string[] = [],
 ): Record<string, string> {
   const fields = connector.auth.fields;
   const known = new Set(fields.map((f) => f.key));
@@ -246,7 +270,9 @@ export function checkCredentials(
   for (const field of fields) {
     const value = input[field.key]?.trim() ?? "";
     if (value) out[field.key] = value;
-    else if (field.required) throw new AppError("VALIDATION_ERROR", `Informe ${field.label}.`);
+    else if (field.required && !providedElsewhere.includes(field.key)) {
+      throw new AppError("VALIDATION_ERROR", `Informe ${field.label}.`);
+    }
   }
   if (Object.keys(out).length === 0) {
     throw new AppError("VALIDATION_ERROR", "Esta integração não usa credenciais.");

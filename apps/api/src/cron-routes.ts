@@ -3,8 +3,10 @@ import type { DjenProvider, InpiRpiProvider } from "@verasjuris/ai";
 import type { AppDatabase } from "@verasjuris/database";
 import { AppError } from "@verasjuris/types";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { notifyAssistedDeadlines } from "./modules/assisted/service.js";
 import { captureAllActiveMonitors } from "./modules/court-communications/capture.js";
 import { processRpiEdition } from "./modules/inpi/capture.js";
+import { notifyExpiringCertificates } from "./modules/integration-hub/certificate-service.js";
 import type { HubContext } from "./modules/integration-hub/context.js";
 import { homologateNativeConnectors } from "./modules/integration-hub/native-homologation.js";
 import { homologatePublicConnectors } from "./modules/integration-hub/public-homologation.js";
@@ -61,6 +63,11 @@ export function registerCronRoutes(
   app.get("/cron/hub-retest", async (request) => {
     authorize(request);
     const meta = { requestId: String(request.id), ip: null, userAgent: null };
+    // Avisos primeiro: uma fonte lenta não pode atrasar um prazo.
+    const notified = {
+      certificatesNotified: await notifyExpiringCertificates(deps.db),
+      deadlinesNotified: await notifyAssistedDeadlines(deps.db),
+    };
     const native = await homologateNativeConnectors(deps.hub, "system", meta, true);
     const open = await homologatePublicConnectors(deps.hub, "system", meta);
     const items = [...native.items, ...open.items].filter(
@@ -68,6 +75,9 @@ export function registerCronRoutes(
     );
     for (const { key, result, detail } of items)
       request.log.info({ key, result, detail }, "Reteste");
-    return { items };
+    return {
+      items,
+      ...notified,
+    };
   });
 }

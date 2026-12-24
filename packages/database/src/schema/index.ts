@@ -63,6 +63,15 @@ export * from "./integration-hub.js";
 export { legalCases, legalCasesRelations } from "./cases.js";
 
 import {
+  assistedGuides,
+  assistedRequests,
+  assistedDeadlines,
+  lookupRecords,
+  partnerAccounts,
+  partnerCases,
+  partnerProgram,
+} from "./assisted.js";
+import {
   administrativeAppeals,
   administrativeAppealsRelations,
   administrativeBodies,
@@ -1205,6 +1214,7 @@ import {
   hubResponseCache,
   hubWebhooks,
   hubWebhookEvents,
+  hubCertificates,
   hubFilings,
   hubImports,
 } from "./integration-hub.js";
@@ -2239,6 +2249,15 @@ export const schema = {
   hubResponseCache,
   hubWebhooks,
   hubWebhookEvents,
+  hubCertificates,
   hubFilings,
   hubImports,
+  assistedGuides,
+  assistedRequests,
+  assistedDeadlines,
+  lookupRecords,
+  partnerAccounts,
+  partnerCases,
+  partnerProgram,
 };
+export * from "./assisted.js";

@@ -30,7 +30,7 @@ export function Alert({
           {title}
           <span className="vj-visually-hidden">. {current.label}.</span>
         </strong>
-        {children ? <p>{children}</p> : null}
+        {children ? <div className="vj-alert-body">{children}</div> : null}
       </div>
     </div>
   );

@@ -276,7 +276,7 @@ const judicial: CatalogConnector[] = [
     "https://www.escavador.com/business/api",
     {
       docsUrl: "https://api.escavador.com/v2/docs/",
-      baseUrl: "https://api.escavador.com/api/v2",
+      baseUrl: "https://api.escavador.com/api",
       auth: token("Authorization", "Bearer {{cred.token}}", "Token da API"),
       credentialScope: "either",
       cacheTtlSeconds: HOUR,
@@ -284,9 +284,19 @@ const judicial: CatalogConnector[] = [
         "Cada consulta é cobrada pelo Escavador. Defina custo e créditos antes de ativar.",
       operations: [
         get(
+          "saldo",
+          "Consultar saldo",
+          "/v1/quantidade-creditos",
+          [],
+          {},
+          {
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+          },
+        ),
+        get(
           "processo",
           "Consultar processo",
-          "/processos/numero_cnj/{{param.numero}}",
+          "/v2/processos/numero_cnj/{{param.numero}}",
           [CNJ],
           {},
           {
@@ -296,7 +306,7 @@ const judicial: CatalogConnector[] = [
         get(
           "movimentacoes",
           "Listar movimentações",
-          "/processos/numero_cnj/{{param.numero}}/movimentacoes",
+          "/v2/processos/numero_cnj/{{param.numero}}/movimentacoes",
           [CNJ],
           {},
           { headers: { "X-Requested-With": "XMLHttpRequest" } },
@@ -304,7 +314,7 @@ const judicial: CatalogConnector[] = [
         get(
           "processos_oab",
           "Processos por OAB",
-          "/advogado/processos",
+          "/v2/advogado/processos",
           [
             text("oab_estado", "UF da OAB", true, {
               pattern: "[A-Z]{2}",
@@ -627,6 +637,9 @@ const signature: CatalogConnector[] = [
             requiredOutputs: ["documento_token"],
           },
         },
+        get("listar_documentos", "Listar documentos", "/docs/", [page()], {
+          page: "{{param.pagina}}",
+        }),
         get("detalhar_documento", "Consultar documento", "/docs/{{param.documento_token}}/", [
           text("documento_token", "Token do documento"),
         ]),
@@ -712,10 +725,18 @@ const signature: CatalogConnector[] = [
         fields: [
           ...oauthRefresh("https://account.docusign.com/oauth/token").fields,
           { key: "account_id", label: "Account ID", secret: false, required: true },
+          {
+            key: "servidor",
+            label: "Servidor da conta",
+            secret: false,
+            required: true,
+            help: "Ex.: na3.docusign.net. Aparece no endereço quando você entra na DocuSign.",
+          },
         ],
       },
+      baseUrl: "https://{{cred.servidor}}",
       credentialScope: "either",
-      limitations: "O endereço base muda por conta. Informe o da conta contratada.",
+      limitations: "O servidor muda por conta. Use o da conta contratada.",
       operations: [
         get(
           "listar_envelopes",
@@ -764,7 +785,11 @@ const signature: CatalogConnector[] = [
     "Assinaturas digitais com certificado ICP-Brasil.",
     "contracted_api",
     "https://www.bry.com.br",
-    { credentialScope: "either", limitations: PAID_CREDENTIALS },
+    {
+      credentialScope: "either",
+      limitations:
+        "Em preparação. A documentação e a credencial da BRy só vêm com contrato. Para assinar agora, use os outros serviços ou o seu certificado A1.",
+    },
   ),
   entry(
     "signature",
@@ -1042,6 +1067,35 @@ const rows = (category: IntegrationCategory, module: IntegrationModule | null, l
     }),
   );
 
+const NFE_WSDL = "http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe";
+/** Distribuição nacional de NF-e (NT 2014.002). Só leitura. */
+const nfeQuery = (
+  key: string,
+  name: string,
+  group: string,
+  param: IntegrationOperationParam,
+  equals: string,
+): IntegrationOperation => ({
+  key,
+  name,
+  method: "POST",
+  path: "/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx",
+  headers: { SOAPAction: `"${NFE_WSDL}/nfeDistDFeInteresse"` },
+  bodyType: "xml",
+  body:
+    `<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>` +
+    `<nfeDistDFeInteresse xmlns="${NFE_WSDL}"><nfeDadosMsg><distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01">` +
+    `<tpAmb>1</tpAmb><cUFAutor>{{cred.uf}}</cUFAutor><CNPJ>{{cred.cnpj}}</CNPJ>${group}` +
+    `</distDFeInt></nfeDadosMsg></nfeDistDFeInteresse></soap:Body></soap:Envelope>`,
+  params: [param],
+  mutating: false,
+  response: {
+    format: "xml",
+    success: { path: "cStat", equals, messagePath: "xMotivo" },
+    map: { situacao: "xMotivo", ultimo_nsu: "ultNSU", maior_nsu: "maxNSU" },
+  },
+});
+
 const R = "external_redirect" as const;
 const A = "accreditation" as const;
 const C = "contracted_api" as const;
@@ -1126,7 +1180,39 @@ const corporate = [
       {
         modules: ["intellectual", "global"],
         docsUrl: "https://dev.euipo.europa.eu",
-        limitations: "A API exige cadastro no portal de desenvolvedores da EUIPO.",
+        limitations:
+          "Cadastre um aplicativo grátis em dev.euipo.europa.eu e peça acesso à produção. A aprovação leva até uma semana.",
+        baseUrl: "https://api.euipo.europa.eu/trademark-search",
+        protocol: "rest",
+        credentialScope: "either",
+        cacheTtlSeconds: HOUR,
+        auth: {
+          type: "oauth2_client_credentials",
+          tokenUrl: "https://euipo.europa.eu/cas-server-webapp/oidc/accessToken",
+          scope: "uid",
+          fields: [
+            { key: "client_id", label: "Client ID", secret: false, required: true },
+            { key: "client_secret", label: "Client secret", secret: true, required: true },
+          ],
+          headers: {
+            Authorization: "Bearer {{cred.access_token}}",
+            "X-IBM-Client-Id": "{{cred.client_id}}",
+          },
+        },
+        operations: [
+          get(
+            "buscar_marcas",
+            "Buscar marcas da União Europeia",
+            "/trademarks",
+            [
+              text("nome", "Nome da marca", true, {
+                pattern: "[^\"'\\\\;,()<>=!]+",
+                help: "Só letras, números e espaços.",
+              }),
+            ],
+            { query: 'wordMarkSpecification.verbalElement=="{{param.nome}}"', size: "25" },
+          ),
+        ],
       },
     ],
     [
@@ -1138,7 +1224,33 @@ const corporate = [
       {
         modules: ["intellectual", "global"],
         docsUrl: "https://data.uspto.gov",
-        limitations: "A API exige chave obtida no Open Data Portal do USPTO.",
+        limitations:
+          "Crie a chave grátis em data.uspto.gov. A busca cobre patentes; marcas continuam no site do USPTO.",
+        baseUrl: "https://api.uspto.gov/api/v1",
+        protocol: "rest",
+        credentialScope: "either",
+        cacheTtlSeconds: HOUR,
+        auth: token("X-API-KEY", "{{cred.token}}", "Chave do Open Data Portal"),
+        operations: [
+          get(
+            "buscar_patentes",
+            "Buscar patentes",
+            "/patent/applications/search",
+            [text("termo", "Assunto, titular ou inventor")],
+            { q: "{{param.termo}}", limit: "10" },
+          ),
+          get(
+            "consultar_pedido",
+            "Consultar pedido de patente",
+            "/patent/applications/{{param.numero}}/meta-data",
+            [
+              text("numero", "Número do pedido", true, {
+                pattern: "\\d{8}",
+                help: "Oito dígitos, sem barra ou vírgula.",
+              }),
+            ],
+          ),
+        ],
       },
     ],
     [
@@ -1319,10 +1431,66 @@ const tax = rows("tax_finance", "tax", [
   [
     "sefaz_estaduais",
     "SEFAZ estaduais",
-    "Obrigações e processos fiscais.",
+    "Notas fiscais emitidas contra o seu CNPJ, em todos os estados.",
     A,
-    null,
-    { limitations: VARIES },
+    "https://www.nfe.fazenda.gov.br",
+    {
+      docsUrl: "https://www.nfe.fazenda.gov.br/portal/principal.aspx",
+      baseUrl: "https://www1.nfe.fazenda.gov.br",
+      protocol: "soap",
+      credentialScope: "organization",
+      limitations:
+        "Usa o certificado A1 da empresa. Quando não há nota nova, espere uma hora: consultar antes bloqueia o CNPJ por uma hora. Débitos e processos continuam no site de cada SEFAZ.",
+      auth: {
+        type: "static",
+        clientCertificate: true,
+        fields: [
+          {
+            key: "cnpj",
+            label: "CNPJ da empresa (só números)",
+            secret: false,
+            required: true,
+          },
+          {
+            key: "uf",
+            label: "Código do estado no IBGE",
+            secret: false,
+            required: true,
+            help: "Dois dígitos. Paraíba é 25, Pernambuco é 26, São Paulo é 35.",
+          },
+          {
+            key: "pfx_base64",
+            label: "Certificado A1 (.pfx em Base64)",
+            secret: true,
+            required: true,
+          },
+          { key: "pfx_password", label: "Senha do certificado", secret: true, required: true },
+        ],
+      },
+      operations: [
+        nfeQuery(
+          "listar_notas",
+          "Listar notas novas",
+          "<distNSU><ultNSU>{{param.ultimo_nsu}}</ultNSU></distNSU>",
+          text("ultimo_nsu", "Último número recebido (NSU)", true, {
+            pattern: "\\d{1,15}",
+            help: "Use 0 na primeira vez. Depois, o número devolvido na consulta anterior.",
+            default: "0",
+          }),
+          "137|138",
+        ),
+        nfeQuery(
+          "consultar_nota",
+          "Baixar nota pela chave",
+          "<consChNFe><chNFe>{{param.chave}}</chNFe></consChNFe>",
+          text("chave", "Chave de acesso (44 caracteres)", true, {
+            pattern: "[0-9A-Z]{44}",
+            help: "São 44 caracteres, sem espaços.",
+          }),
+          "138",
+        ),
+      ],
+    },
   ],
   [
     "banco_central",
@@ -1373,8 +1541,22 @@ const tax = rows("tax_finance", "tax", [
     "Consultas cadastrais e análise de crédito.",
     C,
     "https://www.serasaexperian.com.br",
+    {
+      limitations:
+        "Em preparação. O acesso por sistema depende de contrato com a Serasa Experian e de finalidade permitida pela LGPD.",
+    },
   ],
-  ["spc_brasil", "SPC Brasil", "Consultas de crédito.", C, "https://www.spcbrasil.org.br"],
+  [
+    "spc_brasil",
+    "SPC Brasil",
+    "Consultas de crédito.",
+    C,
+    "https://www.spcbrasil.org.br",
+    {
+      limitations:
+        "Em preparação. O acesso por sistema depende de contrato com o SPC Brasil e de finalidade permitida pela LGPD.",
+    },
+  ],
   [
     "tesouro_nacional",
     "Tesouro Nacional",
@@ -1416,7 +1598,10 @@ const social = rows("social_labor", "previdencia", [
     "Informações trabalhistas e previdenciárias.",
     A,
     "https://www.gov.br/esocial/pt-br",
-    { limitations: "Os web services exigem certificado do empregador ou procuração eletrônica." },
+    {
+      limitations:
+        "Em preparação. O eSocial só responde a pedidos assinados com o certificado do empregador, e esse envio ainda não foi provado. Enquanto isso, use o portal do eSocial e guarde os arquivos em Documentos.",
+    },
   ],
   [
     "fgts_digital",
@@ -2039,6 +2224,7 @@ const legalResearch = [
       "https://eur-lex.europa.eu",
       {
         docsUrl: "https://op.europa.eu/en/web/cellar/cellar-data/metadata/knowledge-graph",
+        timeoutMs: 45_000,
         baseUrl: "https://publications.europa.eu/webapi/rdf",
         protocol: "rest",
         cacheTtlSeconds: 24 * HOUR,
@@ -2123,7 +2309,10 @@ const profession = rows("legal_profession", null, [
     "Autenticação e assinatura profissional.",
     C,
     null,
-    { limitations: VARIES },
+    {
+      limitations:
+        "Em preparação. Cada certificadora tem contrato e sistema próprios. O certificado A1 que você já tem funciona em Minhas conexões.",
+    },
   ],
 ]);
 

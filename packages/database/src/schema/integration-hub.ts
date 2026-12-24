@@ -143,6 +143,14 @@ export const hubConnections = pgTable(
       onDelete: "set null",
     }),
     lastUsedAt: instant("last_used_at"),
+    /** Só "active" libera o uso: a conexão passou num teste de leitura real. */
+    status: text("status").$type<"pending" | "active" | "failed">().notNull().default("pending"),
+    /** Conta conectada, para a pessoa reconhecer (ex.: e-mail ou login mascarado). */
+    accountLabel: text("account_label"),
+    lastTestedAt: instant("last_tested_at"),
+    lastTestMessage: text("last_test_message"),
+    /** Null = todos com permissão de usar integrações. */
+    allowedUserIds: jsonb("allowed_user_ids").$type<string[]>(),
     ...timestamps,
   },
   (table) => [
@@ -152,6 +160,41 @@ export const hubConnections = pgTable(
     uniqueIndex("hub_connections_platform_unique")
       .on(table.connectorId)
       .where(sql`${table.organizationId} is null`),
+  ],
+);
+
+/** Certificados A1. O arquivo e a senha ficam juntos, cifrados; aqui só o que identifica. */
+export const hubCertificates = pgTable(
+  "hub_certificates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Só quem guardou usa, salvo quem ele autorizar. */
+    ownerUserId: uuid("owner_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    holderName: text("holder_name").notNull(),
+    /** CPF ou CNPJ do titular, mascarado. */
+    holderDocument: text("holder_document"),
+    issuer: text("issuer").notNull(),
+    serialNumber: text("serial_number").notNull(),
+    validTo: instant("valid_to").notNull(),
+    secretReference: text("secret_reference").notNull(),
+    allowedUserIds: jsonb("allowed_user_ids").$type<string[]>().notNull().default([]),
+    lastUsedAt: instant("last_used_at"),
+    /** Menor aviso de vencimento já enviado, em dias. */
+    expiryNoticeDays: integer("expiry_notice_days"),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("hub_certificates_serial_unique").on(
+      table.organizationId,
+      table.ownerUserId,
+      table.serialNumber,
+    ),
+    index("hub_certificates_valid_to_idx").on(table.validTo),
   ],
 );
 
