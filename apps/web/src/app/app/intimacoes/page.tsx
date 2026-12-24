@@ -117,9 +117,10 @@ export default function IntimacoesPage() {
       />
 
       <Alert tone="info" title="Sugestões, não decisões">
-        A captura roda duas vezes por dia. Categoria, providência e prazo são sugeridos por regras
-        do CPC e da CLT e contados com feriados nacionais e o recesso forense. Feriados locais e
-        portarias do tribunal não entram: confirme cada prazo antes de validar.
+        A captura não é automática: abra “OABs monitoradas” e toque em “Capturar agora” todo dia
+        útil. Categoria, providência e prazo são sugeridos por regras do CPC e da CLT e contados com
+        feriados nacionais e o recesso forense. Feriados locais e portarias do tribunal não entram:
+        confirme cada prazo antes de validar.
       </Alert>
 
       <nav className="vj-view-toggle" aria-label="Situação das intimações">

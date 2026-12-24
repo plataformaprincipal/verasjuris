@@ -200,7 +200,7 @@ export default function MonitoresPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="OABs monitoradas"
-        description="Cada OAB cadastrada é consultada no DJEN duas vezes por dia. A consulta é pública e gratuita."
+        description="A consulta ao DJEN só acontece quando você toca em “Capturar agora”. É pública e gratuita."
       />
 
       {notice ? (
@@ -275,7 +275,8 @@ export default function MonitoresPage() {
 
       {!loading && items.length === 0 ? (
         <EmptyState title="Nenhuma OAB monitorada">
-          Cadastre a OAB de cada advogado do escritório para receber as intimações automaticamente.
+          Cadastre a OAB de cada advogado do escritório e toque em “Capturar agora” para buscar as
+          intimações.
         </EmptyState>
       ) : null}
 
