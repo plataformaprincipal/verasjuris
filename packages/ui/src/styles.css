@@ -6425,3 +6425,124 @@ body:has(.vj-shell) .vj-fab {
     display: none;
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * Movimento. Curto, só em transform e opacity, e desligado para quem  *
+ * reduz animações no aparelho ou no painel de acessibilidade.         *
+ * ------------------------------------------------------------------ */
+:root {
+  --vj-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes vj-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes vj-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@keyframes vj-ink {
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Troca de página sem piscar. */
+  @view-transition {
+    navigation: auto;
+  }
+  html:not([data-reduced-motion="true"]) {
+    & .vj-button,
+    & .vj-chat-switch,
+    & .vj-top-link,
+    & .vj-post-actions button {
+      transition:
+        transform 160ms var(--vj-ease),
+        background-color 160ms ease,
+        border-color 160ms ease,
+        color 160ms ease;
+    }
+    & :is(.vj-button, .vj-chat-switch, .vj-post-actions button):active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    & :is(.vj-card-link, .vj-offer, .vj-quick a, a:where(.vj-figures > *)) {
+      transition:
+        transform 220ms var(--vj-ease),
+        box-shadow 220ms ease,
+        border-color 160ms ease;
+    }
+    & :is(.vj-card-link, .vj-offer, .vj-quick a, a:where(.vj-figures > *)):hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 24px rgb(6 41 91 / 12%);
+    }
+    & .vj-offer img {
+      transition: transform 400ms var(--vj-ease);
+    }
+    & .vj-offer:hover img {
+      transform: scale(1.02);
+    }
+    & :is(.vj-menu-panel, .vj-dialog, .vj-story[open]) {
+      animation: vj-pop 200ms var(--vj-ease);
+    }
+    & .vj-home-top > * {
+      animation: vj-rise 600ms var(--vj-ease) backwards;
+    }
+    & .vj-home-top > :nth-child(2) {
+      animation-delay: 90ms;
+    }
+    & .vj-home-top > :nth-child(3) {
+      animation-delay: 180ms;
+    }
+    & .vj-home-top > :nth-child(n + 4) {
+      animation-delay: 270ms;
+    }
+    /* Traço azul que cresce sob a aba e o item escolhidos. */
+    & :is(.vj-main-tabs a[aria-current="page"], .vj-chat-switch[aria-pressed="true"]) {
+      position: relative;
+    }
+    & :is(.vj-main-tabs a[aria-current="page"], .vj-chat-switch[aria-pressed="true"])::after {
+      content: "";
+      position: absolute;
+      inset: auto 0.5rem 0.25rem;
+      height: 2px;
+      background: currentColor;
+      transform: scaleX(0);
+      transform-origin: left;
+      animation: vj-ink 320ms var(--vj-ease) forwards;
+    }
+    /* Blocos sobem ao entrar na tela. Navegador sem suporte mostra tudo parado. */
+    @supports (animation-timeline: view()) {
+      & .vj-home :is(.vj-card, .vj-home-features li, .vj-offer),
+      & .vj-feature-grid > *,
+      & .vj-offers > *,
+      & .vj-network > article {
+        animation: vj-rise linear backwards;
+        animation-timeline: view();
+        animation-range: entry 0% entry 60%;
+      }
+    }
+  }
+}
+
+/* Menu do topo em uma linha no iPad; no celular a ajuda fica no Menu e não cobre os botões. */
+@media (min-width: 961px) and (max-width: 1360px) {
+  .vj-main-tabs {
+    flex-wrap: nowrap;
+  }
+  .vj-public-header-rich .vj-main-tabs a {
+    padding: 0 0.6rem;
+    white-space: nowrap;
+  }
+  .vj-public-header-rich .vj-main-tabs svg {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .vj-fab-assistant {
+    display: none;
+  }
+}

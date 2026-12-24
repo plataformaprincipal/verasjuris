@@ -5,7 +5,7 @@ import {
   type AppDatabase,
 } from "@verasjuris/database";
 import { getCommercialSku } from "@verasjuris/validation";
-import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or, like } from "drizzle-orm";
 
 const ACTIVE_SUBSCRIPTION_STATUSES = ["trialing", "active"] as const;
 
@@ -195,6 +195,14 @@ export class EntitlementService {
       planVersionId: null,
       reason,
     });
+    // Nenhum plano pago limita clientes ou casos: esse teto é só do gratuito.
+    if (
+      grants.length === 0 &&
+      FREE_ONLY_LIMITS.has(featureKey) &&
+      (await activePlanSkus(this.db, organizationId)).length > 0
+    ) {
+      return result("unlimited", null, true, "paid_plan_unlimited");
+    }
     if (grants.length === 0) return result(free!.limitType, free!.limitValue, true, "free_plan");
     if (grants.some((grant) => grant.limitType === "unlimited")) {
       return result("unlimited", null, true, "commercial_grant_ok");
@@ -279,6 +287,31 @@ export class EntitlementService {
       ),
     });
   }
+}
+
+const FREE_ONLY_LIMITS = new Set(["clients.active", "matters.active"]);
+
+/** Planos pagos que a organização tem hoje. */
+export async function activePlanSkus(
+  db: Pick<AppDatabase, "selectDistinct">,
+  organizationId: string,
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ sku: organizationCommercialGrants.skuCode })
+    .from(organizationCommercialGrants)
+    .where(
+      and(
+        eq(organizationCommercialGrants.organizationId, organizationId),
+        like(organizationCommercialGrants.skuCode, "PLAN\\_%"),
+        eq(organizationCommercialGrants.status, "active"),
+        eq(organizationCommercialGrants.active, true),
+        or(
+          isNull(organizationCommercialGrants.expiresAt),
+          gt(organizationCommercialGrants.expiresAt, new Date()),
+        ),
+      ),
+    );
+  return rows.map((row) => row.sku);
 }
 
 /** Quem não assina nada usa os limites do plano gratuito do catálogo. */
