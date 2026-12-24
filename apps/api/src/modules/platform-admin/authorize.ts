@@ -24,7 +24,7 @@ export function requirePlatformPermission(
   if (platform.mfaRequired && !platform.mfaEnabled) {
     throw new AppError(
       "AUTHORIZATION_ERROR",
-      "Configure a autenticação em dois fatores para acessar a administração.",
+      "Saia e entre de novo para confirmar o código em dois fatores enviado ao seu e-mail.",
     );
   }
   if (!platform.permissions.includes(permission)) {

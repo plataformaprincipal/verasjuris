@@ -50,6 +50,7 @@ function homologationDeps(deps: ApiDeps) {
 function platformDeps(deps: ApiDeps): PlatformAdminDeps {
   return {
     db: deps.db,
+    email: { provider: deps.email, webOrigin: deps.webOrigin },
     gateway: deps.aiGateway,
     emailHealth: () =>
       deps.communicationEmailProvider?.healthCheck() ??

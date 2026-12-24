@@ -21,6 +21,7 @@ export type PlatformAccess = {
   permissions: PlatformPermissionKey[];
   mfaRequired: boolean;
   forcePasswordChange: boolean;
+  /** O segundo fator foi confirmado ao abrir ESTA sessão. */
   mfaEnabled: boolean;
 };
 
@@ -129,7 +130,7 @@ export async function findSession(
           permissions: collectPlatformPermissions(platformRoles),
           mfaRequired: staffRows.some((s) => s.mfaRequired),
           forcePasswordChange: staffRows.some((s) => s.forcePasswordChange),
-          mfaEnabled: Boolean(row.user.mfaEnabled),
+          mfaEnabled: row.mfaVerifiedAt !== null,
         };
 
   return {

@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, ButtonLink, EmptyState, ErrorState, LoadingState } from "@verasjuris/ui";
+import { Alert, Button, ButtonLink, ErrorState, LoadingState } from "@verasjuris/ui";
+import { CSRF_HEADER } from "@verasjuris/security/constants";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -10,6 +11,11 @@ import {
   type PlatformMe,
 } from "../lib/platform-admin";
 import { AdminShell } from "./admin-shell";
+
+async function signInAgain() {
+  await fetch("/api/v1/auth/logout", { method: "POST", headers: { [CSRF_HEADER]: "1" } });
+  window.location.assign("/entrar?redirect=%2Fadmin");
+}
 
 export function AdminGate({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
@@ -69,15 +75,10 @@ export function AdminGate({ children }: { children: ReactNode }) {
   if (me.mfaRequired && !me.mfaEnabled) {
     return (
       <div className="vj-admin-gate vj-stack">
-        <Alert tone="warning" title="MFA obrigatório">
-          A autenticação em dois fatores é obrigatória para a equipe administrativa.
+        <Alert tone="warning" title="Confirme o código de acesso">
+          O painel exige o código enviado ao seu e-mail. Saia e entre de novo para recebê-lo.
         </Alert>
-        <ButtonLink href="/app/configuracoes/seguranca">
-          Abrir configurações de segurança
-        </ButtonLink>
-        <EmptyState title="Painel bloqueado até MFA">
-          Após ativar o MFA, recarregue esta página.
-        </EmptyState>
+        <Button onClick={() => void signInAgain()}>Sair e entrar de novo</Button>
       </div>
     );
   }

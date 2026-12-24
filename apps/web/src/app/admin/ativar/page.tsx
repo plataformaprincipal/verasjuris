@@ -56,7 +56,7 @@ function ActivateForm() {
 
   return (
     <form className="vj-card vj-stack" onSubmit={(e) => void submit(e)}>
-      <label className="vj-stack">
+      <label className="vj-stack" hidden={tokenFromQuery !== ""}>
         Token de ativação
         <input
           value={token}
@@ -95,7 +95,8 @@ function ActivateForm() {
         {busy ? "Ativando…" : "Ativar conta administrativa"}
       </Button>
       <p className="vj-hint">
-        O token é de uso único e será invalidado após a ativação. Em seguida, configure MFA.
+        Use ao menos 8 caracteres, com maiúscula, minúscula, número e símbolo. A cada login,
+        enviaremos um código ao seu e-mail.
       </p>
     </form>
   );

@@ -30,6 +30,14 @@ export const registerSchema = z.object({
   password: passwordSchema,
 });
 
+export const verifyLoginCodeSchema = z.object({
+  challenge: z.string().trim().min(20).max(200),
+  code: z
+    .string()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => value.length === 6, "O código tem 6 números."),
+});
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Informe a senha.").max(128),

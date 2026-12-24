@@ -28,6 +28,7 @@ async function submit(path: string, body: Record<string, string>) {
     reset?: boolean;
     account?: Account;
     redirectTo?: string;
+    codeRequired?: { challenge: string; sentTo: string; expiresInMinutes: number };
   };
   return { response, data };
 }
@@ -107,6 +108,35 @@ export function LoginForm({ redirectTo }: { redirectTo?: string | null } = {}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<ApiFailure>({});
+  const [code, setCode] = useState<{
+    challenge: string;
+    sentTo: string;
+    expiresInMinutes: number;
+  } | null>(null);
+
+  function enter(account: Account | undefined) {
+    router.push(
+      account
+        ? resolveAuthenticatedHome(account, redirectTo ?? null)
+        : resolvePostAuthRedirect(redirectTo ?? null),
+    );
+    router.refresh();
+  }
+
+  async function onCode(formData: FormData) {
+    setPending(true);
+    setError(null);
+    const result = await submit("/api/v1/auth/login/verify", {
+      challenge: code?.challenge ?? "",
+      code: String(formData.get("code") ?? ""),
+    });
+    setPending(false);
+    if (!result.response.ok) {
+      setError(result.data.error?.message ?? "Não foi possível confirmar o código.");
+      return;
+    }
+    enter(result.data.account);
+  }
 
   async function onSubmit(formData: FormData) {
     setPending(true);
@@ -127,13 +157,46 @@ export function LoginForm({ redirectTo }: { redirectTo?: string | null } = {}) {
       );
       return;
     }
-    const account = result.data.account;
-    router.push(
-      account
-        ? resolveAuthenticatedHome(account, redirectTo ?? null)
-        : resolvePostAuthRedirect(redirectTo ?? null),
+    if (result.data.codeRequired) {
+      setCode(result.data.codeRequired);
+      return;
+    }
+    enter(result.data.account);
+  }
+
+  if (code) {
+    return (
+      <form className="vj-stack" action={onCode} noValidate>
+        <p role="status">
+          Enviamos um código de 6 números para <strong>{code.sentTo}</strong>. Ele vale por{" "}
+          {code.expiresInMinutes} minutos. Confira também o spam.
+        </p>
+        {error ? <AuthAlert>{error}</AuthAlert> : null}
+        <FormField id="code" label="Código de acesso">
+          <Input
+            id="code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={7}
+            required
+            autoFocus
+          />
+        </FormField>
+        <Button type="submit" loading={pending} loadingLabel="Conferindo">
+          Confirmar e entrar
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setCode(null);
+            setError(null);
+          }}
+        >
+          Voltar e pedir outro código
+        </Button>
+      </form>
     );
-    router.refresh();
   }
 
   const emailErr = fieldError(fields, "email", t);

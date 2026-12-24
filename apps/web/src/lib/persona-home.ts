@@ -6,7 +6,7 @@ import {
 import type { Account } from "./types";
 import { isSafeRedirectPath, resolvePostAuthRedirect } from "./safe-redirect";
 
-export type AuthenticatedHome = "/app" | "/portal";
+export type AuthenticatedHome = "/app" | "/portal" | "/admin";
 
 export function personaFromAccount(account: Account): OnboardingPersona | null {
   const raw = account.user.onboardingPersona;
@@ -22,6 +22,8 @@ export function homeForPersona(persona: OnboardingPersona | null | undefined): A
 }
 
 export function homeForAccount(account: Account): AuthenticatedHome {
+  // A equipe administrativa cai direto no painel ao usar o login comum.
+  if (account.platform?.adminReady) return "/admin";
   return homeForPersona(personaFromAccount(account));
 }
 

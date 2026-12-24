@@ -5,7 +5,7 @@ export default function AdminSecurityPage() {
     <div className="vj-stack">
       <PageHeader
         title="Segurança administrativa"
-        description="MFA obrigatório para staff, rate limiting e auditoria. Use as ferramentas de conta para configurar TOTP."
+        description="A equipe administrativa confirma um código enviado por e-mail em todo login. Tentativas e envios ficam na auditoria."
       />
       <ButtonLink href="/app/configuracoes/seguranca">Configurações da conta / MFA</ButtonLink>
       <ButtonLink href="/admin/integracoes">Saúde das integrações</ButtonLink>
