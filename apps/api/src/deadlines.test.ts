@@ -47,7 +47,7 @@ describe("Etapa 5.2 — Deadlines API", () => {
     await database.close();
   });
 
-  it("calcula business_days com holiday NOT_CONFIGURED e status suggested", async () => {
+  it("conta dias úteis pulando o feriado de Finados e deixa como sugerido", async () => {
     const created = await call(
       app,
       "POST",
@@ -67,14 +67,12 @@ describe("Etapa 5.2 — Deadlines API", () => {
       deadline: {
         status: string;
         calculatedDueAt: string | null;
-        holidayCalendar: string;
         calculationNotes?: string;
       };
     }>().deadline;
     expect(deadline.status).toBe("suggested");
-    expect(deadline.calculatedDueAt).toBeTruthy();
-    expect(deadline.holidayCalendar).toBe("NOT_CONFIGURED");
-    expect(deadline.calculationNotes ?? "").toMatch(/NOT_CONFIGURED|feriados/i);
+    expect(deadline.calculatedDueAt?.slice(0, 10)).toBe("2026-11-11");
+    expect(deadline.calculationNotes ?? "").toMatch(/feriado/i);
   });
 
   it("confirma prazo sugerido", async () => {

@@ -1,7 +1,23 @@
-import type { EmailKind, EmailProvider, OutboundEmail, SendEmailResult } from "@verasjuris/email";
-import { emailDispatches, isUniqueViolation, type AppDatabase } from "@verasjuris/database";
+import {
+  EMAIL_LABELS,
+  extractActionUrlFromText,
+  kindLabel,
+  renderTransactionalEmailHtml,
+  type EmailKind,
+  type EmailProvider,
+  type OutboundEmail,
+  type SendEmailResult,
+} from "@verasjuris/email";
+import {
+  emailDispatches,
+  isUniqueViolation,
+  profiles,
+  users,
+  type AppDatabase,
+} from "@verasjuris/database";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { translateUi } from "../i18n/ui.js";
 
 export function hashEmailAddress(email: string): string {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
@@ -20,6 +36,41 @@ export type DispatchEmailInput = {
   category?: "transactional" | "security" | "operational" | "marketing";
   metadata?: Record<string, string>;
 };
+
+/** Escreve o e-mail no idioma da conta. O que não tem tradução segue em português. */
+async function inRecipientLanguage(db: AppDatabase, input: DispatchEmailInput) {
+  const same = { subject: input.subject, text: input.text, html: input.html };
+  if (input.html) return same;
+  const [person] = await db
+    .select({ locale: profiles.locale })
+    .from(profiles)
+    .innerJoin(users, eq(users.id, profiles.userId))
+    .where(eq(users.email, input.to.trim().toLowerCase()))
+    .limit(1);
+  if (!person?.locale || person.locale === "pt-BR") return same;
+  const lines = input.text.split("\n");
+  const [subject, kind, action, open, footer, ...body] = await translateUi(db, person.locale, [
+    input.subject,
+    kindLabel(input.kind),
+    EMAIL_LABELS.action,
+    EMAIL_LABELS.open,
+    EMAIL_LABELS.footer,
+    ...lines,
+  ]);
+  const text = body.join("\n");
+  return {
+    subject: subject!,
+    text,
+    html: renderTransactionalEmailHtml({
+      kind: input.kind,
+      subject: subject!,
+      text,
+      actionUrl: extractActionUrlFromText(input.text),
+      lang: person.locale,
+      labels: { kind: kind!, action: action!, open: open!, footer: footer! },
+    }),
+  };
+}
 
 /**
  * Envia e-mail com persistência idempotente.
@@ -106,9 +157,11 @@ export async function dispatchTransactionalEmail(
   const message: OutboundEmail = {
     kind: input.kind,
     to: input.to,
-    subject: input.subject,
-    text: input.text,
-    html: input.html,
+    ...(await inRecipientLanguage(db, input).catch(() => ({
+      subject: input.subject,
+      text: input.text,
+      html: input.html,
+    }))),
     token: input.token,
     metadata: {
       ...(input.metadata ?? {}),

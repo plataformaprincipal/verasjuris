@@ -142,7 +142,7 @@ export default function LeiloesAlertasPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Alertas de leilão"
-        description="Regras de acompanhamento por critérios objetivos. Não enviam lances nem afirmam oportunidades imperdíveis."
+        description="Regras para ser avisado. Nenhum lance é dado aqui."
       />
       <SectionTabs label="Seções de leilões" items={AUCTION_TABS} current="/app/leiloes/alertas" />
 

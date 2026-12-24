@@ -1,7 +1,8 @@
 "use client";
 
-import { EmptyState, ErrorState, LoadingState, PageHeader } from "@verasjuris/ui";
+import { ErrorState, LoadingState, PageHeader } from "@verasjuris/ui";
 import { useEffect, useState } from "react";
+import { money } from "../../../lib/integration-hub";
 import {
   fetchPlatformDashboard,
   isApiFailure,
@@ -9,14 +10,46 @@ import {
   type PlatformDashboard,
 } from "../../../lib/platform-admin";
 
-function MetricCard({ label, value }: { label: string; value: number | null | undefined }) {
-  return (
-    <div className="vj-card vj-admin-metric">
-      <p className="vj-meta">{label}</p>
-      <p className="vj-admin-metric-value">{value == null ? "—" : value.toLocaleString("pt-BR")}</p>
-    </div>
-  );
-}
+const plain = (value: number) => value.toLocaleString("pt-BR");
+const dollars = (micros: number) =>
+  (micros / 1_000_000).toLocaleString("pt-BR", { style: "currency", currency: "USD" });
+type Entry = readonly [
+  key: string,
+  label: string,
+  href: string,
+  format?: (value: number) => string,
+];
+const SECTIONS: ReadonlyArray<readonly [string, readonly Entry[]]> = [
+  [
+    "Precisa de você",
+    [
+      ["supportTicketsOpen", "Atendimentos esperando", "/admin/suporte"],
+      ["marketplaceDisputesOpen", "Disputas", "/admin/marketplace"],
+      ["socialReportsOpen", "Denúncias", "/admin/social"],
+      ["pendingPayments", "Pagamentos em aberto", "/admin/financeiro"],
+    ],
+  ],
+  [
+    "Dinheiro neste mês",
+    [
+      ["netRevenueMonthCents", "Recebido, já sem taxas e devoluções", "/admin/financeiro", money],
+      ["refundsMonthCents", "Devolvido", "/admin/financeiro", money],
+      ["subscriptions", "Assinaturas ativas", "/admin/financeiro"],
+      ["aiEstimatedSpendMonthMicros", "Custo de IA", "/admin/ia", dollars],
+      ["marketplaceOrdersOpen", "Pedidos em andamento", "/admin/marketplace"],
+    ],
+  ],
+  [
+    "Pessoas",
+    [
+      ["usersRegistered", "Contas", "/admin/usuarios"],
+      ["newRegistrationsToday", "Novas hoje", "/admin/usuarios"],
+      ["newRegistrationsMonth", "Novas no mês", "/admin/usuarios"],
+      ["organizations", "Organizações", "/admin/organizacoes"],
+      ["activeSessions", "Sessões abertas", "/admin/seguranca"],
+    ],
+  ],
+];
 
 export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
@@ -44,56 +77,26 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="vj-stack">
-      <PageHeader
-        title="Dashboard operacional"
-        description="Indicadores reais da plataforma. Valores ausentes aparecem vazios — sem dados fictícios."
-      />
-      {loading ? <LoadingState label="Carregando indicadores…" /> : null}
+      <PageHeader title="Visão geral" description="Números reais, calculados agora." />
+      {loading ? <LoadingState label="Carregando indicadores" /> : null}
       {error ? <ErrorState title="Não foi possível carregar">{error}</ErrorState> : null}
-      {data ? (
-        <>
-          <p className="vj-meta">
-            Período do dia desde {new Date(data.period.dayStart).toLocaleString("pt-BR")} · mês
-            desde {new Date(data.period.monthStart).toLocaleString("pt-BR")} · atualizado{" "}
-            {new Date(data.period.generatedAt).toLocaleString("pt-BR")}
-          </p>
-          <div className="vj-admin-metrics">
-            <MetricCard label="Usuários cadastrados" value={data.metrics.usersRegistered} />
-            <MetricCard label="Usuários ativos" value={data.metrics.usersActive} />
-            <MetricCard label="Organizações" value={data.metrics.organizations} />
-            <MetricCard label="Novos cadastros (hoje)" value={data.metrics.newRegistrationsToday} />
-            <MetricCard label="Novos cadastros (mês)" value={data.metrics.newRegistrationsMonth} />
-            <MetricCard label="Sessões ativas" value={data.metrics.activeSessions} />
-            <MetricCard label="Equipe administrativa" value={data.metrics.platformStaffActive} />
-            <MetricCard
-              label="Créditos Work (saldo total)"
-              value={data.metrics.workCreditsBalanceTotal}
-            />
-            <MetricCard
-              label="IA — gasto estimado no mês (micros)"
-              value={data.metrics.aiEstimatedSpendMonthMicros}
-            />
-            <MetricCard label="Assinaturas" value={data.metrics.subscriptions} />
-            <MetricCard
-              label="Receita confirmada (centavos)"
-              value={data.metrics.confirmedRevenueCents}
-            />
-            <MetricCard label="Pagamentos pendentes" value={data.metrics.pendingPayments} />
-            <MetricCard label="Cancelamentos" value={data.metrics.cancellations} />
-            <MetricCard label="Reembolsos" value={data.metrics.refunds} />
-            <MetricCard label="Chamados abertos" value={data.metrics.supportTicketsOpen} />
-            <MetricCard label="Denúncias sociais abertas" value={data.metrics.socialReportsOpen} />
-          </div>
-          {data.notes.map((note) => (
-            <p key={note} className="vj-hint">
-              {note}
-            </p>
-          ))}
-        </>
-      ) : null}
-      {!loading && !error && !data ? (
-        <EmptyState title="Sem dados">Nenhum indicador disponível no momento.</EmptyState>
-      ) : null}
+      {data
+        ? SECTIONS.map(([title, entries]) => (
+            <section key={title} className="vj-stack" aria-labelledby={`v-${title}`}>
+              <h2 id={`v-${title}`} className="vj-section-title">
+                {title}
+              </h2>
+              <div className="vj-figures">
+                {entries.map(([key, label, href, format]) => (
+                  <a key={key} href={href}>
+                    <span>{label}</span>
+                    <strong>{(format ?? plain)(data.metrics[key] ?? 0)}</strong>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ))
+        : null}
     </div>
   );
 }

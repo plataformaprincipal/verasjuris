@@ -87,7 +87,7 @@ export default function MinutasListPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Minutas"
-        description="Workflow: rascunho → revisão humana → aprovação → protocolo manual → confirmação."
+        description="Do rascunho ao protocolo."
         actions={
           canCreate ? (
             <ButtonLink href="/app/documentos-juridicos/minutas/nova" variant="primary">

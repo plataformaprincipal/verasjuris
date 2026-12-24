@@ -7,7 +7,7 @@ export default function PrecedentesPage() {
   return (
     <ResearchCatalogPage
       title="Precedentes"
-      description="Precedentes cadastrados com notas de aplicabilidade. A análise de cabimento permanece humana."
+      description="Precedentes salvos, com notas."
       sourceType="precedent"
       href="/app/pesquisa/precedentes"
       emptyTitle="Nenhum precedente no catálogo"

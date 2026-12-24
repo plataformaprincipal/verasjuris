@@ -7,7 +7,7 @@ export default function TemasPage() {
   return (
     <ResearchCatalogPage
       title="Temas"
-      description="Temas repetitivos e correlatos cadastrados. Use ‘Gerar citação’ para formatar a referência com status de verificação."
+      description="Temas repetitivos salvos."
       sourceType="theme"
       href="/app/pesquisa/temas"
       emptyTitle="Nenhum tema no catálogo"

@@ -61,13 +61,10 @@ export default function NovoPrazoPage() {
           { label: "Novo" },
         ]}
       />
-      <PageHeader
-        title="Novo prazo"
-        description="O cálculo gera status sugerido — confirme depois."
-      />
+      <PageHeader title="Novo prazo" description="O prazo calculado precisa da sua confirmação." />
       <Alert tone="info" title="Feriados">
-        Calendário oficial de feriados: NOT_CONFIGURED. Dias úteis excluem sáb/dom; não trate como
-        prazo jurídico definitivo.
+        A conta usa os feriados nacionais. Feriado local e suspensão do tribunal precisam da sua
+        conferência.
       </Alert>
       {error ? <ErrorState title="Erro">{error}</ErrorState> : null}
       <form className="vj-stack" onSubmit={(e) => void onSubmit(e)}>

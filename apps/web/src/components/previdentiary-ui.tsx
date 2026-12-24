@@ -23,6 +23,7 @@ import {
   type PrevidentiaryRequest,
   type SocialSecurityBenefit,
 } from "../lib/previdentiary";
+import { ReadableData } from "./data-view";
 
 export const PREVIDENCIARIO_TABS = [
   { href: "/app/previdenciario", label: "Visão geral" },
@@ -229,12 +230,7 @@ export function CalculationMemoryViewer({
             {parsed.memory.map((step: CalculationMemoryStep) => (
               <li key={`${step.key}-${step.description}`}>
                 <strong>{step.description}</strong>
-                <div className="vj-meta">{step.key}</div>
-                {step.detail ? (
-                  <pre className="vj-prose vj-technical" style={{ whiteSpace: "pre-wrap" }}>
-                    {JSON.stringify(step.detail, null, 2)}
-                  </pre>
-                ) : null}
+                {step.detail ? <ReadableData value={step.detail} /> : null}
               </li>
             ))}
           </ol>
@@ -247,14 +243,12 @@ export function CalculationMemoryViewer({
         </h2>
         <p className="vj-meta">
           <CalcLayerTag layer="RESULTADO" />{" "}
-          {parsed.ruleSetVersion ? `Rule set ${parsed.ruleSetVersion}` : "Rule set não informado"}
+          {parsed.ruleSetVersion ? `Regras de ${parsed.ruleSetVersion}` : ""}
         </p>
         {parsed.result == null ? (
-          <p className="vj-meta">Sem resultado persistido.</p>
+          <p className="vj-meta">Ainda sem resultado.</p>
         ) : (
-          <pre className="vj-prose vj-technical" style={{ whiteSpace: "pre-wrap" }}>
-            {JSON.stringify(parsed.result, null, 2)}
-          </pre>
+          <ReadableData value={parsed.result} />
         )}
       </section>
     </div>

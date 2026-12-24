@@ -41,7 +41,7 @@ export default async function OrganizationPage() {
       <Breadcrumb items={[{ label: "Painel", href: "/app" }, { label: "Organização" }]} />
       <PageHeader
         title="Organização"
-        description="Dados cadastrais do contexto de trabalho. Esta tela não representa um registro na OAB nem um processo."
+        description="Dados do seu espaço de trabalho."
         eyebrow={body.organization.slug}
       />
       {canUpdate ? (

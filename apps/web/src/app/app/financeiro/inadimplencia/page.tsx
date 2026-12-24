@@ -48,10 +48,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Inadimplência" }]}
       />
-      <PageHeader
-        title="Inadimplência"
-        description="Casos de cobrança e estágio de inadimplência."
-      />
+      <PageHeader title="Inadimplência" description="Cobranças em atraso." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

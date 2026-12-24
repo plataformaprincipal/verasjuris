@@ -58,10 +58,7 @@ export default function LogsPage() {
           { label: "Logs" },
         ]}
       />
-      <PageHeader
-        title="Logs de workflow"
-        description="Histórico operacional das execuções — sem payload sensível em claro."
-      />
+      <PageHeader title="Logs de workflow" description="Histórico das execuções." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

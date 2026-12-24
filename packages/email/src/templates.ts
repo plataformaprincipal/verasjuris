@@ -6,6 +6,16 @@ export type EmailTemplateRenderInput = {
   text: string;
   actionUrl?: string;
   preheader?: string;
+  /** Textos fixos já traduzidos; sem eles vale o português. */
+  lang?: string;
+  labels?: { kind: string; action: string; open: string; footer: string };
+};
+
+export const EMAIL_LABELS = {
+  action: "Continuar no VerasJuris",
+  open: "Ou abra:",
+  footer:
+    "Mensagem automática do VerasJuris. Nunca compartilhe códigos nem links de acesso. Em caso de dúvida, entre pelo endereço oficial.",
 };
 
 /**
@@ -13,6 +23,7 @@ export type EmailTemplateRenderInput = {
  * Não incluir documentos sigilosos nem tokens em HTML além do link de ação.
  */
 export function renderTransactionalEmailHtml(input: EmailTemplateRenderInput): string {
+  const labels = input.labels ?? { ...EMAIL_LABELS, kind: kindLabel(input.kind) };
   const preheader = escapeHtml(input.preheader ?? input.subject);
   const bodyParagraphs = escapeHtml(input.text)
     .split(/\n{2,}/)
@@ -25,45 +36,44 @@ export function renderTransactionalEmailHtml(input: EmailTemplateRenderInput): s
     input.actionUrl && isSafeHttpUrl(input.actionUrl)
       ? `<p style="margin:24px 0 8px;">
           <a href="${escapeAttr(input.actionUrl)}"
-             style="display:inline-block;background:#0b3d2e;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">
-            Continuar no VerasJuris
+             style="display:inline-block;background:#0b56f0;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:4px;font-weight:600;">
+            ${escapeHtml(labels.action)}
           </a>
         </p>
         <p style="margin:0 0 16px;font-size:12px;color:#5b6573;word-break:break-all;">
-          Ou abra: ${escapeHtml(input.actionUrl)}
+          ${escapeHtml(labels.open)} ${escapeHtml(input.actionUrl)}
         </p>`
       : "";
 
   return `<!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="${escapeAttr(input.lang ?? "pt-BR")}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(input.subject)}</title>
 </head>
-<body style="margin:0;padding:0;background:#f3f5f7;font-family:Georgia,'Times New Roman',serif;">
+<body style="margin:0;padding:0;background:#f3f5f7;font-family:'Source Sans 3','Segoe UI',Arial,sans-serif;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${preheader}</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f7;padding:24px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border:1px solid #d9dee5;border-radius:12px;overflow:hidden;">
+        <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border:1px solid #d9dee5;border-radius:4px;overflow:hidden;">
           <tr>
-            <td style="background:linear-gradient(135deg,#0b3d2e 0%,#1a5c45 100%);padding:20px 24px;color:#ffffff;">
+            <td style="background:#06295b;padding:20px 24px;color:#ffffff;">
               <div style="font-size:20px;font-weight:700;letter-spacing:0.02em;">VerasJuris</div>
-              <div style="font-size:13px;opacity:0.9;margin-top:4px;">${escapeHtml(kindLabel(input.kind))}</div>
+              <div style="font-size:13px;opacity:0.9;margin-top:4px;">${escapeHtml(labels.kind)}</div>
             </td>
           </tr>
           <tr>
             <td style="padding:28px 24px 8px;">
-              <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#0b3d2e;">${escapeHtml(input.subject)}</h1>
+              <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#06295b;">${escapeHtml(input.subject)}</h1>
               ${bodyParagraphs}
               ${cta}
             </td>
           </tr>
           <tr>
             <td style="padding:8px 24px 24px;font-size:12px;line-height:1.5;color:#5b6573;">
-              Esta é uma mensagem transacional do VerasJuris. Não compartilhe links de verificação ou redefinição.
-              Em caso de dúvida, acesse a plataforma pelo endereço oficial.
+              ${escapeHtml(labels.footer)}
             </td>
           </tr>
         </table>
@@ -74,7 +84,7 @@ export function renderTransactionalEmailHtml(input: EmailTemplateRenderInput): s
 </html>`;
 }
 
-function kindLabel(kind: EmailKind): string {
+export function kindLabel(kind: EmailKind): string {
   switch (kind) {
     case "email_verification":
       return "Confirmação de e-mail";
@@ -91,7 +101,7 @@ function kindLabel(kind: EmailKind): string {
     case "engagement_update":
       return "Atualização de contratação";
     case "juris_work_update":
-      return "JurisOne Work";
+      return "Juris One";
     case "security_alert":
       return "Alerta de segurança";
     case "login_code":

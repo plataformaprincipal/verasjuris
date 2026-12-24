@@ -50,10 +50,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Contas a receber" }]}
       />
-      <PageHeader
-        title="Contas a receber"
-        description="Recebíveis sincronizados a partir de faturas."
-      />
+      <PageHeader title="Contas a receber" description="O que a organização tem a receber." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

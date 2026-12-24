@@ -50,10 +50,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Retenções" }]}
       />
-      <PageHeader
-        title="Retenções"
-        description="Retenções aplicadas nas alocações (tax/reserve/hold)."
-      />
+      <PageHeader title="Retenções" description="Valores retidos." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

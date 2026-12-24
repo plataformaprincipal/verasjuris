@@ -24,6 +24,7 @@ import { AppError } from "@verasjuris/types";
 import { and, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { escapeLike, iso } from "../ai/shared.js";
 import type { RequestMeta } from "../auth/service.js";
+import { attachMedia } from "../media/service.js";
 
 type DbTx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
@@ -169,6 +170,8 @@ async function serializePost(
     legalCategory: row.legalCategory,
     hashtags: row.hashtags,
     linkUrl: row.linkUrl,
+    attachments: row.attachments,
+    mentions: row.mentions,
     likeCount: row.likeCount,
     commentCount: row.commentCount,
     repostCount: row.repostCount,
@@ -289,6 +292,8 @@ export async function patchMySocialProfile(
     whoCanConnect?: string;
     showOrganization?: boolean;
     marketplaceOptIn?: boolean;
+    avatarMediaId?: string | null;
+    coverMediaId?: string | null;
   },
   meta: RequestMeta,
 ) {
@@ -301,6 +306,14 @@ export async function patchMySocialProfile(
   if (input.locationLabel !== undefined) patch.locationLabel = sanitizeText(input.locationLabel);
   if (input.coverImageUrl !== undefined) patch.coverImageUrl = input.coverImageUrl;
   if (input.avatarUrl !== undefined) patch.avatarUrl = input.avatarUrl;
+  for (const [mediaId, column] of [
+    [input.avatarMediaId, "avatarUrl"],
+    [input.coverMediaId, "coverImageUrl"],
+  ] as const) {
+    if (mediaId === undefined) continue;
+    if (mediaId) await attachMedia(db, account.user.id, [mediaId], "social", null, /^image\//);
+    patch[column] = mediaId ? `/api/v1/media/${mediaId}` : null;
+  }
   if (input.profileVisibility !== undefined) patch.profileVisibility = input.profileVisibility;
   if (input.whoCanFollow !== undefined) patch.whoCanFollow = input.whoCanFollow;
   if (input.whoCanMessage !== undefined) patch.whoCanMessage = input.whoCanMessage;
@@ -335,6 +348,8 @@ export async function createPost(
     hashtags?: string;
     linkUrl?: string;
     status?: "published" | "draft";
+    mediaIds?: string[];
+    mentionUserIds?: string[];
   },
   meta: RequestMeta,
   deps?: SocialModuleDeps,
@@ -345,15 +360,24 @@ export async function createPost(
   let status = input.status ?? "published";
   if (visibility === "draft") status = "draft";
   const now = new Date();
+  if (!input.body && !input.mediaIds?.length) {
+    throw new AppError("VALIDATION_ERROR", "Escreva algo ou envie um arquivo.", [
+      { path: "body", message: "A publicação está vazia." },
+    ]);
+  }
+  const attachments = await attachMedia(db, account.user.id, input.mediaIds ?? [], "social", null);
+  const mentions = await mentionable(db, account.user.id, input.mentionUserIds ?? [], input.body);
   const [row] = await db
     .insert(socialPosts)
     .values({
+      attachments,
+      mentions,
       authorUserId: account.user.id,
       body: sanitizeText(input.body),
       visibility,
       status,
       legalCategory: input.legalCategory ? sanitizeText(input.legalCategory) : null,
-      hashtags: input.hashtags ? sanitizeText(input.hashtags) : null,
+      hashtags: hashtagsOf(input.body, input.hashtags),
       linkUrl: input.linkUrl || null,
       publishedAt: status === "published" ? now : null,
       createdAt: now,
@@ -369,7 +393,42 @@ export async function createPost(
     requestId: meta.requestId,
     ip: meta.ip,
   });
+  if (status === "published" && visibility === "public") {
+    for (const person of mentions) {
+      await notify(db, {
+        userId: person.userId,
+        actorUserId: account.user.id,
+        type: "mention",
+        postId: row!.id,
+        body: `${account.user.displayName} citou você em uma publicação.`,
+      });
+    }
+  }
   return { post: await serializePost(db, row!, account.user.id) };
+}
+
+/** Marcadores (#assunto) saem do próprio texto, em minúsculas. */
+function hashtagsOf(body: string, extra?: string): string | null {
+  const found = [...`${body} ${extra ?? ""}`.matchAll(/#([\p{L}\p{N}_]{2,50})/gu)].map((match) =>
+    match[1]!.toLowerCase(),
+  );
+  return found.length ? [...new Set(found)].slice(0, 20).join(" ") : null;
+}
+
+/** Só cita quem tem perfil na rede, não bloqueou a pessoa e aparece no texto com @. */
+async function mentionable(db: AppDatabase, me: string, ids: string[], body: string) {
+  if (!ids.length) return [];
+  const [rows, blocked] = await Promise.all([
+    db
+      .select({ userId: profiles.userId, name: profiles.displayName })
+      .from(profiles)
+      .innerJoin(socialProfiles, eq(socialProfiles.userId, profiles.userId))
+      .where(
+        and(inArray(profiles.userId, ids), sql`${socialProfiles.profileVisibility} <> 'private'`),
+      ),
+    viewerBlockSet(db, me),
+  ]);
+  return rows.filter((row) => !blocked.has(row.userId) && body.includes(`@${row.name}`));
 }
 
 export async function updatePost(
@@ -392,7 +451,11 @@ export async function updatePost(
   }
   const now = new Date();
   const patch: Partial<typeof socialPosts.$inferInsert> = { updatedAt: now };
-  if (input.body !== undefined) patch.body = sanitizeText(input.body);
+  if (input.body !== undefined) {
+    patch.body = sanitizeText(input.body);
+    patch.hashtags = hashtagsOf(input.body);
+    patch.mentions = existing.mentions.filter((item) => input.body!.includes(`@${item.name}`));
+  }
   if (input.visibility !== undefined) patch.visibility = input.visibility;
   if (input.legalCategory !== undefined) {
     patch.legalCategory = input.legalCategory ? sanitizeText(input.legalCategory) : null;
@@ -465,6 +528,9 @@ export async function getFeed(
     legalCategory?: string;
     cursor?: string;
     limit?: number;
+    q?: string;
+    hashtag?: string;
+    authorUserId?: string;
   },
 ) {
   const mode = query.mode ?? "recent";
@@ -484,8 +550,26 @@ export async function getFeed(
     // visibility filter applied after join via bookmarks
   } else if (mode === "following") {
     // authors filtered below
+  } else if (query.authorUserId && query.authorUserId === viewerId) {
+    // No próprio perfil a pessoa vê tudo que publicou.
+  } else if (
+    query.authorUserId &&
+    viewerId &&
+    (await areConnected(db, viewerId, query.authorUserId))
+  ) {
+    filters.push(inArray(socialPosts.visibility, ["public", "connections"]));
   } else {
     filters.push(eq(socialPosts.visibility, "public"));
+  }
+  if (query.authorUserId) {
+    // O perfil mostra o que a pessoa escreveu e o que republicou.
+    filters.push(
+      sql`(${socialPosts.authorUserId} = ${query.authorUserId} or ${socialPosts.visibility} = 'public' and exists (select 1 from ${socialReposts} r where r.post_id = ${socialPosts.id} and r.user_id = ${query.authorUserId}))`,
+    );
+  }
+  if (query.q) filters.push(ilike(socialPosts.body, `%${escapeLike(query.q)}%`));
+  if (query.hashtag) {
+    filters.push(sql`${query.hashtag} = any(string_to_array(${socialPosts.hashtags}, ' '))`);
   }
 
   if (query.legalCategory) {
@@ -538,8 +622,18 @@ export async function getFeed(
       .where(
         and(
           ...filters,
-          inArray(socialPosts.authorUserId, followingIds),
-          or(eq(socialPosts.visibility, "public"), eq(socialPosts.visibility, "connections")),
+          or(
+            inArray(socialPosts.authorUserId, followingIds),
+            sql`exists (select 1 from ${socialReposts} r join ${socialFollows} f on f.following_user_id = r.user_id where r.post_id = ${socialPosts.id} and f.follower_user_id = ${viewerId})`,
+          ),
+          // Seguir não basta para ver publicação restrita: precisa haver conexão aceita.
+          or(
+            eq(socialPosts.visibility, "public"),
+            and(
+              eq(socialPosts.visibility, "connections"),
+              sql`exists (select 1 from social_connections c where c.status = 'accepted' and ((c.requester_user_id = ${viewerId} and c.addressee_user_id = ${socialPosts.authorUserId}) or (c.addressee_user_id = ${viewerId} and c.requester_user_id = ${socialPosts.authorUserId})))`,
+            ),
+          ),
         ),
       )
       .orderBy(desc(socialPosts.publishedAt))
@@ -1081,6 +1175,16 @@ export async function unblockUser(
   return { blocked: false };
 }
 
+export async function listBlocked(db: AppDatabase, account: SessionAccount) {
+  const rows = await db.query.socialBlocks.findMany({
+    where: eq(socialBlocks.blockerUserId, account.user.id),
+    limit: 200,
+  });
+  return {
+    items: await Promise.all(rows.map((row) => publicAuthorProjection(db, row.blockedUserId))),
+  };
+}
+
 export async function reportPost(
   db: AppDatabase,
   account: SessionAccount,
@@ -1426,7 +1530,16 @@ export async function listConnections(db: AppDatabase, account: SessionAccount) 
     )
     .orderBy(desc(socialConnections.updatedAt))
     .limit(200);
-  return { items: rows.map(serializeConnection) };
+  const items = [];
+  for (const row of rows) {
+    const incoming = row.addresseeUserId === account.user.id;
+    items.push({
+      ...serializeConnection(row),
+      incoming,
+      user: await publicAuthorProjection(db, incoming ? row.requesterUserId : row.addresseeUserId),
+    });
+  }
+  return { items };
 }
 
 export async function listFollowers(
@@ -1434,6 +1547,8 @@ export async function listFollowers(
   account: SessionAccount | null,
   userId: string,
 ) {
+  // Só quem pode ver o perfil vê a lista.
+  await getPublicProfile(db, account, userId);
   const rows = await db
     .select()
     .from(socialFollows)
@@ -1455,6 +1570,7 @@ export async function listFollowing(
   account: SessionAccount | null,
   userId: string,
 ) {
+  await getPublicProfile(db, account, userId);
   const rows = await db
     .select()
     .from(socialFollows)
@@ -1487,7 +1603,11 @@ export async function searchPeople(
 ) {
   const limit = query.limit ?? 20;
   const offset = query.offset ?? 0;
-  const filters: SQL[] = [];
+  const blocked = await viewerBlockSet(db, account.user.id);
+  const filters: SQL[] = [
+    sql`${socialProfiles.profileVisibility} <> 'private'`,
+    sql`${profiles.userId} <> ${account.user.id}`,
+  ];
   if (query.q) {
     filters.push(ilike(profiles.displayName, `%${escapeLike(query.q)}%`));
   }
@@ -1497,14 +1617,15 @@ export async function searchPeople(
       displayName: profiles.displayName,
     })
     .from(profiles)
-    .where(filters.length ? and(...filters) : undefined)
+    .innerJoin(socialProfiles, eq(socialProfiles.userId, profiles.userId))
+    .where(and(...filters))
     .orderBy(profiles.displayName)
     .limit(limit)
     .offset(offset);
 
   const items = [];
   for (const row of rows) {
-    if (row.userId === account.user.id) continue;
+    if (blocked.has(row.userId)) continue;
     items.push(await publicAuthorProjection(db, row.userId));
   }
   return { items };
@@ -1625,8 +1746,13 @@ export async function getPublicProfile(
   const identity = await db.query.profiles.findFirst({ where: eq(profiles.userId, userId) });
   if (!identity) throw new AppError("NOT_FOUND", "Não encontramos este perfil.");
 
-  const social = await ensureSocialProfile(db, userId);
   const viewerId = account?.user.id ?? null;
+  // Quem nunca usou a rede não tem perfil público: o cadastro da pessoa não vira página.
+  const social =
+    viewerId === userId
+      ? await ensureSocialProfile(db, userId)
+      : await db.query.socialProfiles.findFirst({ where: eq(socialProfiles.userId, userId) });
+  if (!social) throw new AppError("NOT_FOUND", "Não encontramos este perfil.");
 
   if (social.profileVisibility === "private" && viewerId !== userId) {
     throw new AppError("NOT_FOUND", "Não encontramos este perfil.");
@@ -1647,7 +1773,30 @@ export async function getPublicProfile(
   const author = await publicAuthorProjection(db, userId);
   let following = false;
   let connected = false;
+  let connection: { id: string; status: string; incoming: boolean } | null = null;
   if (viewerId && viewerId !== userId) {
+    const link = await db.query.socialConnections.findFirst({
+      where: and(
+        inArray(socialConnections.status, ["pending", "accepted"]),
+        or(
+          and(
+            eq(socialConnections.requesterUserId, viewerId),
+            eq(socialConnections.addresseeUserId, userId),
+          ),
+          and(
+            eq(socialConnections.requesterUserId, userId),
+            eq(socialConnections.addresseeUserId, viewerId),
+          ),
+        ),
+      ),
+    });
+    if (link) {
+      connection = {
+        id: link.id,
+        status: link.status,
+        incoming: link.addresseeUserId === viewerId,
+      };
+    }
     const follow = await db.query.socialFollows.findFirst({
       where: and(
         eq(socialFollows.followerUserId, viewerId),
@@ -1675,6 +1824,8 @@ export async function getPublicProfile(
     author,
     following,
     connected,
+    connection,
+    mine: viewerId === userId,
     counts: {
       followers: followersCount?.value ?? 0,
       following: followingCount?.value ?? 0,

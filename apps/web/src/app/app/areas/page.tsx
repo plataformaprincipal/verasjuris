@@ -58,10 +58,7 @@ export default function AreasJuridicasHubPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Áreas jurídicas"
-        description="Dezesseis áreas em um hub — acesse ferramentas filtradas sem poluir a navegação lateral."
-      />
+      <PageHeader title="Áreas jurídicas" description="Ferramentas por área do direito." />
       {loading || !org.ready ? <LoadingState label="Carregando áreas" /> : null}
       {error ? <ErrorState title="Erro">{error}</ErrorState> : null}
       {!loading && modules.length === 0 ? (

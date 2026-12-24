@@ -47,7 +47,7 @@ export default function HonorariosPage() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Honorários" }]}
       />
-      <PageHeader title="Honorários" description="Acordos de honorários advocatícios." />
+      <PageHeader title="Honorários" description="Acordos de honorários." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

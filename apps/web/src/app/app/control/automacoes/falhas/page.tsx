@@ -56,10 +56,7 @@ export default function FalhasPage() {
           { label: "Falhas" },
         ]}
       />
-      <PageHeader
-        title="Falhas"
-        description="Runs com falha, timeout ou cancelamento — políticas ON FAILURE por ação."
-      />
+      <PageHeader title="Falhas" description="Execuções que falharam ou foram canceladas." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

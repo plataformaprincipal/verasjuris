@@ -442,6 +442,61 @@ function Rules({
             onChange={(e) => setForm({ ...form, refundPolicy: e.target.value })}
           />
         </FormField>
+        <FormField
+          id="m-policy"
+          label="Condições do marketplace"
+          hint="O cliente lê e aceita antes de pagar um pedido."
+        >
+          <Textarea
+            id="m-policy"
+            rows={8}
+            required
+            minLength={20}
+            maxLength={6000}
+            value={form.marketplacePolicy}
+            onChange={(e) => setForm({ ...form, marketplacePolicy: e.target.value })}
+          />
+        </FormField>
+        <label className="vj-check">
+          <input
+            type="checkbox"
+            checked={form.partnerCommissionEnabled}
+            onChange={(e) => setForm({ ...form, partnerCommissionEnabled: e.target.checked })}
+          />
+          Cobrar comissão dos profissionais
+        </label>
+        {form.partnerCommissionEnabled ? (
+          <>
+            <Alert tone="warning" title="Antes de ligar, valide com um advogado">
+              O Estatuto da OAB (art. 34, III e IV) proíbe agenciar causas com participação nos
+              honorários.
+            </Alert>
+            <FormField id="commission" label="Comissão em %">
+              <Input
+                id="commission"
+                type="number"
+                min={0}
+                max={50}
+                step={0.5}
+                value={form.partnerCommissionBps / 100}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    partnerCommissionBps: Math.round(Number(e.target.value) * 100),
+                  })
+                }
+              />
+            </FormField>
+          </>
+        ) : null}
+        <label className="vj-check">
+          <input
+            type="checkbox"
+            checked={form.showLegalPrices}
+            onChange={(e) => setForm({ ...form, showLegalPrices: e.target.checked })}
+          />
+          Mostrar preço de serviço de advocacia na vitrine (a OAB restringe, Provimento 205/2021)
+        </label>
         <div className="vj-form-actions">
           <Button type="submit" loading={state.busy}>
             Salvar regras

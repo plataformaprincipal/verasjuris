@@ -94,7 +94,7 @@ export default function AdvogadoOnlineDisponibilidadePage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader title="Disponibilidade" description="Janelas semanais para match e consultas." />
+      <PageHeader title="Disponibilidade" description="Horários em que você atende." />
       <SectionTabs
         label="Seções"
         items={ADVOGADO_ONLINE_TABS}

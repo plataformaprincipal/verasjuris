@@ -86,7 +86,7 @@ export default function TributarioCasosPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Casos tributários"
-        description="Contribuinte, esfera e obrigações — cadastro manual quando provedor não configurado."
+        description="Contribuinte, tributo e obrigações."
         actions={
           canCreate ? (
             <ButtonLink href="/app/tributario/casos/novo" variant="primary">

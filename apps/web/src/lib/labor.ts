@@ -212,7 +212,7 @@ export const CALCULATION_REVIEW_DISCLAIMER =
   "Cálculo aguarda revisão humana. Use como apoio — a decisão é sempre de uma pessoa habilitada.";
 
 export const LABOR_PROVIDER_NOT_CONFIGURED_MESSAGE =
-  "Provedor trabalhista (eSocial/FGTS/tribunal/ponto) não está configurado neste ambiente. Cadastro e cálculo manuais continuam disponíveis.";
+  "A busca automática no eSocial e no FGTS não está ligada. Cadastre e calcule à mão.";
 
 export const LABOR_CASE_STATUS_LABELS: Record<string, string> = {
   draft: "Rascunho",

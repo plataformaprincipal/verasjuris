@@ -90,7 +90,7 @@ export default function TrabalhistaDashboardPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Trabalhista"
-        description="Contratos, jornada, FGTS estimado, pedidos e cálculos com memória. Sem saldo oficial de FGTS inventado."
+        description="Contratos, jornada, pedidos e cálculos. O FGTS é estimado."
         actions={
           canCreate ? (
             <ButtonLink href="/app/trabalhista/casos/novo" variant="primary">

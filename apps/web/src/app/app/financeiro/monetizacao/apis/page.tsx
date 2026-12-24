@@ -57,7 +57,7 @@ export default function Page() {
           { label: "APIs" },
         ]}
       />
-      <PageHeader title="APIs" description="Clientes de API e uso faturável." />
+      <PageHeader title="APIs" description="Quem usa a API e quanto." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

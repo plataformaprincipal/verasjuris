@@ -46,10 +46,7 @@ export default function Page() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Caixa" }]} />
-      <PageHeader
-        title="Caixa"
-        description="Posição de caixa ACTUAL derivada do ledger CASH_CLEARING."
-      />
+      <PageHeader title="Caixa" description="Dinheiro em caixa, pelos lançamentos." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

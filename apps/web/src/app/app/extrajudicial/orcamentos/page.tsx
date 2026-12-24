@@ -11,7 +11,7 @@ export default function Page() {
     <>
       <PageHeader
         title="Orçamentos"
-        description="Orçamentos (estimativa manual ≠ emolumento oficial)."
+        description="Valores estimados. O oficial é a tabela do cartório."
       />
       <EmptyState title="Sem itens">Nenhum registro ainda neste recorte.</EmptyState>
     </>

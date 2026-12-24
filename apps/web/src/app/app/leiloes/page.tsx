@@ -142,7 +142,7 @@ export default function LeiloesPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Leilões"
-        description="Acompanhamento profissional de leilões e lotes de interesse da organização. Cadastro manual disponível; sincronização externa depende de provedor configurado."
+        description="Leilões e lotes que a equipe acompanha."
         actions={
           <div className="vj-inline-actions">
             {canManage ? (

@@ -561,6 +561,23 @@ export async function reviewPartner(
           eq(lawyerProfiles.oabUf, row.oabState),
         ),
       );
+    // Quem pediu para vender no marketplace começa a aparecer junto com a aprovação.
+    await ctx.db
+      .update(lawyerProfiles)
+      .set({ marketplaceStatus: "active", updatedAt: new Date() })
+      .where(
+        and(
+          eq(lawyerProfiles.userId, userId),
+          eq(lawyerProfiles.oabVerificationStatus, "verified"),
+          eq(lawyerProfiles.marketplaceStatus, "pending"),
+        ),
+      );
+  }
+  if (input.action === "suspend") {
+    await ctx.db
+      .update(lawyerProfiles)
+      .set({ marketplaceStatus: "suspended", updatedAt: new Date() })
+      .where(eq(lawyerProfiles.userId, userId));
   }
   await notify(
     ctx.db,

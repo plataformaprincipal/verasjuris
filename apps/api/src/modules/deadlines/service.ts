@@ -88,7 +88,6 @@ function serializeDeadline(
     createdByMembershipId: row.createdByMembershipId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    holidayCalendar: "NOT_CONFIGURED" as const,
     microcopy:
       row.status === "confirmed"
         ? "Prazo confirmado por conferência humana."
@@ -230,7 +229,6 @@ export async function listDeadlines(
   return {
     deadlines: rows.map((r) => serializeDeadline(r)),
     total: totalRow[0]?.value ?? 0,
-    holidayCalendar: "NOT_CONFIGURED" as const,
   };
 }
 
@@ -313,9 +311,6 @@ export async function createDeadline(
     calculatedDueAt = calc.calculatedDueAt;
     status = calc.status === "pending_confirmation" ? "pending_confirmation" : "suggested";
     calculationNotes = calc.notes;
-    if (deps.holidays.status === "NOT_CONFIGURED" && ruleType === "business_days") {
-      calculationNotes = `${calc.notes} [holidayCalendar=NOT_CONFIGURED]`;
-    }
   }
 
   return db.transaction(async (tx) => {
@@ -1047,6 +1042,5 @@ export async function countDeadlinesOverview(
     suggested: byStatus.suggested ?? 0,
     pendingConfirmation: byStatus.pending_confirmation ?? 0,
     confirmed: byStatus.confirmed ?? 0,
-    holidayCalendar: "NOT_CONFIGURED" as const,
   };
 }

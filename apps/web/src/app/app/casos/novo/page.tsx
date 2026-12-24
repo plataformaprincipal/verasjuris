@@ -165,10 +165,7 @@ export default function NovoCasoPage() {
           { label: "Novo caso" },
         ]}
       />
-      <PageHeader
-        title="Novo caso"
-        description="Cadastro manual da unidade jurídica de trabalho. Informe o cliente, o contexto da demanda e o responsável."
-      />
+      <PageHeader title="Novo caso" description="Informe o cliente, o assunto e o responsável." />
       {error ? (
         <p role="alert" className="vj-field-error">
           {error}

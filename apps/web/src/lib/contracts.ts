@@ -162,7 +162,7 @@ export type ContractTimelineItem = {
 };
 
 export const SIGNATURE_PROVIDER_NOT_CONFIGURED_MESSAGE =
-  "Provedor de assinatura eletrônica não está configurado (NOT_CONFIGURED). Registre assinaturas manuais com documento de evidência.";
+  "Nenhum serviço de assinatura conectado. Você pode registrar uma assinatura feita fora, com o comprovante.";
 
 export const CONTRACT_STATUS_LABELS: Record<string, string> = {
   draft: "Rascunho",

@@ -1,5 +1,6 @@
 "use client";
 
+import { Globe } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -13,7 +14,6 @@ import {
   DEFAULT_LOCALE,
   LOCALE_LABELS,
   LOCALE_META,
-  LOCALE_SHORT_LABELS,
   LOCALE_STORAGE_KEY,
   SUPPORTED_LOCALES,
   browserPreferredLocale,
@@ -30,6 +30,12 @@ type LocaleContextValue = {
   t: (key: string, fallback?: string, params?: Record<string, string | number>) => string;
   labels: typeof LOCALE_LABELS;
   supported: readonly Locale[];
+};
+
+const LOCALE_NAMES: Record<Locale, string> = {
+  "pt-BR": "Português",
+  "en-US": "English",
+  "es-ES": "Español",
 };
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -150,39 +156,20 @@ export function useLocale(): LocaleContextValue {
   return ctx;
 }
 
-export function LanguageSwitcher({
-  className,
-  compact = false,
-}: {
-  className?: string;
-  /** Exibe códigos curtos (PT/EN/ES) — adequado ao cabeçalho. */
-  compact?: boolean;
-}) {
-  const { locale, setLocale, labels, supported, t } = useLocale();
+/** Um único seletor para o site inteiro: cabeçalho, rodapé, conta e página de idiomas. */
+export function LanguageSwitcher({ className }: { className?: string }) {
+  const { locale, setLocale, supported } = useLocale();
   return (
-    <fieldset className={className ?? "vj-language-switcher"}>
-      <legend className="vj-visually-hidden" id="vj-language-switcher-label">
-        {t("nav.language")}
-      </legend>
-      <div className="vj-language-switcher-options">
-        {supported.map((code) => {
-          const active = code === locale;
-          return (
-            <button
-              key={code}
-              type="button"
-              className="vj-language-option"
-              data-active={active ? "true" : "false"}
-              aria-pressed={active}
-              aria-label={labels[code]}
-              title={labels[code]}
-              onClick={() => void setLocale(code)}
-            >
-              {compact ? LOCALE_SHORT_LABELS[code] : labels[code]}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
+    <label className={`vj-language ${className ?? ""}`.trim()} translate="no">
+      <Globe size={18} aria-hidden="true" />
+      <span className="vj-visually-hidden">Idioma, language, idioma</span>
+      <select value={locale} onChange={(event) => void setLocale(event.target.value as Locale)}>
+        {supported.map((code) => (
+          <option key={code} value={code} lang={code}>
+            {LOCALE_NAMES[code]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

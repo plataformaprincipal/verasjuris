@@ -103,10 +103,7 @@ export default function NovaMinutaPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Nova minuta"
-        description="Gere a partir de um modelo (sem IA) ou inicie em branco. Revisão e protocolo são etapas humanas posteriores."
-      />
+      <PageHeader title="Nova minuta" description="Use um modelo ou comece em branco." />
       <SectionTabs
         label="Seções de documentos jurídicos"
         items={DOCUMENTOS_JURIDICOS_TABS}

@@ -51,10 +51,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Beneficiários" }]}
       />
-      <PageHeader
-        title="Beneficiários"
-        description="Payables por beneficiário — payable antes do repasse."
-      />
+      <PageHeader title="Beneficiários" description="Quem tem a receber." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

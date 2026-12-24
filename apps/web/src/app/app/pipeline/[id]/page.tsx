@@ -440,7 +440,7 @@ export default function PipelineDetailPage() {
       />
       <PageHeader
         title={opportunity.title}
-        description="Registro da jornada comercial e jurídica. Informações registradas não constituem parecer."
+        description="Histórico da oportunidade."
         actions={
           canManage && !isTerminal ? (
             <div className="vj-inline-actions">

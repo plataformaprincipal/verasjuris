@@ -77,7 +77,7 @@ export default function WorkflowBuilderPage() {
       />
       <PageHeader
         title={workflow?.name ?? "Builder de workflow"}
-        description="QUANDO / SE / ENTÃO / APROVAÇÃO / EM FALHA — DSL segura, ações registradas."
+        description="Quando algo acontece, o que o sistema faz."
       />
       <SectionTabs
         label="Control"

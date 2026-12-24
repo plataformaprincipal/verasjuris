@@ -11,7 +11,7 @@ export default function Page() {
     <>
       <PageHeader
         title="Nova solicitação extrajudicial"
-        description="Solicitação de serviço de cartório/extrajudicial."
+        description="Peça um serviço de cartório."
       />
       <EmptyState title="Sem itens">Nenhum registro ainda neste recorte.</EmptyState>
     </>

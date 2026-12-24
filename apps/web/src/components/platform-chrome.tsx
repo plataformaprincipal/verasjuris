@@ -9,6 +9,7 @@ import { OfflineBanner } from "./offline-banner";
 import { PwaRegister } from "./pwa-register";
 import { SessionLocaleBootstrap } from "./session-locale-bootstrap";
 import { SkipLinks } from "./skip-links";
+import { UiTranslator } from "./ui-translator";
 import { VerasJurisAssistant } from "./verasjuris-assistant";
 import { VLibrasWidget } from "./vlibras-widget";
 
@@ -29,6 +30,7 @@ export function PlatformChrome({
     <LocaleProvider userLocale={userLocale} orgLocale={orgLocale}>
       <LiveAnnouncerProvider>
         <SessionLocaleBootstrap />
+        <UiTranslator />
         <SkipLinks includeSearch={includeSearchSkip} />
         <OfflineBanner />
         {children}

@@ -61,10 +61,7 @@ export default function WhiteLabelPage() {
           { label: "White-label" },
         ]}
       />
-      <PageHeader
-        title="White-label"
-        description="Somente branding. Não altera segurança nem auditoria."
-      />
+      <PageHeader title="White-label" description="Logo e cores próprias." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

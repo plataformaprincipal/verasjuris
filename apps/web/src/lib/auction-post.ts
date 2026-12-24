@@ -259,7 +259,7 @@ export const AUCTION_REGULARIZATION_STATUS_LABELS: Record<string, string> = {
 };
 
 export const LIVE_BID_NOT_CONFIGURED_MESSAGE =
-  "Lance eletrônico não está disponível neste ambiente. Use o registro manual de lance.";
+  "O lance é dado no site do leiloeiro. Registre aqui o que foi feito.";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T | AiApiFailure> {
   let response: Response;

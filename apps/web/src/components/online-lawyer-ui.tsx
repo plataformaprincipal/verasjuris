@@ -67,15 +67,8 @@ export function OnlineLawyerProvidersBanner({
   if (notConfigured.length === 0) return null;
   return (
     <Alert tone="warning" title="Advogado Online">
-      {ONLINE_LAWYER_NOT_CONFIGURED_MESSAGE}
-      <ul className="vj-stack" style={{ marginTop: "0.5rem" }}>
-        {notConfigured.map((p) => (
-          <li key={p.key}>
-            {p.label}: NOT_CONFIGURED ({(status[p.key] as ProviderHealth)?.status ?? "desconhecido"}
-            )
-          </li>
-        ))}
-      </ul>
+      {ONLINE_LAWYER_NOT_CONFIGURED_MESSAGE} Falta ligar:{" "}
+      {notConfigured.map((item) => item.label.toLowerCase()).join(", ")}.
     </Alert>
   );
 }
@@ -287,8 +280,7 @@ export function VideoNotConfiguredNotice({
   if (!videoProvider || !isProviderNotConfigured(videoProvider)) return null;
   return (
     <Alert tone="warning" title="Vídeo">
-      A sala de vídeo não está configurada. Não exibimos botão de entrar na chamada enquanto o
-      provedor estiver NOT_CONFIGURED.
+      A chamada de vídeo ainda não está ligada aqui. Combine o link com a outra pessoa.
     </Alert>
   );
 }

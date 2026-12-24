@@ -11,7 +11,7 @@ export default function Page() {
     <>
       <PageHeader
         title="Nova diligência"
-        description="Wizard de demanda: tipo, localidade, prazo e orçamento."
+        description="Diga o que precisa, onde, até quando e por quanto."
       />
       <EmptyState title="Sem itens">Nenhum registro ainda neste recorte.</EmptyState>
     </>

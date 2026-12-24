@@ -60,10 +60,7 @@ export default function Page() {
           { label: "Contratos" },
         ]}
       />
-      <PageHeader
-        title="Contratos de fornecedores"
-        description="Contratos vinculados a vendors (via CLM)."
-      />
+      <PageHeader title="Contratos de fornecedores" description="Contratos com fornecedores." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

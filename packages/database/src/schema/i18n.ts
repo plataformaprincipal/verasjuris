@@ -7,6 +7,7 @@ import {
   index,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -61,3 +62,17 @@ export const contentTranslationsRelations = relations(contentTranslations, ({ on
     references: [organizations.id],
   }),
 }));
+
+/** Tradução dos textos da interface. Só entra texto que está no código, nunca dado de usuário. */
+export const uiTranslations = pgTable(
+  "ui_translations",
+  {
+    locale: text("locale").notNull(),
+    sourceHash: text("source_hash").notNull(),
+    source: text("source").notNull(),
+    text: text("text").notNull(),
+    reviewed: boolean("reviewed").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.locale, table.sourceHash] })],
+);

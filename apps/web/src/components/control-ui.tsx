@@ -51,6 +51,7 @@ import {
   type WorkflowTemplate,
 } from "../lib/workflows";
 import { NoPermission, SectionTabs } from "./ai-ui";
+import { ReadableData } from "./data-view";
 
 export { NoPermission, SectionTabs };
 
@@ -107,38 +108,38 @@ export const CONTROL_HUB_CARDS = [
   {
     href: "/app/control/automacoes",
     title: "Automações",
-    description: "Workflows WHEN/IF/THEN com aprovação.",
+    description: "Regras que criam tarefas e avisos.",
     permission: "read" as ControlAction,
     workflow: true,
   },
   {
     href: "/app/control/seguranca",
     title: "Segurança",
-    description: "MFA, sessões, alertas e pentest.",
+    description: "Acessos, sessões e alertas.",
     platform: "security" as const,
   },
   {
     href: "/app/control/privacidade",
     title: "Privacidade",
-    description: "LGPD, DSR, inventário e DPO.",
+    description: "LGPD e pedidos de titulares.",
     platform: "privacy" as const,
   },
   {
     href: "/app/control/operacao",
     title: "Operação",
-    description: "Health, jobs, filas e SLOs.",
+    description: "Situação dos serviços.",
     platform: "operation" as const,
   },
   {
     href: "/app/control/integracoes",
     title: "Integrações",
-    description: "Providers externos (NOT_CONFIGURED honesto).",
+    description: "Serviços conectados.",
     platform: "integrations" as const,
   },
 ] as const;
 
 export const CONTROL_APP_TABS = [
-  { href: "/app/control", label: "Hub", permission: "read" as ControlAction },
+  { href: "/app/control", label: "Visão geral", permission: "read" as ControlAction },
   { href: "/app/control/diretoria", label: "Diretoria", permission: "read" as ControlAction },
   { href: "/app/control/rh", label: "RH", permission: "hr.read" as ControlAction },
   {
@@ -698,7 +699,7 @@ export function GenericRecordsTable({
           ) {
             return String(value);
           }
-          return JSON.stringify(value);
+          return <ReadableData value={value} />;
         },
       }))}
     />

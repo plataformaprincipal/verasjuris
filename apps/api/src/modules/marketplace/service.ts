@@ -29,17 +29,22 @@ import {
 } from "@verasjuris/database";
 import type { MemoryRateLimiter } from "@verasjuris/security";
 import { AppError } from "@verasjuris/types";
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { authorize, escapeLike, iso } from "../ai/shared.js";
 import type { RequestMeta } from "../auth/service.js";
 import { requireDocumentInOrg } from "../documents/service.js";
 import { MarketplaceRankingService, type ProfessionalSearchFilters } from "./ranking.js";
+import { payerDocument, syncEarning } from "../partner-money/service.js";
+import { commercialSettings } from "../platform-admin/settings.js";
+import { attachServiceMedia, deliverDigitalProduct } from "./catalog.js";
 
 type DbTx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
 export type MarketplaceModuleDeps = {
   paymentProvider: PaymentProvider;
   rateLimiter: MemoryRateLimiter;
+  /** As vendas do marketplace seguem a mesma abertura do financeiro da plataforma. */
+  assertSalesOpen?: () => Promise<void>;
 };
 
 const ranker = new MarketplaceRankingService();
@@ -63,7 +68,13 @@ const OPEN_DISPUTE_STATUSES = [
   "mediation",
 ] as const;
 
-const DEFAULT_CATEGORIES: Array<{ key: string; name: string; description: string }> = [
+const DEFAULT_CATEGORIES: Array<{
+  key: string;
+  name: string;
+  description: string;
+  /** Não é serviço de advocacia: pode ter preço na vitrine e cupom. */
+  open?: boolean;
+}> = [
   {
     key: "parecer",
     name: "Parecer jurídico",
@@ -88,6 +99,36 @@ const DEFAULT_CATEGORIES: Array<{ key: string; name: string; description: string
     key: "due_diligence",
     name: "Due diligence",
     description: "Análise documental e riscos.",
+  },
+  {
+    key: "modelos_digitais",
+    name: "Modelos e planilhas",
+    description: "Arquivos prontos para baixar e adaptar.",
+    open: true,
+  },
+  {
+    key: "cursos_materiais",
+    name: "Cursos e materiais de estudo",
+    description: "Apostilas, aulas e guias.",
+    open: true,
+  },
+  {
+    key: "traducao",
+    name: "Tradução",
+    description: "Tradução de documentos, juramentada ou não.",
+    open: true,
+  },
+  {
+    key: "pericia_calculos",
+    name: "Perícia e cálculos",
+    description: "Laudos, cálculos e assistência técnica.",
+    open: true,
+  },
+  {
+    key: "despachante",
+    name: "Despachante e certidões",
+    description: "Busca de certidões e serviços em cartórios e órgãos.",
+    open: true,
   },
 ];
 
@@ -181,6 +222,7 @@ function serializeCategory(row: typeof marketplaceServiceCategories.$inferSelect
     legalSubareaId: row.legalSubareaId,
     sortOrder: row.sortOrder,
     active: row.active,
+    regulated: row.regulated,
     isSystem: row.isSystem,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
@@ -200,6 +242,12 @@ function serializeService(row: typeof professionalServices.$inferSelect) {
     minPriceCents: row.minPriceCents,
     maxPriceCents: row.maxPriceCents,
     estimatedDuration: row.estimatedDuration,
+    kind: row.kind,
+    city: row.city,
+    state: row.state,
+    imageMediaId: row.imageMediaId,
+    hasFile: row.fileMediaId !== null,
+    hiddenReason: row.hiddenReason,
     active: row.active,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
@@ -354,27 +402,42 @@ function publicProfessionalProjection(profile: typeof lawyerProfiles.$inferSelec
 }
 
 export async function ensureMarketplaceCategories(db: AppDatabase) {
-  const existing = await db.query.marketplaceServiceCategories.findMany({ limit: 1 });
-  if (existing.length > 0) return existing.map(serializeCategory);
-  const rows = await db
+  const read = () =>
+    db.query.marketplaceServiceCategories.findMany({
+      orderBy: asc(marketplaceServiceCategories.sortOrder),
+    });
+  const existing = await read();
+  const known = new Set(existing.map((row) => row.key));
+  const missing = DEFAULT_CATEGORIES.filter((item) => !known.has(item.key));
+  if (!missing.length) return existing.map(serializeCategory);
+  await db
     .insert(marketplaceServiceCategories)
     .values(
-      DEFAULT_CATEGORIES.map((c, i) => ({
-        key: c.key,
-        name: c.name,
-        description: c.description,
-        sortOrder: i,
+      missing.map((item) => ({
+        key: item.key,
+        name: item.name,
+        description: item.description,
+        sortOrder: DEFAULT_CATEGORIES.indexOf(item),
+        regulated: !item.open,
         isSystem: true,
         active: true,
       })),
     )
-    .onConflictDoNothing()
-    .returning();
-  if (rows.length > 0) return rows.map(serializeCategory);
-  const all = await db.query.marketplaceServiceCategories.findMany({
-    orderBy: asc(marketplaceServiceCategories.sortOrder),
+    .onConflictDoNothing();
+  return (await read()).map(serializeCategory);
+}
+
+/** Produto digital não pode se passar por serviço de advocacia com preço na vitrine. */
+async function assertProductCategory(db: AppDatabase, kind: string, categoryId: string) {
+  if (kind !== "product") return;
+  const category = await db.query.marketplaceServiceCategories.findFirst({
+    where: eq(marketplaceServiceCategories.id, categoryId),
   });
-  return all.map(serializeCategory);
+  if (!category || category.regulated) {
+    throw new AppError("VALIDATION_ERROR", "Escolha uma área de produtos digitais.", [
+      { path: "categoryId", message: "Esta área é só para serviço de advocacia." },
+    ]);
+  }
 }
 
 export async function listMarketplaceCategories(db: AppDatabase) {
@@ -408,8 +471,15 @@ export async function patchMarketplaceLawyerProfile(
   authorize(account, organizationId, (access) =>
     policyMarketplaceRequest(access, "marketplace.service.manage"),
   );
-  await assertLawyerProfile(db, account.user.id);
   const now = new Date();
+  const current = await assertLawyerProfile(db, account.user.id);
+  if (input.marketplaceStatus === "active" && current.marketplaceStatus !== "active") {
+    if (current.marketplaceStatus === "suspended") {
+      throw new AppError("AUTHORIZATION_ERROR", "Seu perfil foi suspenso. Fale com o atendimento.");
+    }
+    // Só vende quem teve a OAB conferida pela administração.
+    if (current.oabVerificationStatus !== "verified") input.marketplaceStatus = "pending";
+  }
   const patch = Object.fromEntries(
     Object.entries(input).filter(([, v]) => v !== undefined),
   ) as Partial<typeof lawyerProfiles.$inferInsert>;
@@ -445,6 +515,11 @@ export async function createProfessionalService(
     minPriceCents?: number | null;
     maxPriceCents?: number | null;
     estimatedDuration?: string;
+    kind?: string;
+    city?: string | null;
+    state?: string | null;
+    imageMediaId?: string | null;
+    fileMediaId?: string | null;
     active: boolean;
   },
   meta: RequestMeta,
@@ -461,7 +536,13 @@ export async function createProfessionalService(
       "Ative seu perfil no marketplace (status active) antes de publicar serviços.",
     );
   }
-  const [row] = await db
+  if (input.kind === "product" && !input.fileMediaId) {
+    throw new AppError("VALIDATION_ERROR", "Envie o arquivo que será entregue ao comprador.", [
+      { path: "fileMediaId", message: "Obrigatório para produto digital." },
+    ]);
+  }
+  await assertProductCategory(db, input.kind ?? "service", input.categoryId);
+  const [created] = await db
     .insert(professionalServices)
     .values({
       professionalProfileId: account.user.id,
@@ -474,9 +555,20 @@ export async function createProfessionalService(
       minPriceCents: input.minPriceCents ?? null,
       maxPriceCents: input.maxPriceCents ?? null,
       estimatedDuration: input.estimatedDuration ?? null,
+      kind: input.kind ?? "service",
+      city: input.city ?? null,
+      state: input.state ?? null,
       active,
     })
     .returning();
+  const media = await attachServiceMedia(db, account.user.id, created!.id, input);
+  const [row] = Object.keys(media).length
+    ? await db
+        .update(professionalServices)
+        .set(media)
+        .where(eq(professionalServices.id, created!.id))
+        .returning()
+    : [created];
   await recordAudit(db, {
     actorUserId: account.user.id,
     organizationId,
@@ -505,6 +597,11 @@ export async function updateProfessionalService(
     minPriceCents: number | null;
     maxPriceCents: number | null;
     estimatedDuration: string;
+    kind: string;
+    city: string | null;
+    state: string | null;
+    imageMediaId: string | null;
+    fileMediaId: string | null;
     active: boolean;
   }>,
   meta: RequestMeta,
@@ -521,12 +618,20 @@ export async function updateProfessionalService(
   });
   if (!existing) throw new AppError("NOT_FOUND", "Serviço não encontrado.");
   assertNonNegativePrices(input);
+  if (input.kind || input.categoryId) {
+    await assertProductCategory(
+      db,
+      input.kind ?? existing.kind,
+      input.categoryId ?? existing.categoryId,
+    );
+  }
   let active = input.active ?? existing.active;
   if (active && !marketplaceProfileActive(profile)) active = false;
   const [row] = await db
     .update(professionalServices)
     .set({
       ...input,
+      ...(await attachServiceMedia(db, account.user.id, serviceId, input)),
       title: input.title ? sanitizeText(input.title) : undefined,
       description:
         input.description !== undefined
@@ -1486,6 +1591,10 @@ export async function getMarketplaceDispute(
   if (!dispute) throw new AppError("NOT_FOUND", "Disputa não encontrada.");
   if (dispute.engagementId) {
     await requireEngagementInOrg(db, organizationId, dispute.engagementId);
+    // Quem abriu a disputa não decide a própria disputa.
+    if (dispute.openedByUserId === account.user.id) {
+      throw new AppError("AUTHORIZATION_ERROR", "A disputa é decidida pela administração.");
+    }
   } else if (dispute.sourceType === "marketplace") {
     throw new AppError("NOT_FOUND", "Disputa não encontrada.");
   }
@@ -1599,7 +1708,7 @@ export async function initiateMarketplaceProviderPayment(
   account: SessionAccount,
   organizationId: string,
   engagementId: string,
-  input: { paymentMethod?: "pix" | "boleto" | "credit_card" },
+  input: { paymentMethod?: "pix" | "boleto" | "credit_card"; payerDocument?: string },
   deps: MarketplaceModuleDeps,
   meta: RequestMeta,
 ) {
@@ -1678,6 +1787,8 @@ export async function initiateMarketplaceProviderPayment(
     };
   }
 
+  await deps.assertSalesOpen?.();
+  const document = await payerDocument(db, account.user.id, organizationId, input.payerDocument);
   const paymentMethod = input.paymentMethod ?? "pix";
   const providerResult = await deps.paymentProvider.createPaymentIntent({
     amountCents: proposal.amountCents,
@@ -1694,6 +1805,7 @@ export async function initiateMarketplaceProviderPayment(
       requestId: engagement.requestId,
       customerName: account.user.displayName ?? account.user.email,
       customerEmail: account.user.email,
+      customerCpfCnpj: document,
     },
   });
   if (providerResult.status === "not_configured" || !providerResult.externalIntentId) {
@@ -1840,6 +1952,15 @@ export async function activateMarketplaceEngagementOnPayment(
     after: { paymentIntentId: input.paymentIntentId, status: "active" },
   });
 
+  await db.insert(marketplaceEngagementEvents).values({
+    engagementId: engagement.id,
+    organizationId: input.organizationId,
+    eventType: "paid",
+    fromStatus: "pending_payment",
+    toStatus: "active",
+  });
+  await deliverDigitalProduct(db, engagement.id);
+  await syncEarning(db, engagement.id);
   return { activated: true };
 }
 
@@ -1943,6 +2064,11 @@ export type MarketplaceCatalogFilters = {
   pricingModel?: (typeof professionalServices.$inferSelect)["pricingModel"];
   minPriceCents?: number;
   maxPriceCents?: number;
+  kind?: "service" | "product";
+  state?: string;
+  city?: string;
+  minRating?: number;
+  favorites?: "1";
   sort?: "relevance" | "price_asc" | "price_desc" | "newest" | "rating";
   limit: number;
   offset: number;
@@ -1994,7 +2120,28 @@ export async function searchMarketplaceCatalog(
     eq(lawyerProfiles.marketplaceEnabled, true),
     eq(lawyerProfiles.marketplaceStatus, "active"),
     eq(marketplaceServiceCategories.active, true),
+    isNull(professionalServices.hiddenReason),
   ];
+  if (filters.kind) conditions.push(eq(professionalServices.kind, filters.kind));
+  if (filters.state) conditions.push(eq(professionalServices.state, filters.state));
+  if (filters.city) {
+    conditions.push(sql`${professionalServices.city} ilike ${`%${escapeLike(filters.city)}%`}`);
+  }
+  if (filters.minRating) conditions.push(sql`${ratingExpr} >= ${filters.minRating}`);
+  if (filters.favorites && account) {
+    conditions.push(
+      sql`exists (select 1 from marketplace_favorites f where f.service_id = ${professionalServices.id} and f.user_id = ${account.user.id})`,
+    );
+  }
+  const showLegalPrices = (await commercialSettings(db)).showLegalPrices;
+  const hiddenPrice = (regulated: boolean) => regulated && !showLegalPrices;
+  // Filtrar por preço não pode revelar o que a vitrine esconde.
+  if (
+    !showLegalPrices &&
+    (filters.minPriceCents !== undefined || filters.maxPriceCents !== undefined)
+  ) {
+    conditions.push(eq(marketplaceServiceCategories.regulated, false));
+  }
   const q = filters.q?.trim();
   let qPattern: string | null = null;
   if (q) {
@@ -2021,6 +2168,9 @@ export async function searchMarketplaceCatalog(
 
   const sort = filters.sort ?? "relevance";
   const orderBy: SQL[] = [];
+  if (!showLegalPrices && sort.startsWith("price")) {
+    orderBy.push(asc(marketplaceServiceCategories.regulated));
+  }
   if (sort === "price_asc") orderBy.push(sql`${priceExpr} asc nulls last`);
   else if (sort === "price_desc") orderBy.push(sql`${priceExpr} desc nulls last`);
   else if (sort === "newest") orderBy.push(desc(professionalServices.createdAt));
@@ -2051,6 +2201,7 @@ export async function searchMarketplaceCatalog(
       service: professionalServices,
       categoryName: marketplaceServiceCategories.name,
       categoryKey: marketplaceServiceCategories.key,
+      regulated: marketplaceServiceCategories.regulated,
       professionalUserId: lawyerProfiles.userId,
       professionalName: lawyerProfiles.professionalName,
       headline: lawyerProfiles.marketplaceHeadline,
@@ -2078,6 +2229,15 @@ export async function searchMarketplaceCatalog(
   return {
     items: rows.map((r) => ({
       ...serializeService(r.service),
+      ...(hiddenPrice(r.regulated)
+        ? {
+            priceHidden: true,
+            basePriceCents: null,
+            minPriceCents: null,
+            maxPriceCents: null,
+            pricingModel: "quote_required" as const,
+          }
+        : { priceHidden: false }),
       category: { id: r.service.categoryId, key: r.categoryKey, name: r.categoryName },
       professional: {
         userId: r.professionalUserId,

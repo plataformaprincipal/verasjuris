@@ -38,7 +38,6 @@ export default function AgendaPage() {
   const [view, setView] = useState<"day" | "week" | "month" | "list">("week");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [syncNote, setSyncNote] = useState("NOT_CONFIGURED");
   const [title, setTitle] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
@@ -79,7 +78,6 @@ export default function AgendaPage() {
         return;
       }
       setEvents(data.events);
-      setSyncNote(data.externalSync);
       setLoading(false);
     },
     [range.from, range.to],
@@ -137,13 +135,7 @@ export default function AgendaPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Painel", href: "/app" }, { label: "Agenda" }]} />
-      <PageHeader
-        title="Agenda"
-        description="Compromissos internos. Fuso IANA (padrão America/Sao_Paulo)."
-      />
-      <Alert tone="info" title="Sincronização externa">
-        Google Calendar / Outlook: {syncNote}. Não há sincronização fake nesta versão.
-      </Alert>
+      <PageHeader title="Agenda" description="Compromissos da equipe." />
       <FormField id="view" label="Visualização">
         <Select id="view" value={view} onChange={(e) => setView(e.target.value as typeof view)}>
           <option value="day">Dia</option>

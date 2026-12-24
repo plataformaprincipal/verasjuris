@@ -1,12 +1,5 @@
-import type { Metadata } from "next";
-import { AiPublicPage } from "../../components/ai-public-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Inteligência artificial jurídica",
-  description:
-    "Recursos de inteligência artificial do VerasJuris: finalidade, limites e necessidade de revisão humana.",
-};
-
-export default function InteligenciaArtificialPage() {
-  return <AiPublicPage />;
+export default function Page() {
+  redirect("/ferramentas?categoria=inteligencia_artificial");
 }

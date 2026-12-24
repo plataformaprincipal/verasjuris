@@ -55,7 +55,7 @@ export default function Page() {
       />
       <PageHeader
         title="Agenda de repasses"
-        description="Frequências e mínimos por beneficiário."
+        description="Quando e quanto repassar a cada pessoa."
       />
       <SectionTabs
         label="Seções"

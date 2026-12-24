@@ -60,10 +60,7 @@ export default function Page() {
           { label: "Documentos" },
         ]}
       />
-      <PageHeader
-        title="Documentos de RH"
-        description="Documentos vinculados a colaboradores (via Documents)."
-      />
+      <PageHeader title="Documentos de RH" description="Documentos dos colaboradores." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

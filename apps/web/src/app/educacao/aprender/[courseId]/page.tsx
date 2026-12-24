@@ -31,6 +31,18 @@ import {
 } from "../../../../lib/education";
 import { useOrgContext } from "../../../../lib/use-org-context";
 
+/** Pega o texto da resposta, onde quer que ele venha. */
+function aiText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (!value || typeof value !== "object") return "";
+  const record = value as Record<string, unknown>;
+  for (const key of ["text", "answer", "content", "output", "reply", "message", "result"]) {
+    const text = aiText(record[key]);
+    if (text) return text;
+  }
+  return "";
+}
+
 export default function CoursePlayerPage() {
   const { courseId } = useParams<{ courseId: string }>();
   const org = useOrgContext();
@@ -219,7 +231,7 @@ export default function CoursePlayerPage() {
                         block.mediaStatus === "NOT_CONFIGURED" ||
                         block.mediaProviderKey === "not_configured" ? (
                           <Alert tone="warning" title="Mídia indisponível">
-                            Provedor de mídia NOT_CONFIGURED.
+                            Este vídeo ainda não pode ser visto aqui.
                           </Alert>
                         ) : block.externalMediaRef ? (
                           <p className="vj-meta">Referência de mídia: {block.externalMediaRef}</p>
@@ -274,7 +286,7 @@ export default function CoursePlayerPage() {
                   }).then((res) => {
                     setAiBusy(false);
                     if (isApiFailure(res)) setAiReply(educationErrorMessage(res));
-                    else setAiReply(JSON.stringify(res, null, 2));
+                    else setAiReply(aiText(res));
                   });
                 }}
               >

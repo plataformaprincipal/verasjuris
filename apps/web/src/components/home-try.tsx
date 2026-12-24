@@ -40,7 +40,7 @@ export function HomeTry() {
     document.getElementById(`teste-${next.key}`)?.focus();
   };
   return (
-    <div className="vj-card vj-try">
+    <div id="teste" className="vj-card vj-try">
       <div className="vj-try-tabs" role="tablist" aria-label="Testes grátis">
         {TABS.map((item) => (
           <button

@@ -2,7 +2,16 @@
  * Acessibilidade universal — preferências por usuário (WCAG 2.2 AA+).
  */
 import { relations } from "drizzle-orm";
-import { boolean, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { users } from "./identity.js";
 
 const timestamps = {
@@ -60,6 +69,8 @@ export const accessibilityPreferences = pgTable(
       .notNull()
       .default("comfortable"),
     activeProfile: text("active_profile"),
+    /** Tema, espaço entre letras e destaques: opções visuais sem coluna própria. */
+    extras: jsonb("extras").$type<Record<string, string | boolean>>().notNull().default({}),
     ...timestamps,
   },
   (table) => [uniqueIndex("accessibility_preferences_user_unique").on(table.userId)],

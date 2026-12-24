@@ -102,10 +102,7 @@ export default function NewLeadPage() {
           { label: "Novo lead" },
         ]}
       />
-      <PageHeader
-        title="Novo lead"
-        description="Registro progressivo. Escolha o tipo de pessoa e preencha apenas os campos necessários."
-      />
+      <PageHeader title="Novo lead" description="Preencha só o que já souber." />
       {error ? (
         <p role="alert" className="vj-field-error">
           {error}

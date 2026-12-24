@@ -51,10 +51,7 @@ export default function MonetizacaoPage() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Monetização" }]}
       />
-      <PageHeader
-        title="Monetização"
-        description="MRR/ARR com fórmula documentada. Créditos de IA são comerciais — distintos de tokens."
-      />
+      <PageHeader title="Monetização" description="Receita recorrente e produtos." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

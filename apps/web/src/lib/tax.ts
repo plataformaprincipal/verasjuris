@@ -172,7 +172,7 @@ export type TaxTimelineItem = {
 };
 
 export const TAX_PROVIDER_NOT_CONFIGURED_MESSAGE =
-  "Provedor tributário (federal/estadual/municipal/dívida ativa/declarações) não está configurado neste ambiente. Cadastro e cálculos manuais continuam disponíveis.";
+  "A busca automática nos fiscos não está ligada. Cadastre e calcule à mão.";
 
 export const CALCULATION_REVIEW_DISCLAIMER =
   "Cálculo aguarda revisão humana. Use como apoio — a decisão é sempre de uma pessoa habilitada.";

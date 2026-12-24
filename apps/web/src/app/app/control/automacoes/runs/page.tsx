@@ -56,10 +56,7 @@ export default function RunsPage() {
           { label: "Execuções" },
         ]}
       />
-      <PageHeader
-        title="Execuções"
-        description="Runs idempotentes — dry-run não aplica efeitos colaterais."
-      />
+      <PageHeader title="Execuções" description="Execuções das regras." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

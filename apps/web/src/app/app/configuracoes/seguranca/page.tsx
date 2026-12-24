@@ -71,7 +71,7 @@ export default function SecuritySettingsPage() {
       />
       <PageHeader
         title="Segurança da conta"
-        description="MFA, passkeys, dispositivos e sessões. Recovery codes nunca em plaintext."
+        description="Verificação em duas etapas, aparelhos e sessões."
       />
       {loading ? <LoadingState label="Carregando segurança…" /> : null}
       {error ? <ErrorState title="Erro">{error}</ErrorState> : null}

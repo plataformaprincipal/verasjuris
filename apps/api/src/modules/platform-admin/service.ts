@@ -5,14 +5,21 @@ import type { AIGateway } from "@verasjuris/ai";
 import type { AppDatabase } from "@verasjuris/database";
 import type { EmailProvider } from "@verasjuris/email";
 import {
-  aiUsage,
   aiCreditWallets,
+  aiUsage,
+  chatThreads,
+  commerceOrders,
+  commerceSubscriptions,
+  marketplaceEngagements,
   organizations,
+  payments,
   platformAdminInvites,
   platformStaff,
   professionalProfiles,
   profiles,
+  refunds,
   sessions,
+  socialReports,
   users,
 } from "@verasjuris/database";
 import { generateOpaqueToken, hashOpaqueToken, hashPassword } from "@verasjuris/security";
@@ -390,6 +397,56 @@ export async function getPlatformDashboard(deps: PlatformAdminDeps, account: Ses
     aiSpendMonthMicros = null;
   }
 
+  const [[paid], [returned], [subs], [pending], [tickets], [reports], [orders], [disputed]] =
+    await Promise.all([
+      deps.db
+        .select({
+          total: sql<string>`coalesce(sum(coalesce((${payments.metadata} ->> 'netCents')::bigint, ${payments.amountCents})), 0)::text`,
+        })
+        .from(payments)
+        .where(
+          and(
+            eq(payments.providerKey, "asaas"),
+            inArray(payments.status, ["confirmed", "partially_refunded", "refunded"]),
+            gte(payments.confirmedAt, monthStart),
+          ),
+        ),
+      deps.db
+        .select({ total: sql<string>`coalesce(sum(${refunds.amountCents}), 0)::text` })
+        .from(refunds)
+        .where(
+          and(
+            eq(refunds.providerKey, "asaas"),
+            inArray(refunds.status, ["confirmed", "processing"]),
+            gte(refunds.createdAt, monthStart),
+          ),
+        ),
+      deps.db
+        .select({ n: count() })
+        .from(commerceSubscriptions)
+        .where(eq(commerceSubscriptions.status, "active")),
+      deps.db
+        .select({ n: count() })
+        .from(commerceOrders)
+        .where(eq(commerceOrders.status, "pending_payment")),
+      deps.db
+        .select({ n: count() })
+        .from(chatThreads)
+        .where(and(eq(chatThreads.kind, "support"), eq(chatThreads.status, "waiting_team"))),
+      deps.db
+        .select({ n: count() })
+        .from(socialReports)
+        .where(inArray(socialReports.status, ["open", "under_review"])),
+      deps.db
+        .select({ n: count() })
+        .from(marketplaceEngagements)
+        .where(inArray(marketplaceEngagements.status, ["active", "delivered", "waiting_provider"])),
+      deps.db
+        .select({ n: count() })
+        .from(marketplaceEngagements)
+        .where(eq(marketplaceEngagements.status, "disputed")),
+    ]);
+
   return {
     period: {
       dayStart: iso(dayStart),
@@ -406,19 +463,15 @@ export async function getPlatformDashboard(deps: PlatformAdminDeps, account: Ses
       platformStaffActive: Number(staffActive[0]?.n ?? 0),
       workCreditsBalanceTotal: Number(creditRows[0]?.balance ?? 0),
       aiEstimatedSpendMonthMicros: aiSpendMonthMicros,
-      /** Campos financeiros de PSP: só quando houver dados reais — sem inventar receita. */
-      subscriptions: null as number | null,
-      confirmedRevenueCents: null as number | null,
-      pendingPayments: null as number | null,
-      cancellations: null as number | null,
-      refunds: null as number | null,
-      supportTicketsOpen: null as number | null,
-      socialReportsOpen: null as number | null,
+      subscriptions: Number(subs?.n ?? 0),
+      netRevenueMonthCents: Number(paid?.total ?? 0) - Number(returned?.total ?? 0),
+      refundsMonthCents: Number(returned?.total ?? 0),
+      pendingPayments: Number(pending?.n ?? 0),
+      supportTicketsOpen: Number(tickets?.n ?? 0),
+      socialReportsOpen: Number(reports?.n ?? 0),
+      marketplaceOrdersOpen: Number(orders?.n ?? 0),
+      marketplaceDisputesOpen: Number(disputed?.n ?? 0),
     },
-    notes: [
-      "Indicadores financeiros de PSP aparecem quando houver registros confirmados no banco.",
-      "Não confundir faturamento, receita recebida, saldo disponível e lucro.",
-    ],
   };
 }
 

@@ -127,7 +127,7 @@ export default function NovaOportunidadePage() {
       />
       <PageHeader
         title="Nova oportunidade"
-        description="Registre uma oportunidade a partir de um lead qualificado ou informe os dados manualmente."
+        description="Use um interessado já cadastrado ou preencha na hora."
       />
       {error ? (
         <Alert tone="error" title="Não foi possível concluir">

@@ -78,6 +78,7 @@ export type AccessibilityApiPreferences = {
   captionsPreferred?: boolean;
   signLanguagePreferred?: boolean;
   reducedTransparency?: boolean;
+  extras?: Partial<AccessibilityLocalExtras>;
 };
 
 /** Campos locais que a API ainda não persiste — preservados no merge. */
@@ -120,129 +121,6 @@ export const DEFAULT_A11Y: AccessibilityPreferences = {
   reduceDistractions: false,
   simplifiedUi: false,
 };
-
-export type QuickProfileId =
-  | "screen_reader"
-  | "low_vision"
-  | "color_blind"
-  | "reduced_mobility"
-  | "keyboard"
-  | "autism"
-  | "dyslexia"
-  | "adhd"
-  | "reduced_motion"
-  | "high_contrast"
-  | "simplified";
-
-export const QUICK_PROFILES: Array<{
-  id: QuickProfileId;
-  labelKey: string;
-  patch: Partial<AccessibilityPreferences>;
-}> = [
-  {
-    id: "screen_reader",
-    labelKey: "a11y.profile.screen_reader",
-    patch: {
-      screenReaderOptimized: true,
-      focusEnhancement: true,
-      activeProfile: "screen_reader",
-    },
-  },
-  {
-    id: "low_vision",
-    labelKey: "a11y.profile.low_vision",
-    patch: {
-      fontScale: "150",
-      contrastMode: "high",
-      largeControls: true,
-      focusEnhancement: true,
-      interfaceDensity: "spacious",
-      uiZoom: "125",
-      activeProfile: "low_vision",
-    },
-  },
-  {
-    id: "color_blind",
-    labelKey: "a11y.profile.color_blind",
-    patch: { colorVisionMode: "deuteranopia", activeProfile: "color_blind" },
-  },
-  {
-    id: "reduced_mobility",
-    labelKey: "a11y.profile.reduced_mobility",
-    patch: {
-      largeControls: true,
-      keyboardOnly: true,
-      focusEnhancement: true,
-      interfaceDensity: "spacious",
-      activeProfile: "reduced_mobility",
-    },
-  },
-  {
-    id: "keyboard",
-    labelKey: "a11y.profile.keyboard",
-    patch: {
-      keyboardOnly: true,
-      focusEnhancement: true,
-      activeProfile: "keyboard",
-    },
-  },
-  {
-    id: "autism",
-    labelKey: "a11y.profile.autism",
-    patch: {
-      cognitiveSupportMode: true,
-      reducedMotion: true,
-      simplifiedLanguage: true,
-      reduceDistractions: true,
-      simplifiedUi: true,
-      activeProfile: "autism",
-    },
-  },
-  {
-    id: "dyslexia",
-    labelKey: "a11y.profile.dyslexia",
-    patch: {
-      dyslexiaFriendlyMode: true,
-      lineSpacing: "relaxed",
-      letterSpacing: "wide",
-      readingGuide: true,
-      fontScale: "120",
-      activeProfile: "dyslexia",
-    },
-  },
-  {
-    id: "adhd",
-    labelKey: "a11y.profile.adhd",
-    patch: {
-      cognitiveSupportMode: true,
-      reducedMotion: true,
-      readingGuide: true,
-      reduceDistractions: true,
-      activeProfile: "adhd",
-    },
-  },
-  {
-    id: "reduced_motion",
-    labelKey: "a11y.profile.reduced_motion",
-    patch: { reducedMotion: true, activeProfile: "reduced_motion" },
-  },
-  {
-    id: "high_contrast",
-    labelKey: "a11y.profile.high_contrast",
-    patch: { contrastMode: "high", activeProfile: "high_contrast" },
-  },
-  {
-    id: "simplified",
-    labelKey: "a11y.profile.simplified",
-    patch: {
-      simplifiedLanguage: true,
-      cognitiveSupportMode: true,
-      simplifiedUi: true,
-      reduceDistractions: true,
-      activeProfile: "simplified",
-    },
-  },
-];
 
 const STORAGE_KEY = "vj.accessibility.preferences";
 export const A11Y_CHANGE_EVENT = "vj:accessibility-change";
@@ -383,7 +261,8 @@ export function toApiPatch(patch: Partial<AccessibilityPreferences>): Record<str
   if (patch.reducedTransparency !== undefined) {
     body.reducedTransparency = patch.reducedTransparency;
   }
-  // Local-only fields intentionally omitted from API body.
+  const { underlineLinks, highlightInteractive, letterSpacing, colorTheme } = patch;
+  body.extras = { underlineLinks, highlightInteractive, letterSpacing, colorTheme };
   return body;
 }
 
@@ -457,11 +336,16 @@ export async function fetchAccessibilityPreferences(): Promise<
   AccessibilityPreferences | AiApiFailure
 > {
   const local = loadLocalAccessibility();
-  const res = await request<{ preferences: AccessibilityApiPreferences }>(
+  const res = await request<{ saved?: boolean; preferences: AccessibilityApiPreferences }>(
     "/api/v1/me/accessibility-preferences",
   );
   if (isApiFailure(res)) return res;
-  return fromApiPreferences(res.preferences, pickLocalExtras(local));
+  // Conta sem preferências salvas: leva para ela o que a pessoa já escolheu neste aparelho.
+  if (res.saved === false) return updateAccessibilityPreferences(local);
+  return fromApiPreferences(res.preferences, {
+    ...pickLocalExtras(local),
+    ...res.preferences.extras,
+  });
 }
 
 export async function updateAccessibilityPreferences(
@@ -484,9 +368,4 @@ export async function updateAccessibilityPreferences(
     return nextLocal;
   }
   return fromApiPreferences(res.preferences, pickLocalExtras(nextLocal));
-}
-
-/** Documentação: gráficos devem oferecer tabela alternativa (padrão control-ui). */
-export function chartTableAlternativeHint(): string {
-  return "Todo gráfico deve expor descrição textual e tabela de dados equivalente (não depender só de cor).";
 }

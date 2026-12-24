@@ -31,6 +31,7 @@ export * from "./communication.js";
 export * from "./online-lawyer.js";
 export * from "./marketplace.js";
 export * from "./social.js";
+export * from "./inbox.js";
 export * from "./juris-work.js";
 export * from "./juris-credits.js";
 export * from "./platform-admin.js";
@@ -1172,7 +1173,20 @@ import {
   enterpriseSlasRelations,
 } from "./enterprise.js";
 import { accessibilityPreferences, accessibilityPreferencesRelations } from "./accessibility.js";
-import { contentTranslations, contentTranslationsRelations } from "./i18n.js";
+import {
+  mediaFiles,
+  chatThreads,
+  chatParticipants,
+  chatMessages,
+  partnerPayouts,
+  partnerEarnings,
+  partnerPayoutAccounts,
+  marketplaceCoupons,
+  marketplaceFavorites,
+  socialStories,
+  socialStoryViews,
+} from "./inbox.js";
+import { contentTranslations, uiTranslations, contentTranslationsRelations } from "./i18n.js";
 import {
   assistantConversations,
   assistantProjects,
@@ -2226,7 +2240,19 @@ export const schema = {
   accessibilityPreferences,
   accessibilityPreferencesRelations,
   contentTranslations,
+  uiTranslations,
   contentTranslationsRelations,
+  mediaFiles,
+  chatThreads,
+  chatParticipants,
+  chatMessages,
+  partnerPayouts,
+  partnerEarnings,
+  partnerPayoutAccounts,
+  marketplaceCoupons,
+  marketplaceFavorites,
+  socialStories,
+  socialStoryViews,
   assistantConversations,
   assistantProjects,
   assistantMemories,

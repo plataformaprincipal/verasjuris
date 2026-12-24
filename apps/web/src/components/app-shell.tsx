@@ -3,7 +3,7 @@
 import { CSRF_HEADER } from "@verasjuris/security/constants";
 import { Menu } from "@verasjuris/ui";
 import {
-  ArrowLeft,
+  Bell,
   BookOpen,
   BrainCircuit,
   Briefcase,
@@ -12,6 +12,7 @@ import {
   CheckSquare,
   ClipboardList,
   Columns3,
+  Compass,
   ContactRound,
   Gavel,
   Handshake,
@@ -46,67 +47,68 @@ import {
   BadgeCheck,
   ListChecks,
   Search,
+  Wrench,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { PLATFORM_HOME_HREF, shouldShowBackToPlatform } from "../lib/platform-nav";
 import type { Membership } from "../lib/types";
-import { roleLabel } from "../lib/types";
 import { LanguageSwitcher, useLocale } from "./locale-provider";
-import { PublicMainNav } from "./public-main-nav";
+import { TopBell } from "./notices";
 
-type NavItem = {
-  href: string;
-  label: string;
-  icon:
-    | "painel"
-    | "conta"
-    | "organizacao"
-    | "participantes"
-    | "auditoria"
-    | "crm"
-    | "leads"
-    | "clientes"
-    | "contatos"
-    | "tags"
-    | "atendimentos"
-    | "pipeline"
-    | "casos"
-    | "documentos"
-    | "tarefas"
-    | "agenda"
-    | "prazos"
-    | "intimacoes"
-    | "inpi"
-    | "procedimentos"
-    | "integracoes"
-    | "conexoes"
-    | "assinar"
-    | "assistido"
-    | "assinatura"
-    | "consultas"
-    | "parceiro"
-    | "ia"
-    | "configuracoes-ia"
-    | "oportunidades"
-    | "pesquisa"
-    | "leiloes"
-    | "documentos-juridicos"
-    | "comparador"
-    | "previdenciario"
-    | "trabalhista"
-    | "tributario"
-    | "areas"
-    | "contratos"
-    | "comunicacao"
-    | "advogado-online"
-    | "marketplace"
-    | "educacao"
-    | "financeiro"
-    | "control"
-    | "perfis";
-};
+export type NavIcon =
+  | "painel"
+  | "conta"
+  | "organizacao"
+  | "participantes"
+  | "auditoria"
+  | "crm"
+  | "leads"
+  | "clientes"
+  | "contatos"
+  | "tags"
+  | "atendimentos"
+  | "pipeline"
+  | "casos"
+  | "documentos"
+  | "tarefas"
+  | "agenda"
+  | "prazos"
+  | "intimacoes"
+  | "inpi"
+  | "procedimentos"
+  | "integracoes"
+  | "conexoes"
+  | "assinar"
+  | "assistido"
+  | "assinatura"
+  | "consultas"
+  | "parceiro"
+  | "ia"
+  | "configuracoes-ia"
+  | "oportunidades"
+  | "pesquisa"
+  | "leiloes"
+  | "documentos-juridicos"
+  | "comparador"
+  | "previdenciario"
+  | "trabalhista"
+  | "tributario"
+  | "areas"
+  | "contratos"
+  | "comunicacao"
+  | "advogado-online"
+  | "marketplace"
+  | "educacao"
+  | "financeiro"
+  | "control"
+  | "perfis"
+  | "avisos"
+  | "rede"
+  | "seguranca"
+  | "ferramentas";
+type NavItem = { href: string; label: string; icon: NavIcon };
+export type NavGroup = { label: string; items: NavItem[] };
 
 const icons = {
   painel: LayoutDashboard,
@@ -137,6 +139,10 @@ const icons = {
   contatos: ContactRound,
   tags: Tags,
   perfis: UserRound,
+  avisos: Bell,
+  rede: Compass,
+  seguranca: Shield,
+  ferramentas: Wrench,
   ia: BrainCircuit,
   "configuracoes-ia": SlidersHorizontal,
   oportunidades: Landmark,
@@ -157,27 +163,41 @@ const icons = {
   control: Gauge,
 };
 
-function NavLinks({ items, pathname }: { items: NavItem[]; pathname: string }) {
+const isCurrent = (href: string, pathname: string) =>
+  href === "/app" || href === "/app/crm"
+    ? pathname === href
+    : pathname === href || pathname.startsWith(`${href}/`);
+
+function NavLinks({ groups, pathname }: { groups: NavGroup[]; pathname: string }) {
   const { t } = useLocale();
+  const link = (item: NavItem) => {
+    const Icon = icons[item.icon];
+    return (
+      <a
+        key={item.href}
+        href={item.href}
+        aria-current={isCurrent(item.href, pathname) ? "page" : undefined}
+      >
+        <Icon size={20} aria-hidden="true" />
+        <span>{item.label}</span>
+      </a>
+    );
+  };
   return (
-    <nav className="vj-nav" id="navegacao" aria-label={t("nav.areas", "Áreas")}>
-      {items.map((item) => {
-        const Icon = icons[item.icon];
-        const current =
-          item.href === "/app" || item.href === "/app/crm"
-            ? pathname === item.href
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
-        const label = t(`nav.${item.icon}`, item.label);
-        return (
-          <a key={item.href} href={item.href} aria-current={current ? "page" : undefined}>
-            <Icon size={20} aria-hidden="true" />
-            <span>{label}</span>
-            {current ? (
-              <span className="vj-visually-hidden">{t("nav.currentPage", ", página atual")}</span>
-            ) : null}
-          </a>
-        );
-      })}
+    <nav className="vj-nav" aria-label={t("nav.areas", "Áreas")}>
+      {groups.map((group) =>
+        group.label ? (
+          <details
+            key={group.label}
+            open={group.items.some((item) => isCurrent(item.href, pathname)) || undefined}
+          >
+            <summary>{group.label}</summary>
+            {group.items.map(link)}
+          </details>
+        ) : (
+          group.items.map(link)
+        ),
+      )}
     </nav>
   );
 }
@@ -188,7 +208,8 @@ export function AppShell({
   email,
   organization,
   organizations,
-  items,
+  groups,
+  admin,
   children,
 }: {
   brand: ReactNode;
@@ -196,7 +217,9 @@ export function AppShell({
   email: string;
   organization: Membership | null;
   organizations: Membership[];
-  items: NavItem[];
+  groups: NavGroup[];
+  /** Equipe do VerasJuris com o acesso confirmado. */
+  admin: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -224,19 +247,13 @@ export function AppShell({
     window.location.assign("/");
   }
 
-  const showBack = shouldShowBackToPlatform(pathname);
-
   return (
     <div className="vj-shell">
       <aside className="vj-sidebar vj-sidebar-desktop">
         <a href="/app" className="vj-brand-text vj-brand-text-inverse">
           {brand}
         </a>
-        <a href={PLATFORM_HOME_HREF} className="vj-button vj-button-secondary vj-back-platform">
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t("nav.backToPlatform", "Voltar à plataforma")}
-        </a>
-        <NavLinks items={items} pathname={pathname} />
+        <NavLinks groups={groups} pathname={pathname} />
       </aside>
       <div className="vj-main">
         <header className="vj-topbar">
@@ -251,15 +268,6 @@ export function AppShell({
               <MenuIcon size={20} aria-hidden="true" />
               {t("nav.menu", "Menu")}
             </button>
-            {showBack ? (
-              <a
-                href={PLATFORM_HOME_HREF}
-                className="vj-button vj-button-secondary vj-back-platform-top"
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                {t("nav.backToPlatform", "Voltar à plataforma")}
-              </a>
-            ) : null}
             {organization ? (
               organizations.length > 1 ? (
                 <label className="vj-meta">
@@ -288,55 +296,38 @@ export function AppShell({
             )}
           </div>
           <div className="vj-header-actions">
-            <LanguageSwitcher compact />
+            <TopBell />
+            <span className="vj-wide-only">
+              <LanguageSwitcher />
+            </span>
             <Menu label={userName}>
               <p className="vj-meta" role="presentation">
                 {email}
               </p>
-              <a href="/app" role="menuitem">
-                {t("nav.platformHome", "Início da plataforma")}
-              </a>
               <a href="/app/conta" role="menuitem">
                 {t("nav.account", "Minha conta")}
               </a>
-              <a href="/app/configuracoes/seguranca" role="menuitem">
-                {t("nav.settings", "Configurações")}
+              <a href="/app/assinatura" role="menuitem">
+                Plano e créditos
               </a>
-              <a href="/app/carrinho" role="menuitem">
-                {t("nav.cart", "Carrinho e compras")}
-              </a>
-              <a href="/app/marketplace" role="menuitem">
-                {t("nav.orders", "Pedidos e marketplace")}
-              </a>
-              <a href="/explorar" role="menuitem">
-                {t("nav.publications", "Publicações")}
-              </a>
-              <a href="/app/perfis" role="menuitem">
-                {t("nav.profiles", "Perfis profissionais")}
-              </a>
-              <a href="/app/previsualizacao" role="menuitem">
-                {t("nav.modulePreview", "Catálogo de módulos")}
+              <a href="/app/marketplace?aba=pedidos" role="menuitem">
+                Meus pedidos
               </a>
               <a href="/app/configuracoes/seguranca" role="menuitem">
                 {t("nav.security", "Segurança")}
               </a>
+              {admin ? (
+                <a href="/admin" role="menuitem">
+                  Administração
+                </a>
+              ) : null}
               <button type="button" role="menuitem" onClick={() => void logout()}>
                 <LogOut size={16} aria-hidden="true" /> {t("auth.logout", "Sair")}
               </button>
             </Menu>
           </div>
         </header>
-        <nav className="vj-platform-strip-wrap" aria-label={t("public.nav.aria", "Principal")}>
-          <PublicMainNav variant="app-strip" authenticated />
-        </nav>
         <div className="vj-content" id="conteudo">
-          {organization ? (
-            <p className="vj-meta">
-              {t("nav.role", "Papel")}:{" "}
-              {organization.roles.map(roleLabel).join(", ") ||
-                t("common.unspecified", "não informado")}
-            </p>
-          ) : null}
           {children}
         </div>
       </div>
@@ -356,20 +347,7 @@ export function AppShell({
             aria-label={t("nav.menu", "Menu")}
           >
             {brand}
-            <a
-              href={PLATFORM_HOME_HREF}
-              className="vj-button vj-button-secondary vj-back-platform"
-              onClick={() => setOpen(false)}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              {t("nav.backToPlatform", "Voltar à plataforma")}
-            </a>
-            <PublicMainNav
-              variant="mobile-drawer"
-              authenticated
-              onNavigate={() => setOpen(false)}
-            />
-            <NavLinks items={items} pathname={pathname} />
+            <NavLinks groups={groups} pathname={pathname} />
             <button
               type="button"
               className="vj-button vj-button-secondary"

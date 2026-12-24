@@ -145,10 +145,7 @@ export default function ConfiguracoesIaPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Configurações de IA"
-        description="Visão administrativa de provedores, modelos, funcionalidades, prompts e custos."
-      />
+      <PageHeader title="Configurações de IA" description="Modelos, funções e custos." />
       <Alert tone="info" title="Credenciais não são exibidas aqui">
         Chaves e segredos dos provedores são definidos no ambiente do servidor e nunca aparecem na
         interface, em registros ou em respostas da API.

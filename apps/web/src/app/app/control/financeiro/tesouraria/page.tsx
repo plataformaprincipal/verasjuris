@@ -15,6 +15,7 @@ import {
   isApiFailure,
 } from "../../../../../lib/control";
 import { useOrgContext } from "../../../../../lib/use-org-context";
+import { ReadableData } from "../../../../../components/data-view";
 
 export default function TesourariaInternaPage() {
   const org = useOrgContext();
@@ -58,10 +59,7 @@ export default function TesourariaInternaPage() {
           { label: "Tesouraria" },
         ]}
       />
-      <PageHeader
-        title="Tesouraria interna"
-        description="Visão Control sobre Treasury — caixa actual vem do ledger, não de saldo inventado."
-      />
+      <PageHeader title="Tesouraria interna" description="Caixa da organização." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}
@@ -76,19 +74,11 @@ export default function TesourariaInternaPage() {
       {error ? <ErrorState title="Erro">{error}</ErrorState> : null}
       {!loading && !error ? (
         data ? (
-          <pre className="vj-card" style={{ padding: "1rem", whiteSpace: "pre-wrap" }}>
-            {JSON.stringify(data, null, 2)}
-          </pre>
+          <ReadableData value={data} />
         ) : (
-          <EmptyState title="Sem posição de caixa">
-            A API de tesouraria interna ainda não retornou dados.
-          </EmptyState>
+          <EmptyState title="Sem posição de caixa">Ainda não há lançamentos.</EmptyState>
         )
       ) : null}
-      <p className="vj-muted">
-        Detalhe operacional de plataforma:{" "}
-        <a href="/app/financeiro/tesouraria">/app/financeiro/tesouraria</a>.
-      </p>
     </div>
   );
 }

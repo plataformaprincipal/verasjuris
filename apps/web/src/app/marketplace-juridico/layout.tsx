@@ -3,8 +3,7 @@ import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Marketplace jurídico",
-  description:
-    "Apresentação pública do marketplace VerasJuris com exemplos fictícios. Contratações reais exigem autenticação.",
+  description: "Encontre advogados, serviços e modelos digitais, com pagamento protegido.",
 };
 
 export default function MarketplaceJuridicoLayout({ children }: { children: ReactNode }) {

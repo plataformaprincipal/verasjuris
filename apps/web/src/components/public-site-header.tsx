@@ -73,27 +73,32 @@ export function PublicSiteHeader() {
         </div>
 
         <div className="vj-header-actions vj-public-header-actions">
-          <Menu label={t("nav.more")}>
-            <a href="/planos" role="menuitem">
-              {t("footer.plans")}
-            </a>
-            <a href={authenticated ? "/app/marketplace" : "/marketplace-juridico"} role="menuitem">
-              {t("footer.marketplace")}
-            </a>
-            <a href="/solucoes" role="menuitem">
-              {t("nav.solutions")}
-            </a>
-            <a href="/acessibilidade" role="menuitem">
-              {t("nav.accessibility")}
-            </a>
-            <a href="/institucional/ajuda" role="menuitem">
-              {t("nav.help")}
-            </a>
-            <a href="/institucional/contato" role="menuitem">
-              {t("nav.contact")}
-            </a>
-          </Menu>
-          <LanguageSwitcher compact />
+          <div className="vj-wide-only">
+            <Menu label={t("nav.more")}>
+              <a href="/planos" role="menuitem">
+                {t("footer.plans")}
+              </a>
+              <a
+                href={authenticated ? "/app/marketplace" : "/marketplace-juridico"}
+                role="menuitem"
+              >
+                {t("footer.marketplace")}
+              </a>
+              <a href="/solucoes" role="menuitem">
+                {t("nav.solutions")}
+              </a>
+              <a href="/acessibilidade" role="menuitem">
+                {t("nav.accessibility")}
+              </a>
+              <a href="/institucional/ajuda" role="menuitem">
+                {t("nav.help")}
+              </a>
+              <a href="/institucional/contato" role="menuitem">
+                {t("nav.contact")}
+              </a>
+            </Menu>
+            <LanguageSwitcher />
+          </div>
           {account === undefined ? (
             <span className="vj-meta" aria-live="polite">
               …
@@ -104,28 +109,16 @@ export function PublicSiteHeader() {
                 {account.user.email}
               </p>
               <a href="/app" role="menuitem">
-                {t("nav.platformHome", "Início da plataforma")}
+                Painel
+              </a>
+              <a href="/app/mensagens" role="menuitem">
+                Mensagens
+              </a>
+              <a href="/app/marketplace?aba=pedidos" role="menuitem">
+                Meus pedidos
               </a>
               <a href="/app/conta" role="menuitem">
                 {t("nav.account", "Minha conta")}
-              </a>
-              <a href="/app/configuracoes/seguranca" role="menuitem">
-                {t("nav.settings", "Configurações")}
-              </a>
-              <a href="/app/carrinho" role="menuitem">
-                {t("nav.cart", "Carrinho e compras")}
-              </a>
-              <a href="/app/marketplace" role="menuitem">
-                {t("nav.orders", "Pedidos e marketplace")}
-              </a>
-              <a href="/explorar" role="menuitem">
-                {t("nav.publications", "Publicações")}
-              </a>
-              <a href="/ferramentas" role="menuitem">
-                {t("nav.tools", "Ferramentas")}
-              </a>
-              <a href="/app/juris-one" role="menuitem">
-                {t("public.tab.jurisOne", "Juris One")}
               </a>
               <button type="button" role="menuitem" onClick={() => void logout()}>
                 <LogOut size={16} aria-hidden="true" /> {t("auth.logout", "Sair")}
@@ -136,7 +129,9 @@ export function PublicSiteHeader() {
               <ButtonLink href="/entrar" variant="ghost">
                 {t("nav.login")}
               </ButtonLink>
-              <ButtonLink href="/cadastro">{t("nav.signup")}</ButtonLink>
+              <span className="vj-wide-only">
+                <ButtonLink href="/cadastro">{t("nav.signup")}</ButtonLink>
+              </span>
             </>
           )}
           <button
@@ -164,23 +159,11 @@ export function PublicSiteHeader() {
             />
             <div className="vj-stack" style={{ marginTop: "1rem" }}>
               <a href="/planos">{t("footer.plans")}</a>
-              <a href={authenticated ? "/app/marketplace" : "/marketplace-juridico"}>
-                {t("footer.marketplace")}
-              </a>
-              {authenticated ? (
-                <>
-                  <a href="/app/conta">{t("nav.account", "Minha conta")}</a>
-                  <a href="/app/configuracoes/seguranca">{t("nav.settings", "Configurações")}</a>
-                  <a href="/app/carrinho">{t("nav.cart", "Carrinho e compras")}</a>
-                </>
-              ) : (
-                <>
-                  <a href="/entrar">{t("nav.login")}</a>
-                  <a href="/cadastro">{t("nav.signup")}</a>
-                </>
-              )}
+              {authenticated ? null : <a href="/cadastro">{t("nav.signup")}</a>}
+              <a href="/solucoes">{t("nav.solutions")}</a>
               <a href="/acessibilidade">{t("nav.accessibility")}</a>
               <a href="/institucional/ajuda">{t("nav.help")}</a>
+              <LanguageSwitcher />
             </div>
           </div>
         ) : null}

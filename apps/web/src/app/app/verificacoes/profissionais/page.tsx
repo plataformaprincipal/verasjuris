@@ -31,7 +31,7 @@ export default function VerificacoesProfissionaisPage() {
 
   return (
     <>
-      <PageHeader title="Casos de verificação" description="Lista operacional de casos." />
+      <PageHeader title="Casos de verificação" description="Pedidos de verificação." />
       {cases.length === 0 ? (
         <EmptyState title="Sem casos">Nenhum caso de verificação.</EmptyState>
       ) : (

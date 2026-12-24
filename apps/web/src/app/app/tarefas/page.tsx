@@ -92,7 +92,7 @@ export default function TarefasPage() {
       <Breadcrumb items={[{ label: "Painel", href: "/app" }, { label: "Tarefas" }]} />
       <PageHeader
         title="Tarefas"
-        description="Tarefas operacionais. SLA operacional não é prazo jurídico."
+        description="Afazeres da equipe. Prazo de processo fica em Prazos."
         actions={
           canCreate ? <ButtonLink href="/app/tarefas/nova">Nova tarefa</ButtonLink> : undefined
         }

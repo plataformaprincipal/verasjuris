@@ -264,9 +264,7 @@ export default function MinutaDetailPage() {
       setExportResult(null);
     } else {
       setExportResult(
-        typeof data.content === "string"
-          ? data.content.slice(0, 4000)
-          : JSON.stringify(data, null, 2).slice(0, 4000),
+        typeof data.content === "string" ? data.content.slice(0, 4000) : "Exportação pronta.",
       );
     }
     setBusy(false);
@@ -298,7 +296,7 @@ export default function MinutaDetailPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title={draft?.title ?? "Minuta"}
-        description="Editor, fontes, checklist e ações de workflow. Protocolo e confirmação são sempre manuais."
+        description="Escreva, confira e aprove. O protocolo depende de você."
         actions={
           draft?.legalMatterId ? (
             <ButtonLink href={`/app/casos/${draft.legalMatterId}`} variant="secondary">

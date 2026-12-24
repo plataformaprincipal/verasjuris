@@ -125,7 +125,7 @@ import { InProcessEventBus } from "@verasjuris/events";
 import { createEmailProvider, type EmailProvider } from "@verasjuris/email";
 import {
   InAppNotificationProvider,
-  NotConfiguredHolidayCalendar,
+  NationalForensicHolidayCalendar,
   type HolidayCalendarProvider,
   type NotificationProvider,
 } from "@verasjuris/notifications";
@@ -191,6 +191,12 @@ import { registerStoreAdminRoutes, storeAdminDeps } from "./modules/store/admin-
 import { scheduledFinanceCheck } from "./modules/store/admin.js";
 import { lastAiDiagnostic, runAiDiagnostic } from "./modules/ai/diagnostic.js";
 import { registerPublicDemoRoutes } from "./modules/juris-one-public/demo.js";
+import { pruneStories } from "./modules/social/extras.js";
+import { mediaDeps, registerMediaRoutes } from "./modules/media/routes.js";
+import { registerInboxRoutes } from "./modules/inbox/routes.js";
+import { registerMarketplaceOrderRoutes } from "./modules/marketplace/order-routes.js";
+import { autoAcceptDeliveries } from "./modules/marketplace/orders.js";
+import { syncOpenEarnings } from "./modules/partner-money/service.js";
 import { registerAiAdminRoutes } from "./modules/ai/admin-routes.js";
 import { registerStoreRoutes } from "./modules/store/routes.js";
 import { registerCommerceRoutes } from "./modules/commerce/routes.js";
@@ -221,9 +227,11 @@ import {
 import { registerEnterpriseRoutes } from "./modules/enterprise/routes.js";
 import { registerAccessibilityRoutes } from "./modules/accessibility/routes.js";
 import { registerI18nRoutes } from "./modules/i18n/routes.js";
+import { fillUiTranslations } from "./modules/i18n/ui.js";
 import { prunePublicUse } from "./modules/ai/governor.js";
 import { assistantDeps, registerAssistantRoutes } from "./modules/assistant/routes.js";
 import { runDueSchedules } from "./modules/assistant/scheduler.js";
+import { registerOversightRoutes } from "./modules/platform-admin/oversight.js";
 import { registerPlatformAdminRoutes } from "./modules/platform-admin/routes.js";
 import { registerJurisOnePublicRoutes } from "./modules/juris-one-public/routes.js";
 import { registerPublicApiRoutes } from "./modules/public-api/routes.js";
@@ -379,7 +387,7 @@ export async function buildApp(options: BuildAppOptions) {
     malwareScanner: options.malwareScanner ?? createMalwareScanner(process.env),
     documentMaxUploadBytes,
     notifications: options.notifications ?? new InAppNotificationProvider(),
-    holidays: options.holidays ?? new NotConfiguredHolidayCalendar(),
+    holidays: options.holidays ?? new NationalForensicHolidayCalendar(),
     aiGateway:
       options.aiGateway ??
       createAiGatewayFromEnv({
@@ -591,8 +599,11 @@ export async function buildApp(options: BuildAppOptions) {
       await prunePublicUse(options.db);
       return {
         schedules: await runDueSchedules(app, assistantDeps(deps), {
-          deadlineAt: Date.now() + 200_000,
+          deadlineAt: Date.now() + 90_000,
         }),
+        stories: await pruneStories(mediaDeps(deps)),
+        accepted: await autoAcceptDeliveries(options.db),
+        earnings: await syncOpenEarnings(options.db),
         finance: await scheduledFinanceCheck(storeAdminDeps(deps)),
         ai: stale
           ? (
@@ -603,6 +614,10 @@ export async function buildApp(options: BuildAppOptions) {
               })
             ).detail
           : last.detail,
+        translations: await fillUiTranslations(
+          { db: options.db, studio: options.studio ?? null },
+          { deadlineAt: Date.now() + 90_000 },
+        ),
       };
     },
   });
@@ -654,6 +669,9 @@ export async function buildApp(options: BuildAppOptions) {
       await registerStoreRoutes(v1, deps);
       await registerStoreAdminRoutes(v1, deps);
       await registerAiAdminRoutes(v1, deps);
+      await registerMediaRoutes(v1, deps);
+      await registerInboxRoutes(v1, deps);
+      await registerMarketplaceOrderRoutes(v1, deps);
       await registerPublicDemoRoutes(v1, deps, hubContext);
       await registerEmailRoutes(v1, deps);
       await registerControlRoutes(v1, deps);
@@ -679,6 +697,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerAssistantRoutes(v1, deps);
       await registerJurisOnePublicRoutes(v1, deps);
       await registerPlatformAdminRoutes(v1, deps);
+      await registerOversightRoutes(v1, deps);
       await registerInstitutionalRoutes(v1, deps);
     },
     { prefix: "/v1" },

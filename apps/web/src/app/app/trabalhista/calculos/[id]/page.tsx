@@ -31,6 +31,7 @@ import {
   type LaborCalculation,
 } from "../../../../../lib/labor";
 import { useOrgContext } from "../../../../../lib/use-org-context";
+import { ReadableData } from "../../../../../components/data-view";
 
 export default function CalculoTrabalhistaDetailPage() {
   const params = useParams<{ id: string }>();
@@ -127,7 +128,7 @@ export default function CalculoTrabalhistaDetailPage() {
               calculation.calculationType)
             : "Cálculo trabalhista"
         }
-        description="Memória FONTE → DADO → REGRA → CÁLCULO → RESULTADO → REVISÃO."
+        description="Memória do cálculo para conferência."
         actions={
           calculation ? (
             <ButtonLink
@@ -175,9 +176,7 @@ export default function CalculoTrabalhistaDetailPage() {
 
           <section className="vj-card vj-stack">
             <h2 className="vj-section-title">Entrada (FONTE / DADO)</h2>
-            <pre className="vj-prose vj-technical" style={{ whiteSpace: "pre-wrap" }}>
-              {JSON.stringify(calculation.inputSnapshot ?? {}, null, 2)}
-            </pre>
+            <ReadableData value={calculation.inputSnapshot} />
           </section>
 
           {canReview && calculation.status !== "approved" ? (

@@ -87,7 +87,7 @@ export default function TemplatesListPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Modelos jurídicos"
-        description="Modelos versionados da organização e do sistema. Ative apenas versões revisadas."
+        description="Modelos da organização e do VerasJuris."
         actions={
           canCreate ? (
             <ButtonLink href="/app/documentos-juridicos/templates/novo" variant="primary">

@@ -37,6 +37,7 @@ function toApi(row: typeof accessibilityPreferences.$inferSelect) {
     interfaceDensity: row.interfaceDensity,
     activeProfile: row.activeProfile,
     reducedTransparency: row.reducedTransparency,
+    extras: row.extras,
   };
 }
 
@@ -60,6 +61,7 @@ type PutInput = Partial<{
   interfaceDensity: "comfortable" | "compact" | "spacious";
   activeProfile: string | null;
   reducedTransparency: boolean;
+  extras: Record<string, string | boolean | undefined>;
 }>;
 
 export class AccessibilityService {
@@ -71,6 +73,8 @@ export class AccessibilityService {
     });
     if (!row) {
       return {
+        /** Nada salvo: vale o que a pessoa escolheu neste aparelho antes de entrar. */
+        saved: false,
         preferences: {
           fontScalePercent: 100,
           contrastMode: "normal",
@@ -133,6 +137,10 @@ export class AccessibilityService {
       activeProfile:
         input.activeProfile !== undefined ? input.activeProfile : (existing?.activeProfile ?? null),
       reducedTransparency: input.reducedTransparency ?? existing?.reducedTransparency ?? false,
+      extras: JSON.parse(JSON.stringify({ ...existing?.extras, ...input.extras })) as Record<
+        string,
+        string | boolean
+      >,
       updatedAt: new Date(),
     };
     if (existing) {

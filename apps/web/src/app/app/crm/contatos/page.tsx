@@ -89,10 +89,7 @@ export default function ContactsListPage() {
           { label: "Contatos" },
         ]}
       />
-      <PageHeader
-        title="Contatos"
-        description="Pessoas de contato vinculadas a leads e clientes. A listagem usa a rota consolidada de contatos da organização."
-      />
+      <PageHeader title="Contatos" description="Pessoas ligadas a interessados e clientes." />
       <form className="vj-card vj-stack vj-filters" onSubmit={applyFilters} aria-label="Filtros">
         <FormField id="q" label="Busca">
           <Input

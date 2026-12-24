@@ -113,7 +113,7 @@ export default function NovoLeilaoPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Cadastro manual de leilão"
-        description="Registre um leilão a partir de informações conferidas na fonte. Cadastro manual não é apresentado como fonte oficial."
+        description="Cadastre com os dados do edital."
       />
       <SectionTabs label="Seções de leilões" items={AUCTION_TABS} current="/app/leiloes/novo" />
 

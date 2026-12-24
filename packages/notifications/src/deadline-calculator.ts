@@ -54,7 +54,7 @@ export async function calculateDeadlineDueAt(
     return {
       calculatedDueAt: input.manualDueAt ?? null,
       status: "pending_confirmation",
-      notes: "Regra customizada exige conferência humana. Não há motor jurídico universal.",
+      notes: "Informe a data você mesmo: esta regra não tem cálculo automático.",
     };
   }
 
@@ -71,7 +71,8 @@ export async function calculateDeadlineDueAt(
     return {
       calculatedDueAt: addCalendarDays(input.baseDate, days),
       status: "suggested",
-      notes: "Prazo sugerido em dias corridos. Confirme a regra e o termo inicial.",
+      notes:
+        "Prazo sugerido em dias corridos. Se cair em dia sem expediente, confira a prorrogação.",
     };
   }
 
@@ -87,13 +88,14 @@ export async function calculateDeadlineDueAt(
       calculatedDueAt: due,
       status: "suggested",
       notes:
-        "Prazo sugerido em dias úteis básicos (sáb/dom excluídos). Calendário oficial de feriados: NOT_CONFIGURED — não trate como prazo jurídico definitivo.",
+        "Prazo sugerido sem contar sábados e domingos. Feriados não foram considerados: confira antes de usar.",
     };
   }
 
   return {
     calculatedDueAt: due,
     status: "suggested",
-    notes: "Prazo sugerido em dias úteis com calendário de feriados. Confirme a regra.",
+    notes:
+      "Prazo sugerido em dias úteis, sem feriados nacionais e sem a suspensão de 20/12 a 20/1. Confira feriado local e portaria do tribunal.",
   };
 }

@@ -62,7 +62,7 @@ export default function Page() {
       />
       <PageHeader
         title="Incidentes de compliance"
-        description="Incidentes privacy/security/fraud/etc."
+        description="Incidentes de privacidade, segurança e fraude."
       />
       <SectionTabs
         label="Control"

@@ -59,10 +59,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Tesouraria" }]}
       />
-      <PageHeader
-        title="Tesouraria"
-        description="Caixa ACTUAL (ledger) versus FORECAST — rótulos explícitos."
-      />
+      <PageHeader title="Tesouraria" description="Caixa de hoje e projeção." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

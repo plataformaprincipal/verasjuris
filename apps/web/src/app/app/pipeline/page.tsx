@@ -323,7 +323,7 @@ export default function PipelinePage() {
       <Breadcrumb items={[{ label: "Painel", href: "/app" }, { label: "Pipeline" }]} />
       <PageHeader
         title="Pipeline"
-        description="Acompanhamento institucional da jornada comercial e jurídica. As etapas refletem o andamento registrado — não indicam probabilidade de êxito."
+        description="Em que etapa está cada oportunidade."
         actions={
           canManage ? (
             <ButtonLink href="/app/pipeline/novo" variant="primary">

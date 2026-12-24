@@ -52,10 +52,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Reembolsos" }]}
       />
-      <PageHeader
-        title="Reembolsos"
-        description="Valor reembolsável, tipo e histórico. Crédito comercial ≠ caixa."
-      />
+      <PageHeader title="Reembolsos" description="Devoluções e a situação de cada uma." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

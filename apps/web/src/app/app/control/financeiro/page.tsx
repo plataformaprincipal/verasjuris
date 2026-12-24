@@ -64,10 +64,7 @@ export default function FinanceiroInternoPage() {
       <Breadcrumb
         items={[{ label: "Control", href: "/app/control" }, { label: "Financeiro interno" }]}
       />
-      <PageHeader
-        title="Financeiro interno"
-        description="Orçamento e despesas internas reutilizam Ledger/Treasury — sem ledger paralelo."
-      />
+      <PageHeader title="Financeiro interno" description="Orçamento e despesas internas." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

@@ -57,10 +57,7 @@ export default function ControlHubPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Painel", href: "/app" }, { label: "VerasJuris Control" }]} />
-      <PageHeader
-        title="VerasJuris Control"
-        description="Operação interna da organização — distinto dos produtos oferecidos a clientes."
-      />
+      <PageHeader title="VerasJuris Control" description="Indicadores e rotinas internas." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

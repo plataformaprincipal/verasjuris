@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { AppShell } from "../../components/app-shell";
+import { AppShell, type NavGroup, type NavIcon } from "../../components/app-shell";
 import { BrandMark } from "../../components/brand-mark";
 import { LocalizedSessionUnavailable } from "../../components/i18n-states";
 import { activeOrganizationId, getSession } from "../../lib/session";
@@ -25,218 +25,128 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
         membership.permissions.includes("profiles.update_self") ||
         membership.permissions.includes("profiles.manage"),
     );
-  const items = [
-    { href: "/app", label: "Painel", icon: "painel" as const },
-    { href: "/app/conta", label: "Conta", icon: "conta" as const },
-    { href: "/app/parceiro", label: "Painel do parceiro", icon: "parceiro" as const },
-    ...(showProfiles ? [{ href: "/app/perfis", label: "Perfis", icon: "perfis" as const }] : []),
-    ...(organization
-      ? [
-          { href: "/app/organizacao", label: "Organização", icon: "organizacao" as const },
-          ...(permissions.has("member.read")
-            ? [
-                {
-                  href: "/app/participantes",
-                  label: "Participantes",
-                  icon: "participantes" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("audit.read")
-            ? [{ href: "/app/auditoria", label: "Auditoria", icon: "auditoria" as const }]
-            : []),
-          ...(permissions.has("intake.read")
-            ? [{ href: "/app/atendimentos", label: "Atendimentos", icon: "atendimentos" as const }]
-            : []),
-          ...(permissions.has("pipeline.read")
-            ? [{ href: "/app/pipeline", label: "Pipeline", icon: "pipeline" as const }]
-            : []),
-          ...(permissions.has("matter.read")
-            ? [{ href: "/app/casos", label: "Casos", icon: "casos" as const }]
-            : []),
-          ...(permissions.has("document.read")
-            ? [{ href: "/app/documentos", label: "Documentos", icon: "documentos" as const }]
-            : []),
-          ...(permissions.has("legal_template.read") || permissions.has("legal_draft.read")
-            ? [
-                {
-                  href: "/app/documentos-juridicos",
-                  label: "Documentos jurídicos",
-                  icon: "documentos-juridicos" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("legal_comparison.read")
-            ? [{ href: "/app/comparador", label: "Comparador", icon: "comparador" as const }]
-            : []),
-          ...(permissions.has("task.read")
-            ? [{ href: "/app/tarefas", label: "Tarefas", icon: "tarefas" as const }]
-            : []),
-          ...(permissions.has("calendar.read")
-            ? [{ href: "/app/agenda", label: "Agenda", icon: "agenda" as const }]
-            : []),
-          ...(permissions.has("deadline.read")
-            ? [{ href: "/app/prazos", label: "Prazos", icon: "prazos" as const }]
-            : []),
-          ...(permissions.has("judicial_process.read")
-            ? [{ href: "/app/intimacoes", label: "Intimações", icon: "intimacoes" as const }]
-            : []),
-          ...(permissions.has("administrative_process.read")
-            ? [
-                { href: "/app/assistido/inss", label: "INSS", icon: "previdenciario" as const },
-                { href: "/app/assistido", label: "Assistido", icon: "assistido" as const },
-                { href: "/app/consultas", label: "Consultas", icon: "consultas" as const },
-                { href: "/app/inpi", label: "INPI", icon: "inpi" as const },
-                {
-                  href: "/app/procedimentos",
-                  label: "Órgãos e procedimentos",
-                  icon: "procedimentos" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("integration.read")
-            ? [
-                {
-                  href: "/app/peticionar",
-                  label: "Peticionar",
-                  icon: "documentos-juridicos" as const,
-                },
-                { href: "/app/assinar", label: "Assinar", icon: "assinar" as const },
-                { href: "/app/integracoes", label: "Integrações", icon: "integracoes" as const },
-                { href: "/app/conexoes", label: "Minhas conexões", icon: "conexoes" as const },
-              ]
-            : []),
-          ...([
-            "ai.use",
-            "ai.usage.read",
-            "ai.jobs.read",
-            "legal_analysis.read",
-            "legal_review.read",
-          ].some((key) => permissions.has(key))
-            ? [{ href: "/app/ia", label: "IA assistiva", icon: "ia" as const }]
-            : []),
-          ...(permissions.has("legal_research.read")
-            ? [{ href: "/app/pesquisa", label: "Pesquisa jurídica", icon: "pesquisa" as const }]
-            : []),
-          ...(permissions.has("auction.read")
-            ? [{ href: "/app/leiloes", label: "Leilões", icon: "leiloes" as const }]
-            : []),
-          ...(permissions.has("previdentiary.read")
-            ? [
-                {
-                  href: "/app/previdenciario",
-                  label: "Previdenciário",
-                  icon: "previdenciario" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("labor.read")
-            ? [{ href: "/app/trabalhista", label: "Trabalhista", icon: "trabalhista" as const }]
-            : []),
-          ...(permissions.has("tax.read")
-            ? [{ href: "/app/tributario", label: "Tributário", icon: "tributario" as const }]
-            : []),
-          ...(permissions.has("matter.read") || permissions.has("legal_area_module.read")
-            ? [{ href: "/app/areas", label: "Áreas jurídicas", icon: "areas" as const }]
-            : []),
-          ...(permissions.has("contract.read")
-            ? [{ href: "/app/contratos", label: "Contratos", icon: "contratos" as const }]
-            : []),
-          ...(permissions.has("communication.read")
-            ? [{ href: "/app/comunicacao", label: "Comunicação", icon: "comunicacao" as const }]
-            : []),
-          ...([
+  const can = (...keys: string[]) => keys.some((key) => permissions.has(key));
+  const has = Boolean(organization);
+  type Entry = readonly [href: string, label: string, icon: NavIcon, show: boolean];
+  const groups: Array<{ label: string; entries: Entry[] }> = [
+    {
+      label: "",
+      entries: [
+        ["/app", "Painel", "painel", true],
+        [
+          "/app/juris-one",
+          "Juris One",
+          "ia",
+          has && can("ai.use", "ai.usage.read", "ai.jobs.read", "legal_analysis.read"),
+        ],
+        ["/app/mensagens", "Mensagens", "comunicacao", true],
+        ["/app/avisos", "Avisos", "avisos", true],
+        ["/app/marketplace", "Marketplace", "marketplace", true],
+        ["/explorar", "Rede", "rede", true],
+        ["/ferramentas", "Todas as ferramentas", "ferramentas", true],
+      ],
+    },
+    {
+      label: "Trabalho",
+      entries: [
+        ["/app/casos", "Casos", "casos", can("matter.read")],
+        ["/app/prazos", "Prazos", "prazos", can("deadline.read")],
+        ["/app/intimacoes", "Intimações", "intimacoes", can("judicial_process.read")],
+        ["/app/agenda", "Agenda", "agenda", can("calendar.read")],
+        ["/app/tarefas", "Tarefas", "tarefas", can("task.read")],
+        ["/app/diligencias", "Diligências", "tarefas", can("diligence.read")],
+        ["/app/pesquisa", "Pesquisa jurídica", "pesquisa", can("legal_research.read")],
+      ],
+    },
+    {
+      label: "Documentos",
+      entries: [
+        ["/app/documentos", "Arquivos", "documentos", can("document.read")],
+        [
+          "/app/documentos-juridicos",
+          "Modelos e peças",
+          "documentos-juridicos",
+          can("legal_template.read", "legal_draft.read"),
+        ],
+        ["/app/comparador", "Comparador", "comparador", can("legal_comparison.read")],
+        ["/app/contratos", "Contratos", "contratos", can("contract.read")],
+        ["/app/assinar", "Assinar", "assinar", can("integration.read")],
+      ],
+    },
+    {
+      label: "Órgãos e tribunais",
+      entries: [
+        [
+          "/app/assistido",
+          "INSS e outros pedidos",
+          "assistido",
+          can("administrative_process.read"),
+        ],
+        ["/app/consultas", "Consultas", "consultas", can("administrative_process.read")],
+        ["/app/peticionar", "Peticionar", "documentos-juridicos", can("integration.read")],
+        ["/app/inpi", "INPI", "inpi", can("administrative_process.read")],
+        ["/app/procedimentos", "Órgãos", "procedimentos", can("administrative_process.read")],
+        ["/app/extrajudicial", "Extrajudicial", "documentos", can("extrajudicial.read")],
+        [
+          "/app/oportunidades-publicas",
+          "Oportunidades públicas",
+          "oportunidades",
+          can("public_opportunity.read"),
+        ],
+      ],
+    },
+    {
+      label: "Clientes",
+      entries: [
+        ["/app/crm", "Visão geral", "crm", can("crm.read")],
+        ["/app/crm/clientes", "Clientes", "clientes", can("crm.read")],
+        ["/app/crm/leads", "Interessados", "leads", can("crm.read")],
+        ["/app/crm/contatos", "Contatos", "contatos", can("crm.read")],
+        ["/app/atendimentos", "Atendimentos", "atendimentos", can("intake.read")],
+        ["/app/pipeline", "Funil", "pipeline", can("pipeline.read")],
+        ["/app/comunicacao", "Comunicação", "comunicacao", can("communication.read")],
+        [
+          "/app/advogado-online",
+          "Consulta on-line",
+          "advogado-online",
+          can(
             "online_lawyer.match.read",
             "online_lawyer.consultation.read",
             "online_lawyer.availability.manage",
-          ].some((key) => permissions.has(key))
-            ? [
-                {
-                  href: "/app/advogado-online",
-                  label: "Advogado Online",
-                  icon: "advogado-online" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("professional_verification.read_own") ||
-          permissions.has("professional_verification.review")
-            ? [{ href: "/app/verificacoes", label: "Verificações", icon: "perfis" as const }]
-            : []),
-          ...(permissions.has("diligence.read")
-            ? [{ href: "/app/diligencias", label: "Diligências", icon: "tarefas" as const }]
-            : []),
-          ...(permissions.has("extrajudicial.read")
-            ? [{ href: "/app/extrajudicial", label: "Extrajudicial", icon: "documentos" as const }]
-            : []),
-          ...([
-            "marketplace.read",
-            "marketplace.proposal.create",
-            "marketplace.service.manage",
-          ].some((key) => permissions.has(key))
-            ? [
-                {
-                  href: "/app/marketplace",
-                  label: "Marketplace",
-                  icon: "marketplace" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("education.read")
-            ? [{ href: "/app/educacao", label: "Educação", icon: "educacao" as const }]
-            : []),
-          ...(permissions.has("finance.payment.read")
-            ? [{ href: "/app/assinatura", label: "Assinatura", icon: "assinatura" as const }]
-            : []),
-          ...([
+          ),
+        ],
+      ],
+    },
+    {
+      label: "Áreas do direito",
+      entries: [
+        ["/app/previdenciario", "Previdenciário", "previdenciario", can("previdentiary.read")],
+        ["/app/trabalhista", "Trabalhista", "trabalhista", can("labor.read")],
+        ["/app/tributario", "Tributário", "tributario", can("tax.read")],
+        ["/app/leiloes", "Leilões", "leiloes", can("auction.read")],
+        ["/app/areas", "Outras áreas", "areas", can("matter.read", "legal_area_module.read")],
+      ],
+    },
+    {
+      label: "Gestão",
+      entries: [
+        [
+          "/app/financeiro",
+          "Financeiro",
+          "financeiro",
+          can(
             "finance.read",
             "finance.payment.read",
             "finance.ledger.read",
-            "finance.split.read",
-            "finance.payout.read",
-            "finance.dispute.read",
             "finance.reconciliation.read",
             "finance.treasury.read",
-            "finance.refund.read",
-          ].some((key) => permissions.has(key))
-            ? [{ href: "/app/financeiro", label: "Financeiro", icon: "financeiro" as const }]
-            : []),
-          ...(permissions.has("finance.split.read") || permissions.has("finance.payout.read")
-            ? [
-                {
-                  href: "/app/financeiro/splits",
-                  label: "Splits e repasses",
-                  icon: "financeiro" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("finance.reconciliation.read") || permissions.has("finance.reconcile")
-            ? [
-                {
-                  href: "/app/financeiro/conciliacao",
-                  label: "Conciliação",
-                  icon: "financeiro" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("finance.treasury.read")
-            ? [
-                {
-                  href: "/app/financeiro/tesouraria",
-                  label: "Tesouraria",
-                  icon: "financeiro" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("monetization.read")
-            ? [
-                {
-                  href: "/app/financeiro/monetizacao",
-                  label: "Monetização",
-                  icon: "financeiro" as const,
-                },
-              ]
-            : []),
-          ...([
+          ),
+        ],
+        [
+          "/app/control",
+          "Indicadores",
+          "control",
+          can(
             "control.read",
             "analytics.read",
             "workflow.read",
@@ -244,65 +154,47 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
             "control.finance.read",
             "control.legal.read",
             "control.compliance.read",
-            "control.vendor.read",
-            "control.product.read",
-          ].some((key) => permissions.has(key))
-            ? [
-                {
-                  href: "/app/control",
-                  label: "VerasJuris Control",
-                  icon: "control" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("public_opportunity.read")
-            ? [
-                {
-                  href: "/app/oportunidades-publicas",
-                  label: "Oportunidades públicas",
-                  icon: "oportunidades" as const,
-                },
-              ]
-            : []),
-          ...(["ai.config.manage", "ai.models.manage", "ai.prompts.read"].some((key) =>
-            permissions.has(key),
-          )
-            ? [
-                {
-                  href: "/app/configuracoes/ia",
-                  label: "Configurações de IA",
-                  icon: "configuracoes-ia" as const,
-                },
-              ]
-            : []),
-          {
-            href: "/app/configuracoes/seguranca",
-            label: "Segurança",
-            icon: "configuracoes-ia" as const,
-          },
-          ...(["enterprise.read", "enterprise.manage", "enterprise.sso.manage"].some((key) =>
-            permissions.has(key),
-          )
-            ? [
-                {
-                  href: "/app/configuracoes/enterprise",
-                  label: "Enterprise",
-                  icon: "organizacao" as const,
-                },
-              ]
-            : []),
-          ...(permissions.has("crm.read")
-            ? [
-                { href: "/app/crm", label: "Visão geral", icon: "crm" as const },
-                { href: "/app/crm/leads", label: "Leads", icon: "leads" as const },
-                { href: "/app/crm/clientes", label: "Clientes", icon: "clientes" as const },
-                { href: "/app/crm/contatos", label: "Contatos", icon: "contatos" as const },
-                { href: "/app/crm/tags", label: "Tags", icon: "tags" as const },
-              ]
-            : []),
-        ]
-      : []),
+          ),
+        ],
+        ["/app/organizacao", "Organização", "organizacao", has],
+        ["/app/participantes", "Equipe", "participantes", can("member.read")],
+        ["/app/auditoria", "Auditoria", "auditoria", can("audit.read")],
+        ["/app/educacao", "Cursos", "educacao", can("education.read")],
+      ],
+    },
+    {
+      label: "Conta",
+      entries: [
+        ["/app/conta", "Minha conta", "conta", true],
+        ["/app/assinatura", "Plano e créditos", "assinatura", can("finance.payment.read")],
+        ["/app/parceiro", "Ser parceiro", "parceiro", true],
+        ["/app/perfis", "Perfis profissionais", "perfis", showProfiles],
+        [
+          "/app/verificacoes",
+          "Verificação da OAB",
+          "perfis",
+          can("professional_verification.read_own", "professional_verification.review"),
+        ],
+        ["/app/conexoes", "Minhas conexões", "conexoes", can("integration.read")],
+        ["/app/integracoes", "Integrações", "integracoes", can("integration.read")],
+        ["/app/configuracoes/seguranca", "Segurança", "seguranca", true],
+        [
+          "/app/configuracoes/ia",
+          "Configurações de IA",
+          "configuracoes-ia",
+          can("ai.config.manage", "ai.models.manage", "ai.prompts.read"),
+        ],
+      ],
+    },
   ];
+  const items: NavGroup[] = groups
+    .map((group) => ({
+      label: group.label,
+      items: group.entries
+        .filter(([, , , show]) => show)
+        .map(([href, label, icon]) => ({ href, label, icon })),
+    }))
+    .filter((group) => group.items.length);
   return (
     <AppShell
       brand={<BrandMark variant="negative" />}
@@ -310,7 +202,8 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       email={session.account.user.email}
       organization={organization}
       organizations={session.account.memberships}
-      items={items}
+      groups={items}
+      admin={Boolean(session.account.platform?.adminReady)}
     >
       {children}
     </AppShell>

@@ -60,6 +60,12 @@ describe("accessibility API mapping", () => {
     });
 
     expect(body).toEqual({
+      extras: {
+        colorTheme: "dark",
+        highlightInteractive: true,
+        letterSpacing: "wider",
+        underlineLinks: true,
+      },
       fontScalePercent: 125,
       contrastMode: "high",
       colorBlindnessMode: "protanopia",

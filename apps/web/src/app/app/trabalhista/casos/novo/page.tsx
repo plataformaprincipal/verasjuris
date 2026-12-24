@@ -76,10 +76,7 @@ export default function NovoCasoTrabalhistaPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Novo caso trabalhista"
-        description="Vincule cliente e matéria jurídica. FGTS e eSocial oficiais só existem com provedor configurado."
-      />
+      <PageHeader title="Novo caso trabalhista" description="Escolha o cliente e o caso." />
       <SectionTabs
         label="Seções trabalhistas"
         items={TRABALHISTA_TABS}

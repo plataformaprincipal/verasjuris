@@ -61,10 +61,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Disputas" }]}
       />
-      <PageHeader
-        title="Disputas"
-        description="Disputas financeiras, chargebacks, evidências e holds."
-      />
+      <PageHeader title="Disputas" description="Contestação de pagamentos." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

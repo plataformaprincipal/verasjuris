@@ -62,10 +62,7 @@ export default function Page() {
           { label: "Orçamento" },
         ]}
       />
-      <PageHeader
-        title="Orçamento interno"
-        description="Orçamentos anuais versionados — reutiliza Ledger/Treasury na execução."
-      />
+      <PageHeader title="Orçamento interno" description="Orçamento por ano." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

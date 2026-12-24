@@ -65,7 +65,7 @@ export default function FornecedorDetailPage() {
       />
       <PageHeader
         title={vendor?.name ?? "Fornecedor"}
-        description="Detalhe do ciclo de vida do fornecedor."
+        description="Dados e histórico do fornecedor."
       />
       <SectionTabs
         label="Control"

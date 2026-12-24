@@ -1,0 +1,320 @@
+/** O que a plataforma faz hoje. Cada item abre a tela real; nada aqui é demonstração. */
+export type Tool = {
+  slug: string;
+  group: string;
+  name: string;
+  text: string;
+  points: string[];
+  /** Tela da ferramenta para quem tem conta. */
+  href: string;
+  /** Página que funciona sem conta. */
+  open?: string;
+};
+
+export const GROUPS: Record<string, string> = {
+  gestao_juridica: "Gestão jurídica",
+  inteligencia_artificial: "Inteligência artificial",
+  integracoes: "Tribunais e órgãos",
+  documentos: "Documentos",
+  atendimento: "Clientes",
+  marketplace: "Marketplace e rede",
+  previdenciario: "Áreas do direito",
+  financeiro: "Financeiro",
+  empresarial: "Equipe",
+  automacao: "Automação",
+};
+
+export const TOOLS: Tool[] = [
+  {
+    slug: "casos",
+    group: "gestao_juridica",
+    name: "Casos e processos",
+    text: "Tudo de cada caso em uma ficha.",
+    points: [
+      "Partes, andamentos, documentos e tarefas juntos",
+      "Processos judiciais e administrativos",
+      "Acesso separado por pessoa da equipe",
+    ],
+    href: "/app/casos",
+  },
+  {
+    slug: "prazos",
+    group: "gestao_juridica",
+    name: "Prazos",
+    text: "Conta o prazo e pede a sua conferência.",
+    points: [
+      "Dias úteis ou corridos, com feriados",
+      "O prazo sugerido só vale depois de confirmado",
+      "Avisos antes do vencimento",
+    ],
+    href: "/app/prazos",
+    open: "/#teste",
+  },
+  {
+    slug: "agenda",
+    group: "gestao_juridica",
+    name: "Agenda e tarefas",
+    text: "Compromissos e afazeres do dia.",
+    points: ["Responsável e prioridade", "Lembretes", "Ligação com o caso"],
+    href: "/app/agenda",
+  },
+  {
+    slug: "assistente-ia",
+    group: "inteligencia_artificial",
+    name: "Juris One",
+    text: "Assistente que conversa, lê arquivos e escreve.",
+    points: [
+      "Texto, voz, imagem, PDF, planilha e áudio",
+      "Pesquisa na internet com as fontes",
+      "Cria documentos para baixar",
+      "Usa créditos, com limite que você vê",
+    ],
+    href: "/app/juris-one",
+    open: "/juris-one",
+  },
+  {
+    slug: "agente",
+    group: "inteligencia_artificial",
+    name: "VerasJuris Agent",
+    text: "Prepara tarefas em etapas e pede sua autorização.",
+    points: [
+      "Consulta casos, prazos e fontes oficiais",
+      "Rotinas agendadas",
+      "Nada é peticionado, assinado, pago ou apagado sem você autorizar",
+    ],
+    href: "/app/juris-one/work",
+  },
+  {
+    slug: "integracao-tribunais",
+    group: "integracoes",
+    name: "Intimações",
+    text: "Busca comunicações da Justiça pela OAB.",
+    points: ["Fonte: Comunica PJe, do CNJ", "Avisos de novidade", "Transforma em prazo"],
+    href: "/app/intimacoes",
+  },
+  {
+    slug: "consultas",
+    group: "integracoes",
+    name: "Consultas oficiais",
+    text: "CNPJ, diários, projetos de lei e outras bases públicas.",
+    points: ["Resultado com a fonte e a data", "Salva no caso"],
+    href: "/app/consultas",
+    open: "/#teste",
+  },
+  {
+    slug: "protocolo-inss",
+    group: "integracoes",
+    name: "INSS e outros órgãos",
+    text: "Pedido guiado, do documento ao protocolo.",
+    points: [
+      "Passo a passo por serviço",
+      "Lista de documentos e acompanhamento",
+      "O envio é feito por você no site oficial, com o seu acesso",
+    ],
+    href: "/app/assistido",
+  },
+  {
+    slug: "peticionar",
+    group: "integracoes",
+    name: "Peticionar",
+    text: "Prepara a petição e registra o protocolo.",
+    points: [
+      "Conferência de arquivos e assinatura",
+      "Cada envio depende da autorização do advogado",
+      "Tribunal sem integração validada segue pelo portal oficial",
+    ],
+    href: "/app/peticionar",
+  },
+  {
+    slug: "documentos",
+    group: "documentos",
+    name: "Documentos",
+    text: "Arquivos com versões e busca.",
+    points: ["Pastas por caso", "Controle de quem vê", "Modelos e comparação de versões"],
+    href: "/app/documentos",
+  },
+  {
+    slug: "contratos",
+    group: "documentos",
+    name: "Contratos",
+    text: "Do rascunho à renovação.",
+    points: ["Aprovação interna", "Vencimentos e aditivos"],
+    href: "/app/contratos",
+  },
+  {
+    slug: "assinar",
+    group: "documentos",
+    name: "Assinatura digital",
+    text: "Assina PDF com o seu certificado.",
+    points: ["Certificado A1 guardado com criptografia", "Conferência da assinatura"],
+    href: "/app/assinar",
+  },
+  {
+    slug: "clientes",
+    group: "atendimento",
+    name: "Clientes e contatos",
+    text: "Do primeiro contato ao caso fechado.",
+    points: ["Funil de atendimento", "Histórico", "Conferência de conflito"],
+    href: "/app/crm",
+  },
+  {
+    slug: "portal-cliente",
+    group: "atendimento",
+    name: "Área do cliente",
+    text: "O cliente acompanha o caso sem ligar.",
+    points: ["Andamento em linguagem simples", "Troca de documentos e mensagens"],
+    href: "/portal",
+  },
+  {
+    slug: "marketplace-juridico",
+    group: "marketplace",
+    name: "Marketplace",
+    text: "Contrate ou ofereça serviços.",
+    points: [
+      "Orçamento, pagamento, entrega e avaliação",
+      "OAB conferida pela administração",
+      "O valor só é repassado depois da entrega",
+    ],
+    href: "/app/marketplace",
+    open: "/marketplace-juridico",
+  },
+  {
+    slug: "rede",
+    group: "marketplace",
+    name: "Rede",
+    text: "Publicações, stories e mensagens.",
+    points: ["Perfil com foto e capa", "Seguir e conectar", "Denúncia e bloqueio"],
+    href: "/explorar",
+    open: "/explorar",
+  },
+  {
+    slug: "calculo-previdenciario",
+    group: "previdenciario",
+    name: "Previdenciário",
+    text: "Tempo de contribuição, regras e simulações.",
+    points: ["Vínculos e períodos", "Resultado para conferência do advogado"],
+    href: "/app/previdenciario",
+  },
+  {
+    slug: "trabalhista",
+    group: "previdenciario",
+    name: "Trabalhista",
+    text: "Verbas e jornadas do caso.",
+    points: ["Cálculos organizados", "Memória para conferência"],
+    href: "/app/trabalhista",
+  },
+  {
+    slug: "tributario",
+    group: "previdenciario",
+    name: "Tributário",
+    text: "Obrigações, débitos e recuperação.",
+    points: ["Calendário de obrigações", "Análises por cliente"],
+    href: "/app/tributario",
+  },
+  {
+    slug: "leiloes",
+    group: "previdenciario",
+    name: "Leilões",
+    text: "Análise de imóvel e pós-arrematação.",
+    points: ["Lista de riscos", "Etapas até a posse"],
+    href: "/app/leiloes",
+  },
+  {
+    slug: "honorarios",
+    group: "financeiro",
+    name: "Financeiro",
+    text: "Honorários, contas e cobranças.",
+    points: ["A receber e a pagar", "Fluxo de caixa"],
+    href: "/app/financeiro",
+  },
+  {
+    slug: "equipes",
+    group: "empresarial",
+    name: "Equipe e permissões",
+    text: "Cada pessoa vê só o que precisa.",
+    points: ["Convites por e-mail", "Papéis e histórico de ações"],
+    href: "/app/participantes",
+  },
+  {
+    slug: "educacao",
+    group: "empresarial",
+    name: "Cursos",
+    text: "Trilhas, aulas e certificados.",
+    points: ["Progresso por aula", "Certificado com verificação"],
+    href: "/app/educacao",
+    open: "/educacao",
+  },
+  {
+    slug: "fluxos-trabalho",
+    group: "automacao",
+    name: "Fluxos automáticos",
+    text: "Regras que criam tarefas e avisos.",
+    points: ["Você define o gatilho", "Histórico de cada execução"],
+    href: "/app/control/automacoes",
+  },
+];
+
+/** Endereços antigos do catálogo que hoje fazem parte de outra ferramenta. */
+const OLD: Record<string, string> = {
+  "processos-judiciais": "casos",
+  "processos-administrativos": "casos",
+  tarefas: "agenda",
+  relatorios: "honorarios",
+  contatos: "clientes",
+  atendimentos: "clientes",
+  "potenciais-clientes": "clientes",
+  "atendimento-online": "marketplace-juridico",
+  dossies: "documentos",
+  "perfil-profissional": "rede",
+  "cobrancas-asaas": "honorarios",
+  organizacoes: "equipes",
+  permissoes: "equipes",
+  lembretes: "agenda",
+  "analise-documentos": "assistente-ia",
+  "peticoes-assistidas": "peticionar",
+  "integracao-pagamentos": "honorarios",
+  "integracao-email": "clientes",
+  "integracao-agenda": "agenda",
+  "integracao-ia": "assistente-ia",
+};
+export const findTool = (slug: string) => TOOLS.find((tool) => tool.slug === (OLD[slug] ?? slug));
+
+export const SOLUTIONS = [
+  {
+    slug: "advogados",
+    title: "Para advogados",
+    text: "Casos, prazos, intimações e documentos sem planilha.",
+    tools: ["casos", "prazos", "integracao-tribunais", "assistente-ia", "documentos", "peticionar"],
+  },
+  {
+    slug: "escritorios",
+    title: "Para escritórios",
+    text: "A equipe trabalha no mesmo lugar, cada um com o seu acesso.",
+    tools: ["equipes", "casos", "clientes", "honorarios", "portal-cliente", "fluxos-trabalho"],
+  },
+  {
+    slug: "empresas",
+    title: "Para empresas",
+    text: "Contratos, processos e obrigações sob controle.",
+    tools: [
+      "contratos",
+      "casos",
+      "tributario",
+      "trabalhista",
+      "documentos",
+      "marketplace-juridico",
+    ],
+  },
+  {
+    slug: "departamentos-juridicos",
+    title: "Para departamentos jurídicos",
+    text: "Acompanhe a carteira e quem cuida de cada assunto.",
+    tools: ["casos", "contratos", "equipes", "prazos", "assistente-ia", "honorarios"],
+  },
+  {
+    slug: "clientes",
+    title: "Para quem precisa de um advogado",
+    text: "Encontre um profissional ou faça o pedido com ajuda.",
+    tools: ["marketplace-juridico", "protocolo-inss", "assistente-ia", "portal-cliente"],
+  },
+] as const;

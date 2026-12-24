@@ -58,10 +58,7 @@ export default function PagamentosPage() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Pagamentos" }]}
       />
-      <PageHeader
-        title="Pagamentos"
-        description="Pagamentos confirmados ou registrados. Nunca confie só no redirect do provedor."
-      />
+      <PageHeader title="Pagamentos" description="Pagamentos confirmados." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

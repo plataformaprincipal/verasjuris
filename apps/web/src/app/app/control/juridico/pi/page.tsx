@@ -60,7 +60,10 @@ export default function Page() {
           { label: "PI" },
         ]}
       />
-      <PageHeader title="Propriedade intelectual" description="Ativos de PI da organização." />
+      <PageHeader
+        title="Propriedade intelectual"
+        description="Marcas, patentes e outros registros."
+      />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

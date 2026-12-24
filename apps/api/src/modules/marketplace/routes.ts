@@ -23,6 +23,8 @@ import {
   updateMarketplaceServiceSchema,
   uuidSchema,
 } from "@verasjuris/validation";
+import { AppError } from "@verasjuris/types";
+import { salesStatus } from "../store/sales.js";
 import type { FastifyInstance } from "fastify";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
 import {
@@ -82,13 +84,21 @@ type Params = {
   professionalUserId?: string;
 };
 
-function marketplaceDeps(deps: ApiDeps): MarketplaceModuleDeps {
+export function marketplaceDeps(deps: ApiDeps): MarketplaceModuleDeps {
   if (!deps.paymentProvider) {
     throw new Error("PaymentProvider não configurado em ApiDeps.");
   }
   return {
     paymentProvider: deps.paymentProvider,
     rateLimiter: deps.rateLimiter,
+    assertSalesOpen: async () => {
+      // Sem Asaas ligado (testes e desenvolvimento) vale a regra do próprio provedor.
+      if (!deps.asaas) return;
+      const sales = await salesStatus({ db: deps.db, asaas: deps.asaas });
+      if (!sales.open) {
+        throw new AppError("CONFLICT", "As vendas ainda não foram abertas. Nada foi cobrado.");
+      }
+    },
   };
 }
 

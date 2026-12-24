@@ -93,7 +93,7 @@ export default function PrevidenciarioCalculosPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Cálculos previdenciários"
-        description="Motores determinísticos com memória de cálculo e revisão humana obrigatória."
+        description="Cálculos com a memória aberta para o advogado conferir."
         actions={
           canCalculate ? (
             <ButtonLink href="/app/previdenciario/calculos/novo" variant="primary">

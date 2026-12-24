@@ -85,7 +85,7 @@ export default function ContratosDashboardPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Contratos"
-        description="Ciclo de vida, aprovações e assinatura — sem simular envio ao provedor quando NOT_CONFIGURED."
+        description="Do rascunho à renovação."
         actions={
           canCreate ? (
             <ButtonLink href="/app/contratos/novo" variant="primary">

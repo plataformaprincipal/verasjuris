@@ -75,7 +75,7 @@ export default function CasoDossiePage() {
       />
       <PageHeader
         title="Dossiê eletrônico"
-        description="Projeção documental do caso — não há entidade Dossier persistida."
+        description="Todos os documentos do caso, por assunto."
       />
       <Alert tone="info" title="Projeção">
         {note}

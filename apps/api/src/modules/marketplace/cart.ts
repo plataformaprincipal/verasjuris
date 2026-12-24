@@ -24,6 +24,8 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { authorize, iso } from "../ai/shared.js";
 import type { RequestMeta } from "../auth/service.js";
 import { initiateMarketplaceProviderPayment, type MarketplaceModuleDeps } from "./service.js";
+import { pricesVisible } from "./catalog.js";
+import { applyCoupon, payerDocument, useCoupon } from "../partner-money/service.js";
 
 type CheckoutAttemptRow = typeof marketplaceCheckoutAttempts.$inferSelect;
 
@@ -185,7 +187,18 @@ export async function addMarketplaceCartItem(
       eq(professionalServices.active, true),
     ),
   });
-  if (!service) throw new AppError("NOT_FOUND", "Serviço não encontrado ou indisponível.");
+  if (!service || service.hiddenReason) {
+    throw new AppError("NOT_FOUND", "Serviço não encontrado ou indisponível.");
+  }
+  if (service.professionalProfileId === account.user.id) {
+    throw new AppError("CONFLICT", "Você não pode contratar o próprio serviço.");
+  }
+  if (!(await pricesVisible(db, service.categoryId))) {
+    throw new AppError(
+      "CONFLICT",
+      "Serviço de advocacia é contratado por orçamento. Peça um orçamento ao profissional.",
+    );
+  }
 
   const cart = await ensureOpenCart(db, organizationId, account.user.id);
   if (cart.status !== "open") {
@@ -531,6 +544,7 @@ async function processCheckoutAttemptItems(
   paymentMethod: "pix" | "boleto" | "credit_card",
   deps: MarketplaceModuleDeps,
   meta: RequestMeta,
+  payer?: string,
 ) {
   const now = new Date();
   await db
@@ -595,7 +609,9 @@ async function processCheckoutAttemptItems(
           );
         }
         const expected = unit * working.quantity;
-        if (expected !== working.amountCents) {
+        const discount = expected - working.amountCents;
+        // Diferença só é aceita quando um cupom foi gravado na tentativa.
+        if (discount < 0 || (discount > 0 && !attempt.snapshotJson.coupon)) {
           throw new AppError("CONFLICT", "Subtotal inconsistente com o snapshot do checkout.");
         }
 
@@ -624,7 +640,7 @@ async function processCheckoutAttemptItems(
         account,
         organizationId,
         engagementId,
-        { paymentMethod },
+        { paymentMethod, ...(payer ? { payerDocument: payer } : {}) },
         deps,
         meta,
       );
@@ -715,6 +731,8 @@ export async function checkoutMarketplaceCart(
     paymentMethod: "pix" | "boleto" | "credit_card";
     acceptTerms: true;
     clientId?: string;
+    couponCode?: string;
+    payerDocument?: string;
     idempotencyKey: string;
   },
   deps: MarketplaceModuleDeps,
@@ -748,6 +766,7 @@ export async function checkoutMarketplaceCart(
       (attempt.paymentMethod as "pix" | "boleto" | "credit_card") || input.paymentMethod,
       deps,
       meta,
+      input.payerDocument,
     );
     const finalAttempt = resumed ?? attempt;
     await recordAudit(db, {
@@ -764,6 +783,10 @@ export async function checkoutMarketplaceCart(
     const bundle = await loadCheckoutAttemptBundle(db, finalAttempt);
     return { ...bundle, replayed: true as const };
   }
+
+  // Sem CPF ou CNPJ o Asaas recusa a cobrança: confere antes de criar qualquer pedido.
+  await payerDocument(db, account.user.id, organizationId, input.payerDocument);
+  await deps.assertSalesOpen?.();
 
   if (!attempt) {
     const snapshot = await getMarketplaceCart(db, account, organizationId);
@@ -822,6 +845,7 @@ export async function checkoutMarketplaceCart(
       });
     }
 
+    const coupon = input.couponCode ? await applyCoupon(db, input.couponCode, lineSnapshots) : null;
     const totalCents = lineSnapshots.reduce((sum, l) => sum + l.amountCents, 0);
     const now = new Date();
 
@@ -843,6 +867,7 @@ export async function checkoutMarketplaceCart(
               items: lineSnapshots,
               paymentMethod: input.paymentMethod,
               acceptTerms: true,
+              ...(coupon ? { coupon } : {}),
             },
           })
           .returning();
@@ -861,6 +886,8 @@ export async function checkoutMarketplaceCart(
             sortOrder: index,
           })),
         );
+
+        if (coupon) await useCoupon(tx, coupon.code);
 
         await tx
           .update(marketplaceCarts)
@@ -894,6 +921,7 @@ export async function checkoutMarketplaceCart(
     input.paymentMethod,
     deps,
     meta,
+    input.payerDocument,
   );
   const finalAttempt = processed ?? attempt;
 

@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  Banknote,
   Building2,
   ChevronLeft,
   ChevronRight,
@@ -9,6 +10,7 @@ import {
   HeadphonesIcon,
   LayoutDashboard,
   Plug,
+  ScrollText,
   Shield,
   Sparkles,
   Store,
@@ -17,9 +19,11 @@ import {
   UsersRound,
   Handshake,
 } from "lucide-react";
+import { PLATFORM_ROLE_NAMES, type PlatformRoleKey } from "@verasjuris/types";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { BrandMark } from "./brand-mark";
 
 const NAV = [
   { href: "/admin", label: "Visão geral", icon: LayoutDashboard, exact: true },
@@ -30,10 +34,12 @@ const NAV = [
   { href: "/admin/planos", label: "Planos e preços", icon: Tags },
   { href: "/admin/parceiros", label: "Parceiros", icon: Handshake },
   { href: "/admin/marketplace", label: "Marketplace", icon: Store },
+  { href: "/admin/repasses", label: "Repasses", icon: Banknote },
   { href: "/admin/social", label: "Rede social", icon: Activity },
   { href: "/admin/ia", label: "Inteligência artificial", icon: Sparkles },
   { href: "/admin/suporte", label: "Suporte", icon: HeadphonesIcon },
   { href: "/admin/integracoes", label: "Integrações", icon: Plug },
+  { href: "/admin/politicas", label: "Políticas e termos", icon: ScrollText },
   { href: "/admin/seguranca", label: "Segurança", icon: Shield },
 ] as const;
 
@@ -45,7 +51,7 @@ export function AdminShell({ children, roles }: { children: ReactNode; roles?: s
     <div className={`vj-admin-shell${collapsed ? " vj-admin-shell-collapsed" : ""}`}>
       <aside className="vj-admin-sidebar" aria-label="Navegação administrativa">
         <div className="vj-admin-brand">
-          <strong>VerasJuris</strong>
+          {!collapsed ? <BrandMark /> : null}
           {!collapsed ? <span className="vj-meta">Administração</span> : null}
         </div>
         <nav className="vj-admin-nav">
@@ -69,7 +75,15 @@ export function AdminShell({ children, roles }: { children: ReactNode; roles?: s
           })}
         </nav>
         <div className="vj-admin-sidebar-foot">
-          {roles?.length ? <p className="vj-meta">{collapsed ? "…" : roles.join(", ")}</p> : null}
+          {roles?.length ? (
+            <p className="vj-meta">
+              {collapsed
+                ? ""
+                : roles
+                    .map((role) => PLATFORM_ROLE_NAMES[role as PlatformRoleKey] ?? role)
+                    .join(", ")}
+            </p>
+          ) : null}
           <button
             type="button"
             className="vj-button vj-button-ghost"

@@ -55,26 +55,14 @@ function statusTone(status: string): Tone {
   return "neutral";
 }
 
-export function SignatureProviderBanner({
-  notConfigured,
-  providerLabel,
-}: {
-  notConfigured: boolean;
-  providerLabel?: string;
-}) {
+export function SignatureProviderBanner({ notConfigured }: { notConfigured: boolean }) {
   if (!notConfigured) return null;
   return (
     <Alert tone="warning" title="Assinatura eletrônica">
       {SIGNATURE_PROVIDER_NOT_CONFIGURED_MESSAGE}
-      {providerLabel ? (
-        <p className="vj-meta" style={{ marginTop: "0.5rem" }}>
-          Provider: {providerLabel}
-        </p>
-      ) : (
-        <p className="vj-meta" style={{ marginTop: "0.5rem" }}>
-          Provider: NOT_CONFIGURED
-        </p>
-      )}
+      <p>
+        <a href="/app/conexoes">Conectar um serviço de assinatura</a>
+      </p>
     </Alert>
   );
 }
@@ -227,7 +215,7 @@ export function SignatureRequestsList({ items }: { items: SignatureRequest[] }) 
       {items.map((s) => (
         <li key={s.id} className="vj-card">
           <Badge tone={statusTone(s.status)}>{s.status}</Badge>
-          <span className="vj-meta">{s.providerKey ?? "NOT_CONFIGURED"}</span>
+          <span className="vj-meta">{s.providerKey ?? "Registro manual"}</span>
         </li>
       ))}
     </ul>

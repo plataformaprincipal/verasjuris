@@ -52,10 +52,7 @@ export default function CompliancePage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Control", href: "/app/control" }, { label: "Compliance" }]} />
-      <PageHeader
-        title="Compliance"
-        description="Modelo risco → controle → teste → incidente → auditoria → obrigação."
-      />
+      <PageHeader title="Compliance" description="Riscos, controles, incidentes e obrigações." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

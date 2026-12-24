@@ -62,7 +62,7 @@ export default function ContratosAprovacoesPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader title="Aprovações pendentes" description="Contratos aguardando decisão humana." />
+      <PageHeader title="Aprovações pendentes" description="Contratos esperando decisão." />
       <SectionTabs
         label="Seções de contratos"
         items={CONTRATO_TABS}

@@ -93,10 +93,7 @@ export default function ClientsListPage() {
           { label: "Clientes" },
         ]}
       />
-      <PageHeader
-        title="Clientes"
-        description="Relacionamentos comerciais consolidados. Clientes podem originar-se de leads convertidos ou cadastro direto."
-      />
+      <PageHeader title="Clientes" description="Clientes da organização." />
       <form className="vj-card vj-stack vj-filters" onSubmit={applyFilters} aria-label="Filtros">
         <div className="vj-split">
           <FormField id="q" label="Busca">

@@ -220,7 +220,7 @@ export const CNIS_NOT_OFFICIAL_DISCLAIMER =
   "Dados de CNIS importados ou manuais. Não constituem extrato oficial do INSS.";
 
 export const PREVIDENTIARY_PROVIDER_NOT_CONFIGURED_MESSAGE =
-  "Provedor previdenciário/CNIS não está configurado neste ambiente. Cadastro e cálculo manuais continuam disponíveis.";
+  "A busca automática do CNIS não está ligada. Baixe o extrato no Meu INSS e cadastre os vínculos.";
 
 export const PREVIDENTIARY_REGIME_LABELS: Record<string, string> = {
   rgps: "RGPS",

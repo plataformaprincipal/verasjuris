@@ -69,7 +69,7 @@ export default function ComunicacaoDashboardPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Comunicação"
-        description="Templates, histórico e preferências — com aviso claro quando canais estão NOT_CONFIGURED."
+        description="Mensagens enviadas a clientes, modelos e preferências."
       />
       <SectionTabs
         label="Seções de comunicação"

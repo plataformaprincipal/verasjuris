@@ -60,10 +60,7 @@ export default function Page() {
           { label: "Contratos" },
         ]}
       />
-      <PageHeader
-        title="Contratos internos"
-        description="Reutiliza Contract/CLM — visão Control."
-      />
+      <PageHeader title="Contratos internos" description="Contratos da própria organização." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

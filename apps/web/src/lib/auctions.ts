@@ -179,10 +179,9 @@ export const AUCTION_SOURCE_LABELS: Record<AuctionSource, string> = {
 };
 
 export const AUCTION_PROVIDER_NOT_CONFIGURED_MESSAGE =
-  "Não há provedor externo de leilões configurado neste ambiente. O cadastro manual continua disponível.";
+  "Os leilões são cadastrados à mão, com os dados do edital.";
 
-export const BID_NOT_CONFIGURED_MESSAGE =
-  "Lance eletrônico não está disponível neste ambiente. Nenhuma operação de lance foi iniciada.";
+export const BID_NOT_CONFIGURED_MESSAGE = "O lance é dado no site do leiloeiro. Nada foi enviado.";
 
 export const COST_ESTIMATE_DISCLAIMER = "Estimativa com base nos valores informados.";
 

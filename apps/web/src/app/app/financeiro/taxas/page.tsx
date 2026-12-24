@@ -45,10 +45,7 @@ export default function TaxasPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Taxas" }]} />
-      <PageHeader
-        title="Taxas da plataforma"
-        description="Regras de taxa (BPS) por base de negócio."
-      />
+      <PageHeader title="Taxas da plataforma" description="Taxas por tipo de negócio." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

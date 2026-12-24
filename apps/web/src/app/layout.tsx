@@ -19,11 +19,26 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://www.verasjuris.com"),
   title: { default: "VerasJuris", template: "%s · VerasJuris" },
   description:
     "Plataforma jurídica para organizar processos, clientes, documentos, atendimentos e operações, com automação e inteligência artificial assistida.",
   applicationName: "VerasJuris",
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-96x96.png", sizes: "96x96", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  openGraph: {
+    siteName: "VerasJuris",
+    locale: "pt_BR",
+    type: "website",
+    images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "VerasJuris" }],
+  },
 };
 
 export const viewport: Viewport = {

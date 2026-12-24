@@ -103,7 +103,7 @@ export default function IaJobsPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Jobs de processamento"
-        description="Tarefas em segundo plano: extração de texto, OCR, classificação e análises assistidas."
+        description="Tarefas em andamento: leitura, classificação e análise de documentos."
       />
       <SectionTabs label="Seções de IA" items={IA_TABS} current="/app/ia/jobs" />
 

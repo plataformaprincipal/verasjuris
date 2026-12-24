@@ -7,7 +7,7 @@ export default function DoutrinaPage() {
   return (
     <ResearchCatalogPage
       title="Doutrina"
-      description="Referências bibliográficas do catálogo. Sem licença, apenas metadados — nunca texto integral inventado."
+      description="Referências de livros e artigos."
       sourceType="doctrine"
       href="/app/pesquisa/doutrina"
       emptyTitle="Nenhuma doutrina no catálogo"
