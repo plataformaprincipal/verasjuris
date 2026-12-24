@@ -114,12 +114,9 @@ export function MarketplacePublicCatalog() {
   const filtered = Boolean(q || categoryId || deliveryMode || maxPrice);
 
   return (
-    <section className="vj-stack" aria-labelledby="catalogo-titulo">
-      <h2 id="catalogo-titulo" className="vj-section-title">
-        Serviços disponíveis
-      </h2>
+    <section className="vj-stack" aria-label="Serviços disponíveis">
       <form
-        className="vj-inline-form"
+        className="vj-filters"
         onSubmit={(e) => e.preventDefault()}
         aria-label="Filtros do catálogo"
       >

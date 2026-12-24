@@ -1172,7 +1172,7 @@ import {
   enterpriseSlasRelations,
 } from "./enterprise.js";
 import { accessibilityPreferences, accessibilityPreferencesRelations } from "./accessibility.js";
-import { contentTranslations, contentTranslationsRelations } from "./i18n.js";
+import { contentTranslations, uiTranslations, contentTranslationsRelations } from "./i18n.js";
 import {
   assistantConversations,
   assistantProjects,
@@ -2226,6 +2226,7 @@ export const schema = {
   accessibilityPreferences,
   accessibilityPreferencesRelations,
   contentTranslations,
+  uiTranslations,
   contentTranslationsRelations,
   assistantConversations,
   assistantProjects,

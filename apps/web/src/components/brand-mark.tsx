@@ -1,9 +1,16 @@
+/** Assinatura oficial, tirada do Manual da Marca. */
 export function BrandMark({ variant = "positive" }: { variant?: "positive" | "negative" }) {
-  // Official master SVGs are not published yet (see public/brand/README.md).
-  // Use the approved text treatment until authorized assets are available.
+  const negative = variant === "negative";
   return (
-    <span className={`vj-brand-text${variant === "negative" ? " vj-brand-text-inverse" : ""}`}>
-      VerasJuris
+    <span className={`vj-logo${negative ? " vj-logo-negative" : ""}`}>
+      {/* biome-ignore lint/performance/noImgElement: arquivo pequeno e fixo, sem redimensionar. */}
+      <img
+        className="vj-logo-light"
+        src={negative ? "/brand/logo-negativa.png" : "/brand/logo-positiva.png"}
+        alt="VerasJuris"
+        width={160}
+        height={negative ? 36 : 33}
+      />
     </span>
   );
 }

@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "VerasJuris",
     short_name: "VerasJuris",
-    description: "Organizar trabalho jurídico com controle humano.",
+    description: "Casos, prazos, documentos e serviços jurídicos em um só lugar.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",
@@ -12,18 +12,11 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "pt-BR",
     orientation: "any",
     icons: [
-      {
-        src: "/brand/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
-        purpose: "any",
-      },
-      {
-        src: "/brand/icon.svg",
-        sizes: "192x192",
-        type: "image/svg+xml",
-        purpose: "maskable",
-      },
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon-maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+      { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
   };
 }

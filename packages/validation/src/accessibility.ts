@@ -14,7 +14,7 @@ export const CONTRAST_MODES = ["normal", "high", "extra_high", "dark_high_contra
 export const INTERFACE_DENSITIES = ["comfortable", "compact", "spacious"] as const;
 
 export const accessibilityPreferencesSchema = z.object({
-  fontScalePercent: z.number().int().min(100).max(250).default(100),
+  fontScalePercent: z.number().int().min(80).max(250).default(100),
   contrastMode: z.enum(CONTRAST_MODES).default("normal"),
   colorBlindnessMode: z.enum(COLOR_BLINDNESS_MODES).default("none"),
   reduceMotion: z.boolean().default(false),
@@ -33,6 +33,14 @@ export const accessibilityPreferencesSchema = z.object({
   interfaceDensity: z.enum(INTERFACE_DENSITIES).optional(),
   activeProfile: z.string().trim().max(64).nullable().optional(),
   reducedTransparency: z.boolean().optional(),
+  extras: z
+    .object({
+      underlineLinks: z.boolean().optional(),
+      highlightInteractive: z.boolean().optional(),
+      letterSpacing: z.enum(["normal", "wide", "wider"]).optional(),
+      colorTheme: z.enum(["system", "light", "dark", "black"]).optional(),
+    })
+    .optional(),
 });
 
 export const updateAccessibilityPreferencesSchema = patch(accessibilityPreferencesSchema);

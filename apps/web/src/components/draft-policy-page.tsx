@@ -25,7 +25,7 @@ export function DraftPolicyPage({
           RASCUNHO — conteúdo institucional sem aprovação jurídica final. Não tratar como política
           publicada.
         </p>
-        <div className="vj-prose">
+        <div className="vj-prose" translate="no">
           {children ?? (
             <p>
               Este documento é um placeholder versionável (status DRAFT). A versão oficial será

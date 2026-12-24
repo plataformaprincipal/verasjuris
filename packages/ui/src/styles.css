@@ -5641,3 +5641,142 @@ ol.vj-steps > li::before {
 .vj-home-features p {
   margin: 0;
 }
+
+/* Acessibilidade e idioma */
+.vj-a11y-group {
+  display: grid;
+  gap: var(--vj-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.vj-a11y-group legend {
+  margin-bottom: var(--vj-space-2);
+  padding: 0;
+  font-weight: var(--vj-weight-semibold);
+}
+.vj-a11y-size {
+  display: flex;
+  align-items: center;
+  gap: var(--vj-space-3);
+}
+.vj-a11y-size output {
+  min-width: 4rem;
+  text-align: center;
+}
+.vj-a11y-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vj-space-2);
+}
+.vj-a11y-options button {
+  min-height: 2.75rem;
+  padding: 0 var(--vj-space-3);
+  border: 1px solid var(--vj-border-strong);
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-white);
+  color: var(--vj-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.vj-a11y-options button[aria-pressed="true"] {
+  border-color: var(--vj-navy);
+  background: var(--vj-navy);
+  color: var(--vj-white);
+}
+.vj-language {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vj-space-1);
+  color: var(--vj-navy);
+}
+.vj-language select {
+  min-height: 2.75rem;
+  padding: 0 var(--vj-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--vj-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.vj-language select:hover {
+  border-color: var(--vj-border-strong);
+}
+.vj-language option {
+  background: var(--vj-white);
+  color: var(--vj-ink);
+}
+html[data-contrast="high"] :is(input, select, textarea, button),
+html[data-contrast="dark_high_contrast"] :is(input, select, textarea, button) {
+  border-color: currentColor;
+}
+html[data-contrast="dark_high_contrast"] {
+  --vj-success: #7ee2a8;
+  --vj-warning: #ffc58a;
+  --vj-error: #ffa39b;
+  --vj-success-bg: #001a0d;
+  --vj-warning-bg: #1f1000;
+  --vj-error-bg: #240400;
+  --vj-border-strong: #ffffff;
+  --vj-blue-hover: #9cc2ff;
+}
+html[data-contrast="dark_high_contrast"] :is(.vj-button-primary, .vj-fab) {
+  color: #000000;
+}
+html[data-contrast="dark_high_contrast"] .vj-public-shell {
+  background: var(--vj-canvas);
+}
+
+/* Na conversa o botão de acessibilidade não cobre o campo de texto */
+body:has(.vj-chat) .vj-fab-a11y {
+  top: 50%;
+  right: 0;
+  bottom: auto;
+  border-radius: 999px 0 0 999px;
+}
+.vj-chat {
+  height: calc(100dvh - 13rem);
+}
+.vj-display {
+  max-width: 24ch;
+}
+@media (max-width: 60rem) {
+  .vj-chat {
+    height: calc(100dvh - 11rem);
+  }
+  .vj-chat-empty li:nth-child(n + 3) {
+    display: none;
+  }
+}
+.vj-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--vj-space-3);
+}
+.vj-filters label {
+  display: grid;
+  gap: var(--vj-space-1);
+}
+.vj-filters :is(input, select) {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--vj-space-3);
+  border: 1px solid var(--vj-border-strong);
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-white);
+  color: inherit;
+  font: inherit;
+}
+.vj-logo {
+  display: inline-block;
+  line-height: 0;
+}
+.vj-logo img {
+  width: 10rem;
+  height: auto;
+}
+html[data-contrast="dark_high_contrast"] .vj-logo:not(.vj-logo-negative) img {
+  filter: brightness(0) invert(1);
+}

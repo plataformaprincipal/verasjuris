@@ -221,6 +221,7 @@ import {
 import { registerEnterpriseRoutes } from "./modules/enterprise/routes.js";
 import { registerAccessibilityRoutes } from "./modules/accessibility/routes.js";
 import { registerI18nRoutes } from "./modules/i18n/routes.js";
+import { fillUiTranslations } from "./modules/i18n/ui.js";
 import { prunePublicUse } from "./modules/ai/governor.js";
 import { assistantDeps, registerAssistantRoutes } from "./modules/assistant/routes.js";
 import { runDueSchedules } from "./modules/assistant/scheduler.js";
@@ -591,7 +592,7 @@ export async function buildApp(options: BuildAppOptions) {
       await prunePublicUse(options.db);
       return {
         schedules: await runDueSchedules(app, assistantDeps(deps), {
-          deadlineAt: Date.now() + 200_000,
+          deadlineAt: Date.now() + 90_000,
         }),
         finance: await scheduledFinanceCheck(storeAdminDeps(deps)),
         ai: stale
@@ -603,6 +604,10 @@ export async function buildApp(options: BuildAppOptions) {
               })
             ).detail
           : last.detail,
+        translations: await fillUiTranslations(
+          { db: options.db, studio: options.studio ?? null },
+          { deadlineAt: Date.now() + 90_000 },
+        ),
       };
     },
   });

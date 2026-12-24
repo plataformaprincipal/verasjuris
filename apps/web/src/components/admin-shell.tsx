@@ -20,6 +20,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { BrandMark } from "./brand-mark";
 
 const NAV = [
   { href: "/admin", label: "Visão geral", icon: LayoutDashboard, exact: true },
@@ -45,7 +46,7 @@ export function AdminShell({ children, roles }: { children: ReactNode; roles?: s
     <div className={`vj-admin-shell${collapsed ? " vj-admin-shell-collapsed" : ""}`}>
       <aside className="vj-admin-sidebar" aria-label="Navegação administrativa">
         <div className="vj-admin-brand">
-          <strong>VerasJuris</strong>
+          {!collapsed ? <BrandMark /> : null}
           {!collapsed ? <span className="vj-meta">Administração</span> : null}
         </div>
         <nav className="vj-admin-nav">

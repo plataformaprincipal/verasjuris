@@ -849,6 +849,7 @@ export * from "./privacy.js";
 export * from "./enterprise.js";
 export * from "./accessibility.js";
 export * from "./patch.js";
+export * from "./ui-translate.js";
 export * from "./assistant.js";
 export * from "./integrations.js";
 export * from "./i18n.js";

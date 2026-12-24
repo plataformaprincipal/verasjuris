@@ -3,16 +3,26 @@ import {
   jurisdictionContextSchema,
   parseInput,
   requestMachineTranslationSchema,
+  UI_LOCALES,
   updateLocalePreferencesSchema,
   uuidSchema,
 } from "@verasjuris/validation";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAccount, type ApiDeps } from "../auth/routes.js";
+import { uiDictionary } from "./ui.js";
 import { I18nService } from "./service.js";
 
 export async function registerI18nRoutes(app: FastifyInstance, deps: ApiDeps): Promise<void> {
   const svc = () => new I18nService(deps.db, deps.translationProvider!);
+
+  app.get("/i18n/ui/:locale", async (request, reply) => {
+    const locale = parseInput(z.enum(UI_LOCALES), (request.params as { locale: string }).locale);
+    const entries = await uiDictionary(deps.db, locale);
+    return reply
+      .header("cache-control", "public, max-age=1800, stale-while-revalidate=86400")
+      .send({ entries });
+  });
 
   app.put("/me/locale-preferences", async (request, reply) => {
     const account = await requireAccount(deps, request);

@@ -93,7 +93,7 @@ export function PublicSiteHeader() {
               {t("nav.contact")}
             </a>
           </Menu>
-          <LanguageSwitcher compact />
+          <LanguageSwitcher />
           {account === undefined ? (
             <span className="vj-meta" aria-live="polite">
               …

@@ -76,7 +76,7 @@ export function LegalDocumentView({
   }
 
   return (
-    <div className={`vj-legal-doc ${compact ? "vj-legal-doc-compact" : ""}`.trim()}>
+    <div translate="no" className={`vj-legal-doc ${compact ? "vj-legal-doc-compact" : ""}`.trim()}>
       <div className="vj-legal-progress" aria-hidden="true">
         <span style={{ width: `${progress}%` }} />
       </div>
