@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -147,9 +148,10 @@ export const createContractSchema = z.object({
   sourceDraftId: optionalUuid,
 });
 
-export const updateContractSchema = createContractSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateContractSchema = patch(createContractSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const contractListQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -203,10 +205,9 @@ export const createContractPartySchema = z.object({
   phone: z.string().trim().max(40).optional(),
 });
 
-export const updateContractPartySchema = createContractPartySchema
-  .omit({ contractId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateContractPartySchema = patch(
+  createContractPartySchema.omit({ contractId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const contractPartyListQuerySchema = z.object({
   contractId: optionalUuid,
@@ -226,9 +227,10 @@ export const createContractClauseSchema = z.object({
   locked: z.boolean().optional(),
 });
 
-export const updateContractClauseSchema = createContractClauseSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateContractClauseSchema = patch(createContractClauseSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const contractClauseListQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -261,9 +263,10 @@ export const createContractApprovalPolicySchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateContractApprovalPolicySchema = createContractApprovalPolicySchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateContractApprovalPolicySchema = patch(createContractApprovalPolicySchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createContractApprovalSchema = z.object({
   contractId: uuid,
@@ -353,10 +356,9 @@ export const createContractRenewalSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateContractRenewalSchema = createContractRenewalSchema
-  .omit({ contractId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateContractRenewalSchema = patch(
+  createContractRenewalSchema.omit({ contractId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const contractRenewalListQuerySchema = z.object({
   contractId: optionalUuid,
@@ -376,10 +378,9 @@ export const createContractObligationSchema = z.object({
   status: z.enum(CONTRACT_OBLIGATION_STATUSES).default("open"),
 });
 
-export const updateContractObligationSchema = createContractObligationSchema
-  .omit({ contractId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateContractObligationSchema = patch(
+  createContractObligationSchema.omit({ contractId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const contractObligationListQuerySchema = z.object({
   contractId: optionalUuid,
@@ -402,10 +403,9 @@ export const createContractTerminationSchema = z.object({
   sourceDocumentId: optionalUuid,
 });
 
-export const updateContractTerminationSchema = createContractTerminationSchema
-  .omit({ contractId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateContractTerminationSchema = patch(
+  createContractTerminationSchema.omit({ contractId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const contractTerminationListQuerySchema = z.object({
   contractId: optionalUuid,
@@ -426,10 +426,9 @@ export const createContractAmendmentSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateContractAmendmentSchema = createContractAmendmentSchema
-  .omit({ parentContractId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateContractAmendmentSchema = patch(
+  createContractAmendmentSchema.omit({ parentContractId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createContractTemplateSchema = z.object({
   title: z.string().trim().min(2).max(300),
@@ -439,9 +438,10 @@ export const createContractTemplateSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateContractTemplateSchema = createContractTemplateSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateContractTemplateSchema = patch(createContractTemplateSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const contractTemplateListQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),

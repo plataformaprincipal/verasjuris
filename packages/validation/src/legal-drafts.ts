@@ -73,8 +73,8 @@ export const createLegalDraftSchema = z.object({
   templateId: optionalUuid,
   templateVersionId: optionalUuid,
   content: z.string().max(500_000).optional(),
-  structuredData: z.record(z.unknown()).optional(),
-  variableValues: z.record(z.unknown()).optional(),
+  structuredData: z.record(z.string(), z.unknown()).optional(),
+  variableValues: z.record(z.string(), z.unknown()).optional(),
   sourceSetId: optionalUuid,
   idempotencyKey: idempotencyKey.optional(),
 });
@@ -84,8 +84,8 @@ export const updateLegalDraftSchema = z
     title: z.string().trim().min(2).max(300).optional(),
     documentType: z.enum(LEGAL_TEMPLATE_TYPES).optional(),
     content: z.string().max(500_000).nullable().optional(),
-    structuredData: z.record(z.unknown()).nullable().optional(),
-    variableValues: z.record(z.unknown()).optional(),
+    structuredData: z.record(z.string(), z.unknown()).nullable().optional(),
+    variableValues: z.record(z.string(), z.unknown()).optional(),
     reviewComment: z.string().trim().max(4000).nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
@@ -136,7 +136,7 @@ export const createLegalDraftSourceSetSchema = z.object({
         documentVersionId: optionalUuid,
         instructionText: z.string().trim().max(8000).optional(),
         sortOrder: z.number().int().min(0).max(10_000).default(0),
-        metadata: z.record(z.unknown()).optional(),
+        metadata: z.record(z.string(), z.unknown()).optional(),
       }),
     )
     .max(200)
@@ -170,7 +170,7 @@ export const updateLegalDraftChecklistItemSchema = z
 
 export const createLegalDraftVersionSchema = z.object({
   content: z.string().max(500_000).optional(),
-  structuredData: z.record(z.unknown()).optional(),
+  structuredData: z.record(z.string(), z.unknown()).optional(),
   changeSummary: z.string().trim().max(2000).optional(),
 });
 

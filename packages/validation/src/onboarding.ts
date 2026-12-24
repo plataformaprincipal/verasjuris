@@ -179,10 +179,10 @@ const passwordPairSchema = z
 
 const termsSchema = z.object({
   acceptTerms: z.literal(true, {
-    errorMap: () => ({ message: "Aceite os Termos de Uso para continuar." }),
+    error: "Aceite os Termos de Uso para continuar.",
   }),
   acceptPrivacy: z.literal(true, {
-    errorMap: () => ({ message: "Aceite a Política de Privacidade para continuar." }),
+    error: "Aceite a Política de Privacidade para continuar.",
   }),
   acceptMarketing: z.boolean().optional().default(false),
   representationDeclaration: z.boolean().optional(),
@@ -242,10 +242,10 @@ const onboardingRegisterObjectSchema = z
     password: passwordSchema,
     passwordConfirm: z.string().min(1, "Confirme a senha."),
     acceptTerms: z.literal(true, {
-      errorMap: () => ({ message: "Aceite os Termos de Uso para continuar." }),
+      error: "Aceite os Termos de Uso para continuar.",
     }),
     acceptPrivacy: z.literal(true, {
-      errorMap: () => ({ message: "Aceite a Política de Privacidade para continuar." }),
+      error: "Aceite a Política de Privacidade para continuar.",
     }),
     acceptMarketing: z.boolean().optional().default(false),
     representationDeclaration: z.boolean().optional(),

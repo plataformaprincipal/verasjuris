@@ -3,7 +3,18 @@
  * Sem ações críticas autônomas; subject a permissões.
  */
 import { relations } from "drizzle-orm";
-import { index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { organizations, users } from "./identity.js";
 
 const timestamps = {
@@ -30,6 +41,97 @@ export const assistantFeedbackRatingEnum = pgEnum("assistant_feedback_rating", [
   "neutral",
 ]);
 
+/** Pasta de conversas com instruções próprias. */
+export const assistantProjects = pgTable(
+  "assistant_projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    instructions: text("instructions").notNull().default(""),
+    ...timestamps,
+  },
+  (table) => [index("assistant_projects_user_idx").on(table.organizationId, table.userId)],
+);
+
+/** Memória: só o que a pessoa escreveu ou aprovou. Uma linha por pessoa e organização. */
+export const assistantMemories = pgTable(
+  "assistant_memories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(true),
+    content: text("content").notNull().default(""),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("assistant_memories_user_unique").on(table.organizationId, table.userId)],
+);
+
+/** O que o agente propôs fazer. Só roda depois do "sim" da pessoa. */
+export const assistantActions = pgTable(
+  "assistant_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id"),
+    tool: text("tool").notNull(),
+    summary: text("summary").notNull(),
+    arguments: jsonb("arguments").$type<Record<string, unknown>>().notNull(),
+    /** proposed | running | done | failed | rejected */
+    status: text("status").notNull().default("proposed"),
+    result: jsonb("result").$type<Record<string, unknown>>(),
+    error: text("error"),
+    decidedAt: timestamp("decided_at", { withTimezone: true, mode: "date" }),
+    finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
+    ...timestamps,
+  },
+  (table) => [index("assistant_actions_user_idx").on(table.organizationId, table.userId)],
+);
+
+/** Tarefa que se repete: resumo da semana, lembrete de prazos, pesquisa periódica. */
+export const assistantSchedules = pgTable(
+  "assistant_schedules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    prompt: text("prompt").notNull(),
+    /** daily | weekdays | weekly */
+    cadence: text("cadence").notNull(),
+    hour: integer("hour").notNull(),
+    active: boolean("active").notNull().default(true),
+    conversationId: uuid("conversation_id"),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true, mode: "date" }).notNull(),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true, mode: "date" }),
+    lastError: text("last_error"),
+    ...timestamps,
+  },
+  (table) => [
+    index("assistant_schedules_due_idx").on(table.nextRunAt),
+    index("assistant_schedules_user_idx").on(table.organizationId, table.userId),
+  ],
+);
+
 export const assistantConversations = pgTable(
   "assistant_conversations",
   {
@@ -40,6 +142,7 @@ export const assistantConversations = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => assistantProjects.id, { onDelete: "set null" }),
     title: text("title"),
     locale: text("locale").notNull().default("pt-BR"),
     status: assistantConversationStatusEnum("status").notNull().default("active"),

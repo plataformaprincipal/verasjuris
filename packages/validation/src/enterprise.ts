@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 export const SSO_PROTOCOLS = ["saml", "oidc"] as const;
 export const ENTERPRISE_SSO_STATUSES = ["draft", "active", "disabled", "not_configured"] as const;
@@ -14,7 +15,7 @@ export const createEnterpriseSsoConfigSchema = z.object({
   enabled: z.boolean().default(false),
 });
 
-export const updateEnterpriseSsoConfigSchema = createEnterpriseSsoConfigSchema.partial();
+export const updateEnterpriseSsoConfigSchema = patch(createEnterpriseSsoConfigSchema);
 
 export const createScimConfigSchema = z.object({
   enabled: z.boolean().default(false),

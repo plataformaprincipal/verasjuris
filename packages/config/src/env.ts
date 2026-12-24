@@ -44,7 +44,7 @@ export const apiEnvSchema = z.object({
   SUPABASE_URL: optionalString,
   SUPABASE_SERVICE_ROLE_KEY: optionalSecret,
   SUPABASE_STORAGE_BUCKET: optionalString,
-  DOCUMENT_MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(10),
+  DOCUMENT_MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(25),
   MALWARE_SCANNER_PROVIDER: z.enum(["not_configured"]).default("not_configured"),
   TEMPORARY_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(120),
   DOCUMENT_DOWNLOAD_TOKEN_SECRET: z.string().min(16).optional(),

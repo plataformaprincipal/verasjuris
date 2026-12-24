@@ -6,7 +6,13 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
-import { call, registerVerified, sessionFrom, testPassword as password } from "./test-helpers.js";
+import {
+  allowSeats,
+  call,
+  registerVerified,
+  sessionFrom,
+  testPassword as password,
+} from "./test-helpers.js";
 
 describe("Etapa 1 — identidade", () => {
   const started = createTestDatabase();
@@ -175,6 +181,7 @@ describe("Etapa 1 — identidade", () => {
     const id1 = org1.json<{ organization: { id: string } }>().organization.id;
     const id2 = org2.json<{ organization: { id: string } }>().organization.id;
     const id3 = org3.json<{ organization: { id: string } }>().organization.id;
+    await allowSeats((await started).db, id1, id2, id3);
 
     await call(
       app,

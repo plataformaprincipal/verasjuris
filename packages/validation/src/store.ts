@@ -77,3 +77,73 @@ export const adminRefundSchema = z.object({
   reason: z.string().trim().min(5, "Explique o motivo.").max(500),
   confirm: z.literal(true),
 });
+
+/** Valores em milionésimos de dólar, por milhão de tokens. */
+const modelPriceSchema = z.object({
+  input: z.number().int().min(0).max(1_000_000_000),
+  output: z.number().int().min(0).max(1_000_000_000),
+});
+const micros = (fallback: number) => z.number().int().min(0).max(100_000_000_000).default(fallback);
+const credits = (fallback: number) => z.number().int().min(0).max(1_000).default(fallback);
+const USD = 1_000_000;
+
+export const AI_KINDS = {
+  chat: "Mensagem simples",
+  advanced: "Mensagem com modelo avançado",
+  document: "Leitura ou geração de documento",
+  analysis: "Análise jurídica estruturada",
+  search: "Pesquisa na internet",
+  image: "Imagem gerada",
+  transcription: "Minuto de áudio transcrito",
+  agent: "Tarefa do agente",
+} as const;
+export type AiKind = keyof typeof AI_KINDS;
+
+/** Governança da IA. Tudo aqui é editável no Admin e vale na próxima chamada. */
+export const aiSettingsSchema = z.object({
+  enabled: z.boolean().default(true),
+  models: z
+    .object({
+      economy: z.string().trim().min(2).max(80).default("gpt-4o-mini"),
+      advanced: z.string().trim().min(2).max(80).default("gpt-4o"),
+      image: z.string().trim().min(2).max(80).default("gpt-image-1"),
+      transcription: z.string().trim().min(2).max(80).default("gpt-4o-mini-transcribe"),
+    })
+    .prefault({}),
+  prices: z.record(z.string(), modelPriceSchema).default({
+    "gpt-4o-mini": { input: 0.15 * USD, output: 0.6 * USD },
+    "gpt-4o": { input: 2.5 * USD, output: 10 * USD },
+    // Modelo sem preço cadastrado é contado por cima, nunca de graça.
+    "*": { input: 5 * USD, output: 20 * USD },
+  }),
+  imageMicros: micros(0.06 * USD),
+  searchMicros: micros(0.025 * USD),
+  audioMinuteMicros: micros(0.006 * USD),
+  credits: z
+    .object({
+      chat: credits(1),
+      advanced: credits(5),
+      document: credits(3),
+      analysis: credits(3),
+      search: credits(3),
+      image: credits(15),
+      transcription: credits(1),
+      agent: credits(3),
+    })
+    .prefault({}),
+  caps: z
+    .object({
+      platformDayMicros: micros(10 * USD),
+      platformMonthMicros: micros(100 * USD),
+      userDayMicros: micros(1 * USD),
+      userMonthMicros: micros(10 * USD),
+      /** Organização sem plano pago. */
+      freeMonthMicros: micros(0.3 * USD),
+      publicDayMicros: micros(1 * USD),
+    })
+    .prefault({}),
+  messagesPerDay: z.number().int().min(1).max(10_000).default(300),
+  imagesPerDay: z.number().int().min(0).max(1_000).default(20),
+  usdCents: z.number().int().min(100).max(5_000).default(560),
+});
+export type AiSettings = z.infer<typeof aiSettingsSchema>;

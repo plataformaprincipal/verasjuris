@@ -20,7 +20,6 @@ export {
   resolveMarketplaceOabServiceType,
   type OabServiceType,
 } from "./oab-split-seed.js";
-export { assertAndConsumeAiCredits } from "./ai-credit-gate.js";
 export {
   acceptServiceDelivery,
   acceptServiceProposal,

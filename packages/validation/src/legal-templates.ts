@@ -84,7 +84,7 @@ export const templateVariableFieldSchema = z.object({
   type: z.enum(TEMPLATE_VARIABLE_FIELD_TYPES),
   required: z.boolean().default(false),
   default: z.unknown().optional(),
-  validation: z.record(z.unknown()).optional(),
+  validation: z.record(z.string(), z.unknown()).optional(),
   source: z.string().trim().max(120).optional(),
   helpText: z.string().trim().max(500).optional(),
 });
@@ -103,7 +103,7 @@ export const createLegalTemplateSchema = z.object({
       fields: z.array(templateVariableFieldSchema).max(200).default([]),
     })
     .default({ fields: [] }),
-  sectionSchema: z.record(z.unknown()).optional(),
+  sectionSchema: z.record(z.string(), z.unknown()).optional(),
   changelog: z.string().trim().max(2000).optional(),
 });
 
@@ -127,7 +127,7 @@ export const createLegalTemplateVersionSchema = z.object({
       fields: z.array(templateVariableFieldSchema).max(200).default([]),
     })
     .default({ fields: [] }),
-  sectionSchema: z.record(z.unknown()).optional(),
+  sectionSchema: z.record(z.string(), z.unknown()).optional(),
   changelog: z.string().trim().max(2000).optional(),
 });
 
@@ -154,5 +154,5 @@ export const legalTemplateVersionTransitionSchema = z.object({
 });
 
 export const previewLegalTemplateVersionSchema = z.object({
-  context: z.record(z.unknown()).default({}),
+  context: z.record(z.string(), z.unknown()).default({}),
 });

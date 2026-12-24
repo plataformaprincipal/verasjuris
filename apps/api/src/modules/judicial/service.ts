@@ -498,16 +498,17 @@ export async function listJudicialProcesses(
   db: AppDatabase,
   account: SessionAccount,
   organizationId: string,
-  matterId: string,
+  /** Nulo lista os processos de todo o escritório. */
+  matterId: string | null,
   query: { q?: string; status?: string; tribunalId?: string; limit: number; offset: number },
 ) {
   requireProcessPermission(account, organizationId, "judicial_process.read");
-  await requireMatterInOrg(db, organizationId, matterId);
+  if (matterId) await requireMatterInOrg(db, organizationId, matterId);
   await ensureJudicialReferenceCatalog(db);
 
   const filters = [
     eq(judicialProcesses.organizationId, organizationId),
-    eq(judicialProcesses.legalMatterId, matterId),
+    ...(matterId ? [eq(judicialProcesses.legalMatterId, matterId)] : []),
   ];
   if (query.status)
     filters.push(eq(judicialProcesses.status, query.status as JudicialProcessStatus));

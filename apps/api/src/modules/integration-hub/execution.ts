@@ -9,8 +9,8 @@ import {
   hubExecutions,
   hubResponseCache,
   isUniqueViolation,
-  jurisWorkCreditBalances,
-  jurisWorkCreditLedger,
+  aiCreditTransactions,
+  aiCreditWallets,
   subscriptions,
   type AppDatabase,
 } from "@verasjuris/database";
@@ -40,6 +40,7 @@ import {
   type HubConnector,
   type HubContext,
 } from "./context.js";
+import { lockWallet } from "../store/fulfillment.js";
 
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 type Execution = typeof hubExecutions.$inferSelect;
@@ -215,46 +216,33 @@ async function moveCredits(
   execution: Pick<Execution, "id">,
   connector: HubConnector,
   organizationId: string,
-  userId: string,
   kind: "reserve" | "release",
   quantity: number,
 ): Promise<void> {
-  const [balance] = await tx
-    .select()
-    .from(jurisWorkCreditBalances)
-    .where(
-      and(
-        eq(jurisWorkCreditBalances.organizationId, organizationId),
-        eq(jurisWorkCreditBalances.userId, userId),
-      ),
-    )
-    .for("update")
-    .limit(1);
+  const wallet = await lockWallet(tx, organizationId);
   const reserve = kind === "reserve";
-  if (!balance || (reserve && balance.balance < quantity)) {
+  if (reserve && wallet.balanceCredits < quantity) {
     throw new AppError(
       "CONFLICT",
-      `Créditos insuficientes: a operação usa ${quantity} e você tem ${balance?.balance ?? 0}.`,
+      `Créditos insuficientes: a operação usa ${quantity} e você tem ${wallet.balanceCredits}. Compre créditos em Assinatura.`,
     );
   }
-  await tx.insert(jurisWorkCreditLedger).values({
-    organizationId,
-    userId,
-    eventType: reserve ? "reserved" : "released",
-    direction: reserve ? "debit" : "credit",
-    quantity,
+  const balance = wallet.balanceCredits + (reserve ? -quantity : quantity);
+  await tx.insert(aiCreditTransactions).values({
+    walletId: wallet.id,
+    type: reserve ? "consumption" : "refund",
+    amountCredits: quantity,
+    balanceAfterCredits: balance,
     reason: `${reserve ? "Uso" : "Devolução"} da integração ${connector.name}`,
+    sourceType: "wallet",
+    sourceId: execution.id,
+    featureKey: `integration.${connector.key}`,
     idempotencyKey: `hub-${kind}:${execution.id}`,
-    actorUserId: userId,
-    metadata: { source: "integration_hub", executionId: execution.id, connector: connector.key },
   });
   await tx
-    .update(jurisWorkCreditBalances)
-    .set({
-      balance: balance.balance + (reserve ? -quantity : quantity),
-      updatedAt: new Date(),
-    })
-    .where(eq(jurisWorkCreditBalances.id, balance.id));
+    .update(aiCreditWallets)
+    .set({ balanceCredits: balance, updatedAt: new Date() })
+    .where(eq(aiCreditWallets.id, wallet.id));
 }
 
 /** Recibos em Base64 não vão para listas: são grandes e têm download próprio. */
@@ -656,7 +644,7 @@ async function startExecution(
         })
         .returning();
       if (input.credits > 0) {
-        await moveCredits(tx, row!, connector, organizationId, userId, "reserve", input.credits);
+        await moveCredits(tx, row!, connector, organizationId, "reserve", input.credits);
       }
       return row!;
     });
@@ -704,15 +692,7 @@ async function finishExecution(
       .where(eq(hubExecutions.id, execution.id))
       .returning();
     if (refund && execution.credits > 0) {
-      await moveCredits(
-        tx,
-        execution,
-        connector,
-        organizationId,
-        userId,
-        "release",
-        execution.credits,
-      );
+      await moveCredits(tx, execution, connector, organizationId, "release", execution.credits);
     }
     if (input.usedOwnCredentials) {
       await tx

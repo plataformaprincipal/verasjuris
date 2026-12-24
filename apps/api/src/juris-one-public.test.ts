@@ -1,4 +1,5 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { createTestDatabase } from "@verasjuris/database/testing";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { AIGateway, NotConfiguredAIProvider, type AIProvider } from "@verasjuris/ai";
 import { AICapability } from "@verasjuris/ai";
 import { MemoryRateLimiter } from "@verasjuris/security";
@@ -27,6 +28,14 @@ class FakeOpenAI implements AIProvider {
 }
 
 describe("juris-one public chat", () => {
+  const started = createTestDatabase();
+  let database: Awaited<ReturnType<typeof createTestDatabase>>;
+  beforeAll(async () => {
+    database = await started;
+  });
+  afterAll(async () => {
+    await database.close();
+  });
   beforeEach(() => {
     __resetPublicJurisOneCountersForTests();
   });
@@ -41,7 +50,7 @@ describe("juris-one public chat", () => {
     );
     await expect(
       publicJurisOneChat(
-        { gateway, rateLimiter: new MemoryRateLimiter() },
+        { db: database.db, gateway, rateLimiter: new MemoryRateLimiter() },
         { message: "Olá", ip: "127.0.0.1", visitorId: "visitor_test_01" },
       ),
     ).rejects.toMatchObject({ code: "AI_PROVIDER_NOT_CONFIGURED" });
@@ -61,7 +70,7 @@ describe("juris-one public chat", () => {
     );
     // Registrar feature via gateway features padrão (juris_one.public_chat já no DEFAULT)
     const result = await publicJurisOneChat(
-      { gateway, rateLimiter: new MemoryRateLimiter() },
+      { db: database.db, gateway, rateLimiter: new MemoryRateLimiter() },
       { message: "Como criar conta?", ip: "10.0.0.1", visitorId: "visitor_ok_01" },
     );
     expect(result.reply).toContain("Resposta real");
@@ -81,7 +90,7 @@ describe("juris-one public chat", () => {
         defaultModel: "gpt-4o-mini",
       },
     );
-    const deps = { gateway, rateLimiter: new MemoryRateLimiter() };
+    const deps = { db: database.db, gateway, rateLimiter: new MemoryRateLimiter() };
     const visitorId = "visitor_limit_01";
     for (let i = 0; i < 5; i += 1) {
       await publicJurisOneChat(deps, { message: `msg ${i}`, ip: "10.0.0.2", visitorId });

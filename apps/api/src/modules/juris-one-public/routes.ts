@@ -40,7 +40,7 @@ export async function registerJurisOnePublicRoutes(
     }
     const body = parseInput(jurisOnePublicChatSchema, request.body ?? {});
     const result = await publicJurisOneChat(
-      { gateway: deps.aiGateway, rateLimiter: deps.rateLimiter },
+      { db: deps.db, gateway: deps.aiGateway, rateLimiter: deps.rateLimiter },
       {
         message: body.message,
         locale: body.locale,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 import { cnjNumberSchema } from "./cnj.js";
 
 const uuidSchema = z.string().uuid("O identificador não é válido.");
@@ -116,9 +117,10 @@ export const createJudicialPartySchema = z.object({
   active: z.boolean().optional(),
 });
 
-export const updateJudicialPartySchema = createJudicialPartySchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateJudicialPartySchema = patch(createJudicialPartySchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createJudicialLawyerSchema = z.object({
   displayName: z.string().trim().min(1).max(200),
@@ -132,9 +134,10 @@ export const createJudicialLawyerSchema = z.object({
   source: z.literal("manual").optional(),
 });
 
-export const updateJudicialLawyerSchema = createJudicialLawyerSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateJudicialLawyerSchema = patch(createJudicialLawyerSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createJudicialMovementSchema = z.object({
   occurredAt: datetime,

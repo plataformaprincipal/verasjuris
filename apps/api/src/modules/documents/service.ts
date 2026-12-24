@@ -55,7 +55,7 @@ function accessOf(account: SessionAccount, organizationId: string) {
     : null;
 }
 
-function requireDocumentPermission(
+export function requireDocumentPermission(
   account: SessionAccount,
   organizationId: string,
   permission: Parameters<typeof policyDocument>[1],

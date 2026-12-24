@@ -8,6 +8,7 @@ import {
   uploadDocumentVersionFieldsSchema,
   uuidSchema,
 } from "@verasjuris/validation";
+import { z } from "zod";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
 import {
@@ -19,10 +20,19 @@ import {
   listDocumentCategories,
   listDocuments,
   updateDocument,
+  requireDocumentPermission,
   uploadDocumentVersion,
 } from "./service.js";
 import { runStorageReconciliation } from "./reconciliation.js";
-import { readMultipartFile } from "./upload.js";
+import { joinUploadParts, readMultipartFile, saveUploadPart, UPLOAD_PART_BYTES } from "./upload.js";
+
+const MAX_PARTS = 25;
+const joinSchema = z.object({
+  uploadId: uuidSchema,
+  parts: z.number().int().min(1).max(MAX_PARTS),
+  filename: z.string().trim().min(1).max(255),
+  mimetype: z.string().trim().max(200),
+});
 
 function orgId(params: { organizationId?: string }): string {
   return parseInput(uuidSchema, params.organizationId);
@@ -95,6 +105,34 @@ export async function registerDocumentRoutes(app: FastifyInstance, deps: ApiDeps
   });
 
   app.post(
+    "/organizations/:organizationId/uploads/:uploadId/parts/:index",
+    { bodyLimit: UPLOAD_PART_BYTES + 64 * 1024 },
+    async (request, reply) => {
+      const account = await requireAccount(deps, request);
+      const params = request.params as { organizationId?: string; uploadId: string; index: string };
+      const organizationId = orgId(params);
+      requireDocumentPermission(account, organizationId, "document.upload_version");
+      const index = parseInput(
+        z.coerce
+          .number()
+          .int()
+          .min(0)
+          .max(MAX_PARTS - 1),
+        params.index,
+      );
+      const { data } = await readMultipartFile(request, UPLOAD_PART_BYTES);
+      await saveUploadPart(
+        documentDeps(deps).storage,
+        { organizationId, userId: account.user.id },
+        parseInput(uuidSchema, params.uploadId),
+        index,
+        data,
+      );
+      return reply.status(201).send({ received: index });
+    },
+  );
+
+  app.post(
     "/organizations/:organizationId/documents/:documentId/versions",
     {
       config: {
@@ -108,7 +146,14 @@ export async function registerDocumentRoutes(app: FastifyInstance, deps: ApiDeps
       const organizationId = orgId(params);
       const id = documentId(params);
       const moduleDeps = documentDeps(deps);
-      const file = await readMultipartFile(request, moduleDeps.maxUploadBytes);
+      const file = String(request.headers["content-type"]).startsWith("application/json")
+        ? await joinUploadParts(
+            moduleDeps.storage,
+            { organizationId, userId: account.user.id },
+            parseInput(joinSchema, request.body),
+            moduleDeps.maxUploadBytes,
+          )
+        : await readMultipartFile(request, moduleDeps.maxUploadBytes);
       const fields = parseInput(uploadDocumentVersionFieldsSchema, {
         idempotencyKey:
           (request.headers["idempotency-key"] as string | undefined) ??
@@ -146,7 +191,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, deps: ApiDeps
     reply.header("Content-Type", download.contentType);
     reply.header(
       "Content-Disposition",
-      `attachment; filename="${download.filename.replace(/"/g, "")}"`,
+      `attachment; filename="${download.filename.replace(/[^\x20-\x7e]|["\\]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(download.filename)}`,
     );
     reply.header("X-Content-Type-Options", "nosniff");
     if (download.sizeBytes != null) {

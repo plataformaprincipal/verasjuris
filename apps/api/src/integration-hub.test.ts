@@ -1,9 +1,9 @@
 import type { HubHttpRequest, HubHttpResponse } from "@verasjuris/ai";
 import {
+  aiCreditWallets,
   hubConnections,
   hubExecutions,
   hubRequests,
-  jurisWorkCreditBalances,
   platformStaff,
   seedReferenceData,
 } from "@verasjuris/database";
@@ -107,13 +107,7 @@ describe("Central Universal de Integrações", () => {
       status: "active",
       mfaRequired: false,
     });
-    await database.db
-      .insert(jurisWorkCreditBalances)
-      .values({ organizationId: orgId, userId: ownerId, balance: 5 })
-      .onConflictDoUpdate({
-        target: [jurisWorkCreditBalances.organizationId, jurisWorkCreditBalances.userId],
-        set: { balance: 5 },
-      });
+    await database.db.insert(aiCreditWallets).values({ organizationId: orgId, balanceCredits: 5 });
   });
 
   beforeEach(() => {
@@ -128,9 +122,9 @@ describe("Central Universal de Integrações", () => {
   });
 
   const balance = async () =>
-    (await database.db.query.jurisWorkCreditBalances.findFirst({
-      where: eq(jurisWorkCreditBalances.userId, ownerId),
-    }))!.balance;
+    (await database.db.query.aiCreditWallets.findFirst({
+      where: eq(aiCreditWallets.organizationId, orgId),
+    }))!.balanceCredits;
 
   it("entrega o catálogo estruturado, sem chamadas e sem dados internos ao usuário", async () => {
     const list = await call(app, "GET", hub("/connectors"), undefined, owner);

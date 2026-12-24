@@ -1,6 +1,7 @@
 import type {
   AIGateway,
   AsaasCommerce,
+  OpenAIStudio,
   AuctionBidProvider,
   AuctionProvider,
   CitationEngine,
@@ -170,6 +171,8 @@ export type ApiDeps = {
   billingProvider?: BillingProvider;
   /** Cobranças da plataforma no Asaas; nulo enquanto faltar configuração. */
   asaas?: AsaasCommerce | null;
+  /** OpenAI com ferramentas, imagem e voz; nulo com a IA desligada. */
+  studio?: OpenAIStudio | null;
   /** Repasses externos; ausente = NOT_CONFIGURED (nunca marca PAID). */
   payoutProvider?: PayoutProvider;
   /** Contas/extratos bancários; ausente = NOT_CONFIGURED. */

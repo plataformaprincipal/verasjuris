@@ -1175,6 +1175,10 @@ import { accessibilityPreferences, accessibilityPreferencesRelations } from "./a
 import { contentTranslations, contentTranslationsRelations } from "./i18n.js";
 import {
   assistantConversations,
+  assistantProjects,
+  assistantMemories,
+  assistantActions,
+  assistantSchedules,
   assistantMessages,
   assistantFeedback,
   assistantConversationsRelations,
@@ -2224,6 +2228,10 @@ export const schema = {
   contentTranslations,
   contentTranslationsRelations,
   assistantConversations,
+  assistantProjects,
+  assistantMemories,
+  assistantActions,
+  assistantSchedules,
   assistantMessages,
   assistantFeedback,
   assistantConversationsRelations,

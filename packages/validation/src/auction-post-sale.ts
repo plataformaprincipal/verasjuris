@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -208,10 +209,9 @@ export const createAuctionResultSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateAuctionResultSchema = createAuctionResultSchema
-  .omit({ auctionId: true, lotId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateAuctionResultSchema = patch(
+  createAuctionResultSchema.omit({ auctionId: true, lotId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createAuctionAwardSchema = z.object({
   auctionId: uuid,
@@ -235,10 +235,9 @@ export const createAuctionAwardSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateAuctionAwardSchema = createAuctionAwardSchema
-  .omit({ auctionId: true, lotId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateAuctionAwardSchema = patch(
+  createAuctionAwardSchema.omit({ auctionId: true, lotId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createAuctionPaymentSchema = z.object({
   awardId: uuid,
@@ -253,10 +252,9 @@ export const createAuctionPaymentSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateAuctionPaymentSchema = createAuctionPaymentSchema
-  .omit({ awardId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateAuctionPaymentSchema = patch(
+  createAuctionPaymentSchema.omit({ awardId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createAuctionDeliveryProcessSchema = z.object({
   awardId: uuid,
@@ -271,10 +269,9 @@ export const createAuctionDeliveryProcessSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateAuctionDeliveryProcessSchema = createAuctionDeliveryProcessSchema
-  .omit({ awardId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateAuctionDeliveryProcessSchema = patch(
+  createAuctionDeliveryProcessSchema.omit({ awardId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createAuctionTransferProcessSchema = z.object({
   awardId: uuid,
@@ -288,10 +285,9 @@ export const createAuctionTransferProcessSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateAuctionTransferProcessSchema = createAuctionTransferProcessSchema
-  .omit({ awardId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateAuctionTransferProcessSchema = patch(
+  createAuctionTransferProcessSchema.omit({ awardId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createAuctionAwardEventSchema = z.object({
   awardId: uuid,
@@ -299,7 +295,7 @@ export const createAuctionAwardEventSchema = z.object({
   reason: z.string().trim().max(4000).optional(),
   source: z.string().trim().max(80).default("manual"),
   relatedDocumentId: optionalUuid,
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const upsertAuctionRegularizationItemSchema = z.object({

@@ -1,6 +1,7 @@
 import {
   acceptConsultationTermsSchema,
   createLawyerAvailabilityOverrideSchema,
+  patch,
   createLawyerAvailabilitySchema,
   createOnlineConsultationReviewSchema,
   createOnlineLegalRequestSchema,
@@ -269,7 +270,7 @@ export async function registerOnlineLawyerRoutes(app: FastifyInstance, deps: Api
     const account = await requireAccount(deps, request);
     const params = request.params as Params;
     const input = parseInput(
-      createLawyerAvailabilityOverrideSchema.partial().refine((v) => Object.keys(v).length > 0, {
+      patch(createLawyerAvailabilityOverrideSchema).refine((v) => Object.keys(v).length > 0, {
         message: "Informe ao menos um campo.",
       }),
       request.body,

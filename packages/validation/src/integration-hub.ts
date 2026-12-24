@@ -11,6 +11,7 @@ import {
   INTEGRATION_REQUEST_STATUSES,
 } from "@verasjuris/types";
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const slug = z
   .string()
@@ -182,10 +183,10 @@ export const createIntegrationConnectorSchema = z.object({
   ownerOrganizationId: z.string().uuid().nullable().default(null),
 });
 
-export const updateIntegrationConnectorSchema = z
-  .object(connectorFields)
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, "Informe ao menos um campo para alterar.");
+export const updateIntegrationConnectorSchema = patch(z.object(connectorFields)).refine(
+  (v) => Object.keys(v).length > 0,
+  "Informe ao menos um campo para alterar.",
+);
 
 export const duplicateIntegrationConnectorSchema = z.object({
   key: slug,
@@ -243,7 +244,7 @@ export const saveCertificateSchema = z.object({
   password: z.string().min(1).max(200),
   /** Autorização expressa para guardar o certificado cifrado. */
   consent: z.literal(true, {
-    errorMap: () => ({ message: "Autorize guardar o certificado para continuar." }),
+    error: "Autorize guardar o certificado para continuar.",
   }),
 });
 
@@ -423,7 +424,7 @@ export const addCourtSchema = z.object({ court: slug });
 export const sendFilingSchema = z.object({
   /** Autorização expressa do advogado responsável. */
   authorize: z.literal(true, {
-    errorMap: () => ({ message: "O advogado responsável precisa autorizar o protocolo." }),
+    error: "O advogado responsável precisa autorizar o protocolo.",
   }),
   confirm: z.object({ credits: z.number().int().min(0), priceCents: z.number().int().min(0) }),
   /** Certificado A1 usado só nesta assinatura; não é gravado. */

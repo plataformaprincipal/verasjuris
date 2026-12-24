@@ -6,6 +6,10 @@ export const ALLOWED_UPLOAD_MIME_TYPES = [
   "image/jpeg",
   "image/png",
   "text/plain",
+  "text/csv",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ] as const;
 
 export type AllowedUploadMime = (typeof ALLOWED_UPLOAD_MIME_TYPES)[number];
@@ -40,6 +44,12 @@ function looksLikeTextPlain(buffer: Uint8Array): boolean {
   }
   return printable / sample.length >= 0.85;
 }
+
+const OFFICE = [
+  ["word/document.xml", ALLOWED_UPLOAD_MIME_TYPES[5]],
+  ["xl/workbook.xml", ALLOWED_UPLOAD_MIME_TYPES[6]],
+  ["ppt/presentation.xml", ALLOWED_UPLOAD_MIME_TYPES[7]],
+] as const;
 
 /** Detecta MIME a partir de magic bytes (PDF, JPEG, PNG) ou heurística de texto. */
 export function detectMimeFromMagicBytes(buffer: Uint8Array): string | null {
@@ -77,6 +87,14 @@ export function detectMimeFromMagicBytes(buffer: Uint8Array): string | null {
     }
   }
 
+  // ZIP: só aceita os três formatos do Office, reconhecidos pela pasta que cada um traz dentro.
+  if (buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03) {
+    const names = Buffer.from(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    if (names.includes("vbaProject.bin")) return "application/zip";
+    for (const [folder, mime] of OFFICE) if (names.includes(folder)) return mime;
+    return "application/zip";
+  }
+
   if (looksLikeTextPlain(buffer)) {
     return "text/plain";
   }
@@ -112,14 +130,20 @@ export function assertAllowedUpload(input: AssertAllowedUploadInput): AllowedUpl
     throw new AppError("VALIDATION_ERROR", `Tipo MIME não permitido: ${declaredMime}.`);
   }
 
-  if (detectedMime !== null && detectedMime !== declaredMime) {
+  // CSV é texto: a assinatura do arquivo não distingue os dois.
+  const text = declaredMime === "text/csv" || declaredMime === "text/plain";
+  if (
+    detectedMime !== null &&
+    detectedMime !== declaredMime &&
+    !(text && detectedMime === "text/plain")
+  ) {
     throw new AppError(
       "VALIDATION_ERROR",
       `Tipo declarado (${declaredMime}) diverge do detectado (${detectedMime}).`,
     );
   }
 
-  if (detectedMime === null && declaredMime !== "text/plain") {
+  if (detectedMime === null && !text) {
     throw new AppError(
       "VALIDATION_ERROR",
       `Não foi possível confirmar o tipo do arquivo "${filename}".`,

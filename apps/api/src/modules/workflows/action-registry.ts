@@ -174,7 +174,7 @@ export const WorkflowActionRegistry: Record<WorkflowActionKey, WorkflowActionDef
     type: "call_internal_service",
     schema: z.object({
       serviceKey: z.enum(["analytics.refresh", "control.kpi.refresh", "control.budget.variance"]),
-      params: z.record(z.unknown()).default({}),
+      params: z.record(z.string(), z.unknown()).default({}),
     }),
     requiredPermission: "workflow.run",
     idempotent: true,
@@ -191,7 +191,7 @@ export const WorkflowActionRegistry: Record<WorkflowActionKey, WorkflowActionDef
         .string()
         .regex(/^[A-Z][A-Z0-9_]+$/, "jobType inválido.")
         .max(80),
-      payload: z.record(z.unknown()).default({}),
+      payload: z.record(z.string(), z.unknown()).default({}),
     }),
     requiredPermission: "workflow.admin",
     idempotent: true,

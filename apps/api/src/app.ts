@@ -1,4 +1,4 @@
-import type { AsaasCommerce } from "@verasjuris/ai";
+import type { AsaasCommerce, OpenAIStudio } from "@verasjuris/ai";
 import {
   type AIGateway,
   type AuctionBidProvider,
@@ -179,7 +179,6 @@ import { registerContractRoutes } from "./modules/contracts/routes.js";
 import { registerLegalAreaRoutes } from "./modules/legal-areas/routes.js";
 import { registerClientPortalRoutes } from "./modules/client-portal/routes.js";
 import { registerOnlineLawyerRoutes } from "./modules/online-lawyer/routes.js";
-import { registerJurisWorkRoutes } from "./modules/juris-work/routes.js";
 import { registerMarketplaceRoutes } from "./modules/marketplace/routes.js";
 import { registerSocialRoutes } from "./modules/social/routes.js";
 import { registerProfessionalVerificationRoutes } from "./modules/professional-verification/routes.js";
@@ -191,6 +190,8 @@ import { registerFinanceRoutes } from "./modules/finance/routes.js";
 import { registerStoreAdminRoutes, storeAdminDeps } from "./modules/store/admin-routes.js";
 import { scheduledFinanceCheck } from "./modules/store/admin.js";
 import { lastAiDiagnostic, runAiDiagnostic } from "./modules/ai/diagnostic.js";
+import { registerPublicDemoRoutes } from "./modules/juris-one-public/demo.js";
+import { registerAiAdminRoutes } from "./modules/ai/admin-routes.js";
 import { registerStoreRoutes } from "./modules/store/routes.js";
 import { registerCommerceRoutes } from "./modules/commerce/routes.js";
 import { registerEmailRoutes } from "./modules/email/routes.js";
@@ -220,7 +221,9 @@ import {
 import { registerEnterpriseRoutes } from "./modules/enterprise/routes.js";
 import { registerAccessibilityRoutes } from "./modules/accessibility/routes.js";
 import { registerI18nRoutes } from "./modules/i18n/routes.js";
-import { registerAssistantRoutes } from "./modules/assistant/routes.js";
+import { prunePublicUse } from "./modules/ai/governor.js";
+import { assistantDeps, registerAssistantRoutes } from "./modules/assistant/routes.js";
+import { runDueSchedules } from "./modules/assistant/scheduler.js";
 import { registerPlatformAdminRoutes } from "./modules/platform-admin/routes.js";
 import { registerJurisOnePublicRoutes } from "./modules/juris-one-public/routes.js";
 import { registerPublicApiRoutes } from "./modules/public-api/routes.js";
@@ -288,6 +291,7 @@ export type BuildAppOptions = {
   registryProvider?: RegistryProvider;
   paymentProvider?: PaymentProvider;
   asaas?: AsaasCommerce | null;
+  studio?: OpenAIStudio | null;
   /** Padrão: FiscalDocumentProvider NOT_CONFIGURED (nunca inventa NF). */
   fiscalDocumentProvider?: FiscalDocumentProvider;
   /** Padrão: BillingProvider NOT_CONFIGURED. */
@@ -427,6 +431,7 @@ export async function buildApp(options: BuildAppOptions) {
     registryProvider: options.registryProvider ?? new NotConfiguredRegistryProvider(),
     paymentProvider: options.paymentProvider ?? new NotConfiguredPaymentProvider(),
     asaas: options.asaas ?? null,
+    studio: options.studio ?? null,
     fiscalDocumentProvider:
       options.fiscalDocumentProvider ?? new NotConfiguredFiscalDocumentProvider(),
     billingProvider: options.billingProvider ?? new NotConfiguredBillingProvider(),
@@ -583,7 +588,11 @@ export async function buildApp(options: BuildAppOptions) {
     platformCheck: async () => {
       const last = await lastAiDiagnostic(options.db);
       const stale = !last?.ok || Date.parse(last.checkedAt) < Date.now() - 20 * 3_600_000;
+      await prunePublicUse(options.db);
       return {
+        schedules: await runDueSchedules(app, assistantDeps(deps), {
+          deadlineAt: Date.now() + 200_000,
+        }),
         finance: await scheduledFinanceCheck(storeAdminDeps(deps)),
         ai: stale
           ? (
@@ -635,7 +644,6 @@ export async function buildApp(options: BuildAppOptions) {
       await registerOnlineLawyerRoutes(v1, deps);
       await registerMarketplaceRoutes(v1, deps);
       await registerSocialRoutes(v1, deps);
-      await registerJurisWorkRoutes(v1, deps);
       await registerProfessionalVerificationRoutes(v1, deps);
       await registerDiligenceRoutes(v1, deps);
       await registerExtrajudicialRoutes(v1, deps);
@@ -645,6 +653,8 @@ export async function buildApp(options: BuildAppOptions) {
       await registerCommerceRoutes(v1, deps);
       await registerStoreRoutes(v1, deps);
       await registerStoreAdminRoutes(v1, deps);
+      await registerAiAdminRoutes(v1, deps);
+      await registerPublicDemoRoutes(v1, deps, hubContext);
       await registerEmailRoutes(v1, deps);
       await registerControlRoutes(v1, deps);
       await registerAnalyticsRoutes(v1, deps);

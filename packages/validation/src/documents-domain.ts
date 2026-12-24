@@ -64,7 +64,7 @@ export const createDocumentSchema = z.object({
   evidentiaryRole: evidentiaryRole.optional(),
   retentionUntil: datetime.optional(),
   legalHold: z.boolean().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const updateDocumentSchema = z
@@ -80,7 +80,7 @@ export const updateDocumentSchema = z
     evidentiaryRole: evidentiaryRole.optional(),
     retentionUntil: datetime.nullable().optional(),
     legalHold: z.boolean().optional(),
-    metadata: z.record(z.unknown()).nullable().optional(),
+    metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 

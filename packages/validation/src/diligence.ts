@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -19,7 +20,7 @@ export const createDiligenceRequestSchema = z.object({
   budgetCents: z.number().int().min(0).optional(),
 });
 
-export const updateDiligenceRequestSchema = createDiligenceRequestSchema.partial();
+export const updateDiligenceRequestSchema = patch(createDiligenceRequestSchema);
 
 export const publishDiligenceRequestSchema = z.object({});
 

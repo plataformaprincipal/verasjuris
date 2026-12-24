@@ -304,7 +304,7 @@ export async function registerSecurityRoutes(app: FastifyInstance, deps: ApiDeps
       z.object({
         signalType: z.enum(["payment_anomaly", "api_abuse", "other"]),
         summary: z.string().trim().min(2).max(2000),
-        metadata: z.record(z.unknown()).optional(),
+        metadata: z.record(z.string(), z.unknown()).optional(),
       }),
       request.body ?? {},
     );

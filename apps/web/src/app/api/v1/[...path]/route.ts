@@ -1,6 +1,8 @@
 import { apiInternalUrl } from "../../../../lib/types";
 
 export const dynamic = "force-dynamic";
+/** Respostas da IA podem levar alguns minutos. */
+export const maxDuration = 300;
 
 const HOP_BY_HOP = new Set([
   "connection",
@@ -47,7 +49,14 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
     );
   }
   const responseHeaders = new Headers();
-  for (const name of ["content-type", "x-request-id", "retry-after", "cache-control"]) {
+  for (const name of [
+    "content-type",
+    "content-disposition",
+    "x-content-type-options",
+    "x-request-id",
+    "retry-after",
+    "cache-control",
+  ]) {
     const value = upstream.headers.get(name);
     if (value) responseHeaders.set(name, value);
   }
@@ -56,7 +65,7 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
   for (const cookie of setCookies) responseHeaders.append("set-cookie", cookie);
   const status = upstream.status;
   const hasResponseBody = status !== 204 && status !== 205 && status !== 304;
-  return new Response(hasResponseBody ? await upstream.arrayBuffer() : null, {
+  return new Response(hasResponseBody ? upstream.body : null, {
     status,
     headers: responseHeaders,
   });

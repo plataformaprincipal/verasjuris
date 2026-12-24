@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -66,10 +67,9 @@ export const createLaborCaseSchema = z.object({
   notes: z.string().trim().max(8000).optional(),
 });
 
-export const updateLaborCaseSchema = createLaborCaseSchema
-  .omit({ clientId: true, legalMatterId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateLaborCaseSchema = patch(
+  createLaborCaseSchema.omit({ clientId: true, legalMatterId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createEmploymentContractSchema = z.object({
   laborCaseId: uuid,
@@ -88,10 +88,9 @@ export const createEmploymentContractSchema = z.object({
   source: z.enum(["manual", "document", "import", "provider", "not_configured"]).default("manual"),
 });
 
-export const updateEmploymentContractSchema = createEmploymentContractSchema
-  .omit({ laborCaseId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateEmploymentContractSchema = patch(
+  createEmploymentContractSchema.omit({ laborCaseId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createEmploymentContractHistorySchema = z.object({
   contractId: uuid,
@@ -336,7 +335,6 @@ export const createLaborRuleSetSchema = z.object({
   locked: z.boolean().optional(),
 });
 
-export const updateLaborLiquidationSchema = createLaborLiquidationSchema
-  .omit({ laborCaseId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateLaborLiquidationSchema = patch(
+  createLaborLiquidationSchema.omit({ laborCaseId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });

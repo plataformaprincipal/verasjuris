@@ -2,6 +2,7 @@ import {
   createAiGatewayFromEnv,
   createBillingProviderFromEnv,
   createAsaasCommerceFromEnv,
+  OpenAIStudio,
   createPaymentProviderFromEnv,
   DatajudProvider,
   DjenProvider,
@@ -105,6 +106,12 @@ export async function createAppFromEnv(
       PAYMENTS_LIVE: env.PAYMENTS_LIVE,
       FEATURE_PUBLIC_CHECKOUT: env.FEATURE_PUBLIC_CHECKOUT,
     }),
+    studio:
+      env.OPENAI_API_KEY &&
+      env.AI_PROVIDER === "openai" &&
+      ["1", "true"].includes(envSource.FEATURE_AI ?? "")
+        ? new OpenAIStudio({ apiKey: env.OPENAI_API_KEY })
+        : null,
     asaas: createAsaasCommerceFromEnv({
       PAYMENT_PROVIDER: env.PAYMENT_PROVIDER,
       BILLING_PROVIDER: env.BILLING_PROVIDER,

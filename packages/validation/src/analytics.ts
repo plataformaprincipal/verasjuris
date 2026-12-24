@@ -65,7 +65,9 @@ export const analyticsQuerySchema = z.object({
   metricKey: analyticsMetricKeySchema.optional(),
   periodStart: datetime,
   periodEnd: datetime,
-  dimensions: z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
+  dimensions: z
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+    .optional(),
   organizationId: optionalUuid,
   formulaVersion: z.string().trim().max(40).optional(),
 });
@@ -102,7 +104,9 @@ export const createAnalyticsExportSchema = z.object({
   metricKeys: z.array(analyticsMetricKeySchema).min(1).max(50),
   periodStart: datetime,
   periodEnd: datetime,
-  dimensions: z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
+  dimensions: z
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+    .optional(),
   dashboardTab: z.enum(ANALYTICS_DASHBOARD_TABS).optional(),
 });
 
