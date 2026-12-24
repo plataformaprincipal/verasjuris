@@ -25,6 +25,8 @@ export class HubTransportError extends Error {
   constructor(
     readonly reason: "timeout" | "network" | "blocked_address" | "too_large",
     readonly sent: boolean,
+    /** Código do sistema (ENOTFOUND, ECONNRESET, erro de certificado...). */
+    readonly code?: string,
   ) {
     super(reason);
     this.name = "HubTransportError";
@@ -91,6 +93,12 @@ export function assertSafeHubUrl(value: string): URL {
 }
 
 /**
+ * O geoserver do CAR só negocia TLS 1.2 com troca de chaves RSA e trava com clientes
+ * modernos. A validação do certificado continua ligada; o dado é público e só de leitura.
+ */
+const LEGACY_TLS_HOSTS = new Set(["geoserver.car.gov.br"]);
+
+/**
  * HTTPS sem seguir redirecionamentos. O IP é validado na própria resolução usada
  * pela conexão, então trocar o DNS entre a checagem e o uso não contorna o bloqueio.
  */
@@ -117,6 +125,9 @@ export const secureHubTransport: HubTransport = (input) =>
             : { "content-length": String(Buffer.byteLength(input.body)) }),
         },
         agent: false,
+        ...(LEGACY_TLS_HOSTS.has(url.hostname)
+          ? { maxVersion: "TLSv1.2" as const, ciphers: "DEFAULT@SECLEVEL=1" }
+          : {}),
         ...(input.clientCertificate
           ? {
               pfx: input.clientCertificate.pfx,
@@ -181,7 +192,11 @@ export const secureHubTransport: HubTransport = (input) =>
     req.on("socket", (socket) => socket.once("secureConnect", () => (sent = true)));
     req.on("error", (error: NodeJS.ErrnoException) =>
       fail(
-        new HubTransportError(error.code === "HUB_BLOCKED" ? "blocked_address" : "network", sent),
+        new HubTransportError(
+          error.code === "HUB_BLOCKED" ? "blocked_address" : "network",
+          sent,
+          error.code,
+        ),
       ),
     );
     req.end(input.body);

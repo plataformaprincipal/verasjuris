@@ -119,7 +119,10 @@ const BRAZIL_ROUTES = [
   "/v1/organizations/[^/]+/court-communications/monitors/[^/]+/run",
   "/v1/organizations/[^/]+/judicial-processes/[^/]+/datajud-sync",
   "/v1/organizations/[^/]+/inpi/run",
-  "/v1/platform/integration-hub/homologate-native",
+  "/v1/platform/integration-hub/homologate-(?:native|public)",
+  "/v1/platform/integration-hub/connectors/[^/]+/operations/[^/]+/test",
+  "/v1/organizations/[^/]+/integration-hub/connectors/[^/]+/operations/[^/]+/execute",
+  "/v1/organizations/[^/]+/integration-hub/filings/[^/]+/(?:send|track)",
 ];
 
 writeFileSync(

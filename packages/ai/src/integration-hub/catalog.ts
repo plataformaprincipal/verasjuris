@@ -49,6 +49,7 @@ export type CatalogSample = {
 export const SHARED_PLATFORM_CREDENTIAL: Readonly<Record<string, string>> = {
   ceis: "portal_transparencia",
   cnep: "portal_transparencia",
+  procons: "consumidor_gov",
 };
 
 const NO_AUTH: IntegrationAuthConfig = { type: "none", fields: [] };
@@ -175,6 +176,37 @@ const ckanSearch = get(
   { response: { format: "json", success: { path: "success", equals: "true" } } },
 );
 
+/** Catálogo nacional: recebeu os conjuntos do dados.mj.gov.br, portal que saiu do ar. */
+const nationalOpenData: Extra = {
+  docsUrl: "https://dados.gov.br/swagger-ui/index.html",
+  baseUrl: "https://dados.gov.br/dados/api/publico",
+  auth: token(
+    "chave-api-dados-abertos",
+    "{{cred.token}}",
+    "Chave da API do dados.gov.br (gratuita)",
+  ),
+  credentialScope: "platform",
+  protocol: "rest",
+  cacheTtlSeconds: 24 * HOUR,
+  timeoutMs: 30_000,
+  operations: [
+    get(
+      "buscar_conjuntos",
+      "Buscar conjuntos de dados",
+      "/conjuntos-dados",
+      [text("termo", "Termo de busca"), page()],
+      {
+        isPrivado: "false",
+        nomeConjuntoDados: "{{param.termo}}",
+        pagina: "{{param.pagina}}",
+      },
+    ),
+    get("conjunto", "Arquivos de um conjunto", "/conjuntos-dados/{{param.id}}", [
+      text("id", "Identificador do conjunto", true, { pattern: "[0-9a-fA-F-]{36}" }),
+    ]),
+  ],
+};
+
 const PAID_CREDENTIALS = "Exige contrato e credencial próprios no fornecedor.";
 const NO_API = "Não há API pública conhecida: o acesso é pelo site oficial.";
 const GOV_AGREEMENT =
@@ -229,6 +261,9 @@ const judicial: CatalogConnector[] = [
     "https://datajud-wiki.cnj.jus.br",
     {
       nativePath: "/app/casos",
+      docsUrl: "https://datajud-wiki.cnj.jus.br/api-publica/acesso/",
+      auth: token("Authorization", "APIKey {{cred.token}}", "Chave pública do CNJ"),
+      credentialScope: "platform",
       limitations: "Atendido na página do processo judicial. Não traz partes nem documentos.",
     },
   ),
@@ -1664,7 +1699,7 @@ const procurement = rows("public_procurement", "licitacoes", [
     "https://queridodiario.ok.org.br",
     {
       docsUrl: "https://docs.queridodiario.ok.org.br/en/latest/using/public-api.html",
-      baseUrl: "https://api.queridodiario.ok.org.br",
+      baseUrl: "https://api.queridodiario.org.br",
       protocol: "rest",
       cacheTtlSeconds: 6 * HOUR,
       limitations:
@@ -1705,6 +1740,7 @@ const realEstate = rows("real_estate_environment", "imobiliario", [
     "https://www.car.gov.br",
     {
       baseUrl: "https://geoserver.car.gov.br/geoserver",
+      timeoutMs: 60_000,
       protocol: "rest",
       cacheTtlSeconds: 24 * HOUR,
       limitations: "Dados públicos do imóvel. Não informa o proprietário.",
@@ -1802,12 +1838,9 @@ const regulatory = [
       P,
       "https://www.consumidor.gov.br",
       {
-        baseUrl: "https://dados.mj.gov.br",
-        protocol: "rest",
-        operations: [ckanSearch],
-        cacheTtlSeconds: 24 * HOUR,
+        ...nationalOpenData,
         limitations:
-          "A API cobre as estatísticas publicadas pelo Ministério da Justiça. Registrar reclamação é só no site.",
+          "Consulta os conjuntos publicados pelo Ministério da Justiça no dados.gov.br. Registrar reclamação é só no site.",
       },
     ],
     [
@@ -1817,12 +1850,9 @@ const regulatory = [
       P,
       "https://www.gov.br/mj/pt-br/assuntos/seus-direitos/consumidor",
       {
-        baseUrl: "https://dados.mj.gov.br",
-        protocol: "rest",
-        operations: [ckanSearch],
-        cacheTtlSeconds: 24 * HOUR,
+        ...nationalOpenData,
         limitations:
-          "A API cobre os dados do Sindec. Cada Procon mantém canal próprio para abrir reclamação.",
+          "Consulta os conjuntos de Procons no dados.gov.br. Cada Procon mantém canal próprio para abrir reclamação.",
       },
     ],
   ]),
@@ -1975,6 +2005,7 @@ const legalResearch = [
       "https://www.lexml.gov.br",
       {
         baseUrl: "https://www.lexml.gov.br/busca",
+        timeoutMs: 30_000,
         protocol: "rest",
         cacheTtlSeconds: 6 * HOUR,
         operations: [
@@ -2029,6 +2060,8 @@ const legalResearch = [
                 "PREFIX cdm: <http://publications.europa.eu/ontology/cdm#> SELECT ?titulo ?data WHERE { ?obra cdm:resource_legal_id_celex ?celex . FILTER(str(?celex) = '{{param.celex}}') ?expressao cdm:expression_belongs_to_work ?obra ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/POR> ; cdm:expression_title ?titulo . OPTIONAL { ?obra cdm:work_date_document ?data } } LIMIT 5",
               format: "application/sparql-results+json",
             },
+            // O Cellar responde 406 a `Accept: application/json`.
+            { headers: { Accept: "application/sparql-results+json" } },
           ),
         ],
       },
@@ -2114,6 +2147,10 @@ const ckan = (key: string, termo: string): [string, CatalogSample[]] => [
   key,
   [{ operation: "buscar_conjuntos", params: { termo }, expect: "result.results.0.name" }],
 ];
+const nationalData = (key: string, termo: string): [string, CatalogSample[]] => [
+  key,
+  [{ operation: "buscar_conjuntos", params: { termo, pagina: "1" }, expect: "0.id" }],
+];
 const sanction: CatalogSample["params"] = { pagina: "1" };
 
 export const INTEGRATION_SAMPLES: Readonly<Record<string, CatalogSample[]>> = Object.fromEntries([
@@ -2187,8 +2224,8 @@ export const INTEGRATION_SAMPLES: Readonly<Record<string, CatalogSample[]>> = Ob
   ckan("stj", "acordaos"),
   ckan("tse", "candidatos"),
   ckan("antt", "transporte"),
-  ckan("consumidor_gov", "consumidor"),
-  ckan("procons", "procon"),
+  nationalData("consumidor_gov", "consumidor"),
+  nationalData("procons", "Procon"),
   [
     "receita_cnpj",
     [{ operation: "empresa", params: { cnpj: "00000000000191" }, expect: "company.legalName" }],

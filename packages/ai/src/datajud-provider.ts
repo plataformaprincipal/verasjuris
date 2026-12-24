@@ -220,7 +220,11 @@ export class DatajudProvider implements CourtIntegrationProvider {
   private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(options: DatajudProviderOptions) {
-    const key = options.apiKey.replace(/^APIKey\s+/i, "").trim();
+    const key = options.apiKey
+      .trim()
+      .replace(/^["']|["']$/g, "")
+      .replace(/^(?:authorization:\s*)?(?:apikey\s+)?/i, "")
+      .trim();
     if (!key) throw new AppError("NOT_CONFIGURED", "DATAJUD_API_KEY não configurada.");
     this.apiKey = key;
     this.baseUrl = (options.baseUrl ?? DATAJUD_DEFAULT_BASE_URL).replace(/\/+$/, "");
@@ -248,7 +252,9 @@ export class DatajudProvider implements CourtIntegrationProvider {
         if (response.status === 401 || response.status === 403) {
           throw new AppError(
             "EXTERNAL_SERVICE_ERROR",
-            "O Datajud recusou a chave pública. Confira DATAJUD_API_KEY na página oficial do CNJ.",
+            response.status === 401
+              ? "O CNJ trocou a chave pública (HTTP 401). No Admin, abra Datajud em Integrações e cole a chave atual."
+              : "O Datajud bloqueou o acesso (HTTP 403).",
           );
         }
         if (response.status === 404) return [];

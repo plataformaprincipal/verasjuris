@@ -27,7 +27,7 @@ import { captureForMonitor } from "./capture.js";
 
 export type CourtCommunicationDeps = {
   djen: DjenProvider;
-  datajud: DatajudProvider | null;
+  datajud: () => Promise<DatajudProvider | null>;
 };
 
 const READ = "judicial_process.read" as const;
@@ -600,10 +600,11 @@ export async function syncProcessFromDatajud(
   meta: RequestMeta,
 ) {
   const actor = requireOrganizationPermission(account, organizationId, MANAGE);
-  if (!deps.datajud) {
+  const datajud = await deps.datajud();
+  if (!datajud) {
     throw new AppError(
       "NOT_CONFIGURED",
-      "Datajud não configurado: defina DATAJUD_API_KEY com a chave pública do CNJ.",
+      "O Datajud ainda não tem chave. O administrador cola a chave pública do CNJ em Integrações.",
     );
   }
   const process = await db.query.judicialProcesses.findFirst({
@@ -614,7 +615,7 @@ export async function syncProcessFromDatajud(
   });
   if (!process) throw new AppError("NOT_FOUND", "Processo não encontrado.");
 
-  const records = await deps.datajud.fetchByNumber(process.cnjNumberNormalized);
+  const records = await datajud.fetchByNumber(process.cnjNumberNormalized);
   if (records.length === 0) {
     return {
       found: false,

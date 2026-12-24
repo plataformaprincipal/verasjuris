@@ -597,6 +597,53 @@ describe("Peticionamento e importação", () => {
     await expect(readdir(path.join(storageRoot, SAMPLE_FOLDER))).resolves.toEqual([]);
   });
 
+  it("guarda no Admin a chave do Datajud e a chave única do dados.gov.br", async () => {
+    const saved = await call(
+      app,
+      "PUT",
+      root("/connectors/datajud/credentials"),
+      { credentials: { token: "APIKey chave-do-cnj" } },
+      cookie,
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json<Json>().connector).toMatchObject({
+      status: "structured",
+      hasPlatformCredential: true,
+      missing: [],
+    });
+    expect(saved.body).not.toContain("chave-do-cnj");
+    const { createHubContext, nativePlatformToken } = await import(
+      "./modules/integration-hub/context.js"
+    );
+    const ctx = createHubContext({
+      db: database.db,
+      appEncryptionKey: "chave-de-teste",
+    } as Parameters<typeof createHubContext>[0]);
+    expect(await nativePlatformToken(ctx, "datajud")).toBe("APIKey chave-do-cnj");
+
+    await call(
+      app,
+      "PUT",
+      root("/connectors/consumidor_gov/credentials"),
+      { credentials: { token: "chave-dados" } },
+      cookie,
+    );
+    respond = () => ({ status: 200, headers: {}, body: '[{"id":"a","title":"Procon"}]' });
+    sent = [];
+    const tested = await call(
+      app,
+      "POST",
+      root("/connectors/procons/operations/buscar_conjuntos/test"),
+      { params: { termo: "Procon" } },
+      cookie,
+    );
+    expect(tested.statusCode, tested.body).toBe(200);
+    expect(sent[0]).toMatchObject({
+      headers: { "chave-api-dados-abertos": "chave-dados" },
+      url: "https://dados.gov.br/dados/api/publico/conjuntos-dados?pagina=1&isPrivado=false&nomeConjuntoDados=Procon",
+    });
+  });
+
   it("lê PDF em tabela e guarda competências e valores", async () => {
     const documentId = await upload(
       "calculo.pdf",
