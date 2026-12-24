@@ -20,6 +20,64 @@ export type UploadedFilePayload = {
   sha256?: string;
 };
 
+/** A hospedagem recusa corpo acima de 4,5 MB, então arquivos maiores chegam em partes. */
+export const UPLOAD_PART_BYTES = 4 * 1024 * 1024;
+// O armazenamento só aceita segmentos UUID, então o número da parte vai no fim de um.
+const partKey = (organizationId: string, userId: string, uploadId: string, index: number) =>
+  `${organizationId}/${userId}/${uploadId}/00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+
+export async function saveUploadPart(
+  storage: StorageProvider,
+  who: { organizationId: string; userId: string },
+  uploadId: string,
+  index: number,
+  data: Buffer,
+): Promise<void> {
+  await storage.putObject({
+    key: partKey(who.organizationId, who.userId, uploadId, index),
+    body: data,
+    contentType: "application/octet-stream",
+  });
+}
+
+/** Junta as partes e apaga cada uma. O resultado passa pelas mesmas conferências de um envio comum. */
+export async function joinUploadParts(
+  storage: StorageProvider,
+  who: { organizationId: string; userId: string },
+  input: { uploadId: string; parts: number; filename: string; mimetype: string },
+  maxBytes: number,
+): Promise<UploadedFilePayload> {
+  const keys = Array.from({ length: input.parts }, (_, i) =>
+    partKey(who.organizationId, who.userId, input.uploadId, i),
+  );
+  const chunks: Buffer[] = [];
+  let total = 0;
+  try {
+    for (const key of keys) {
+      const { stream } = await storage.getObject(key).catch(() => {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          "O envio ficou incompleto. Envie o arquivo de novo.",
+        );
+      });
+      for await (const chunk of stream) {
+        const part = Buffer.from(chunk as Uint8Array);
+        total += part.length;
+        if (total > maxBytes) {
+          throw new AppError(
+            "VALIDATION_ERROR",
+            `O arquivo passa de ${Math.floor(maxBytes / 1024 / 1024)} MB.`,
+          );
+        }
+        chunks.push(part);
+      }
+    }
+  } finally {
+    await Promise.allSettled(keys.map((key) => storage.deleteObject(key)));
+  }
+  return { filename: input.filename, mimetype: input.mimetype, data: Buffer.concat(chunks, total) };
+}
+
 export type ProcessedUpload = {
   originalFilename: string;
   safeFilename: string;

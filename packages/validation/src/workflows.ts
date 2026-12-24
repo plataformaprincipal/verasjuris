@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -96,22 +97,19 @@ export interface WorkflowConditionNode {
   children?: WorkflowConditionNode[] | undefined;
 }
 
-const conditionNodeSchemaLazy: z.ZodTypeAny = z.lazy(
-  (): z.ZodType<WorkflowConditionNode> =>
-    z.object({
-      operator: z.enum(WORKFLOW_CONDITION_OPERATORS),
-      field: z.string().trim().max(120).optional(),
-      value: z.unknown().optional(),
-      children: z.array(conditionNodeSchemaLazy).max(20).optional(),
-    }),
+const conditionNodeSchema: z.ZodType<WorkflowConditionNode, unknown> = z.lazy(() =>
+  z.object({
+    operator: z.enum(WORKFLOW_CONDITION_OPERATORS),
+    field: z.string().trim().max(120).optional(),
+    value: z.unknown().optional(),
+    children: z.array(conditionNodeSchema).max(20).optional(),
+  }),
 );
-
-const conditionNodeSchema = conditionNodeSchemaLazy as z.ZodType<WorkflowConditionNode>;
 
 const actionConfigSchema = z.object({
   type: z.enum(WORKFLOW_ACTION_TYPES),
   key: z.string().trim().min(1).max(80).optional(),
-  params: z.record(z.unknown()).default({}),
+  params: z.record(z.string(), z.unknown()).default({}),
   timeoutMs: z.number().int().min(100).max(3_600_000).optional(),
   maxAttempts: z.number().int().min(1).max(20).optional(),
   failurePolicy: z.enum(WORKFLOW_FAILURE_POLICIES).optional(),
@@ -130,7 +128,7 @@ const triggerConfigSchema = z.object({
     .optional(),
   webhookKey: z.string().trim().max(80).optional(),
   thresholdMetricKey: z.string().trim().max(120).optional(),
-  config: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const createWorkflowDefinitionSchema = z.object({
@@ -170,7 +168,7 @@ export const pauseWorkflowDefinitionSchema = z.object({
 
 export const runWorkflowSchema = z.object({
   triggerReference: z.string().trim().max(200).optional(),
-  payload: z.record(z.unknown()).optional(),
+  payload: z.record(z.string(), z.unknown()).optional(),
   dryRun: z.boolean().default(false),
   idempotencyKey: z.string().trim().min(8).max(200).optional(),
 });
@@ -210,9 +208,10 @@ export const createWorkflowTemplateSchema = z.object({
   }),
 });
 
-export const updateWorkflowTemplateSchema = createWorkflowTemplateSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateWorkflowTemplateSchema = patch(createWorkflowTemplateSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const workflowTemplateListQuerySchema = z.object({
   ...listPagination,

@@ -364,7 +364,7 @@ export const aiTextRequestSchema = z.object({
 export type AITextRequest = z.input<typeof aiTextRequestSchema>;
 
 export type AIStructuredRequest<T> = AITextRequest & {
-  schema: z.ZodType<T, z.ZodTypeDef, unknown>;
+  schema: z.ZodType<T, unknown>;
   schemaName: string;
   schemaDescription?: string;
 };
@@ -506,16 +506,14 @@ type RawCall = {
  * Por isso usamos mensagens genéricas por código; só `custom`/`invalid_string` mantêm a mensagem
  * estática definida nos nossos esquemas.
  */
-const GENERIC_ISSUE_MESSAGES: Partial<Record<z.ZodIssueCode, string>> = {
+const GENERIC_ISSUE_MESSAGES: Partial<Record<z.core.$ZodIssue["code"], string>> = {
   invalid_type: "Tipo de valor inválido.",
-  invalid_literal: "Valor diferente do literal esperado.",
-  invalid_enum_value: "Valor fora do conjunto permitido.",
+  invalid_value: "Valor fora do conjunto permitido.",
   unrecognized_keys: "Chave não reconhecida.",
   invalid_union: "Nenhuma variante válida.",
   too_small: "Valor abaixo do limite mínimo.",
   too_big: "Valor acima do limite máximo.",
   not_multiple_of: "Valor não é múltiplo do esperado.",
-  not_finite: "Número não finito.",
 };
 
 function zodIssues(error: z.ZodError): FieldIssue[] {
@@ -527,7 +525,7 @@ function zodIssues(error: z.ZodError): FieldIssue[] {
   }));
 }
 
-function parseRequest<S extends z.ZodTypeAny>(schema: S, raw: unknown): z.output<S> {
+function parseRequest<S extends z.ZodType>(schema: S, raw: unknown): z.output<S> {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     throw new AppError("VALIDATION_ERROR", "Pedido de IA inválido.", zodIssues(parsed.error));
@@ -672,6 +670,8 @@ export class AIGateway {
     if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(schemaName)) {
       throw new AppError("VALIDATION_ERROR", "Nome de esquema de saída inválido.");
     }
+    // Sem o formato, o provedor inventa os nomes dos campos e a resposta é descartada.
+    const jsonSchema = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
     const prepared = this.prepare("structured", request, [AICapability.STRUCTURED_OUTPUT]);
     return this.execute(
       prepared,
@@ -681,6 +681,7 @@ export class AIGateway {
         const result = await p.provider.generateStructured({
           ...this.baseRequest(p, signal),
           schemaName,
+          jsonSchema,
           ...(schemaDescription ? { schemaDescription } : {}),
         });
         return {

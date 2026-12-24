@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 export const COLOR_BLINDNESS_MODES = [
   "none",
@@ -34,7 +35,7 @@ export const accessibilityPreferencesSchema = z.object({
   reducedTransparency: z.boolean().optional(),
 });
 
-export const updateAccessibilityPreferencesSchema = accessibilityPreferencesSchema.partial();
+export const updateAccessibilityPreferencesSchema = patch(accessibilityPreferencesSchema);
 
 export const mediaCaptionSchema = z.object({
   language: z.string().trim().min(2).max(16),

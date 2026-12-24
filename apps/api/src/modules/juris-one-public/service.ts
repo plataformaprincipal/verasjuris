@@ -1,6 +1,8 @@
 import type { AIGateway } from "@verasjuris/ai";
+import type { AppDatabase } from "@verasjuris/database";
 import { AppError } from "@verasjuris/types";
 import type { MemoryRateLimiter } from "@verasjuris/security";
+import { assertPublicAi, countPublicUse, recordPublicAi } from "../ai/governor.js";
 
 /** UUIDs estáveis só para contabilização do gateway (sem FK de org/usuário real). */
 export const PUBLIC_JURIS_ONE_ORG_ID = "00000000-0000-4000-8000-6a7572697301";
@@ -11,12 +13,7 @@ const MAX_OUTPUT_TOKENS = 800;
 const DAILY_LIMIT = 5;
 const PER_MINUTE_LIMIT = 6;
 
-const dailyCounts = new Map<string, { day: string; count: number }>();
 const inFlight = new Set<string>();
-
-function utcDayKey(now = new Date()): string {
-  return now.toISOString().slice(0, 10);
-}
 
 function systemPrompt(locale: string): string {
   const base =
@@ -46,6 +43,7 @@ function buildInput(
 }
 
 export type PublicChatDeps = {
+  db: AppDatabase;
   gateway: AIGateway;
   rateLimiter: MemoryRateLimiter;
 };
@@ -70,11 +68,9 @@ export async function publicJurisOneChat(
   },
 ): Promise<PublicChatResult> {
   const locale = input.locale ?? "pt-BR";
-  const visitorKey = (input.visitorId ?? "anon").slice(0, 80);
   const ipKey = input.ip || "unknown";
-
   const minute = deps.rateLimiter.consume(
-    `juris-one-public:min:${ipKey}:${visitorKey}`,
+    `juris-one-public:min:${ipKey}`,
     PER_MINUTE_LIMIT,
     60_000,
   );
@@ -84,18 +80,7 @@ export async function publicJurisOneChat(
       `Muitas solicitações. Aguarde ${minute.retryAfterSeconds}s e tente novamente.`,
     );
   }
-
-  const day = utcDayKey();
-  const dailyKey = `${visitorKey}|${ipKey}`;
-  const current = dailyCounts.get(dailyKey);
-  const used = current?.day === day ? current.count : 0;
-  if (used >= DAILY_LIMIT) {
-    throw new AppError(
-      "RATE_LIMIT",
-      `Você atingiu o limite gratuito de ${DAILY_LIMIT} mensagens com IA neste período. Crie uma conta para continuar com o Juris One autenticado.`,
-    );
-  }
-
+  const dailyKey = ipKey;
   if (inFlight.has(dailyKey)) {
     throw new AppError(
       "RATE_LIMIT",
@@ -118,6 +103,15 @@ export async function publicJurisOneChat(
     );
   }
 
+  await assertPublicAi(deps.db);
+  // O contador fica no banco: várias máquinas atendem o site e a memória de cada uma não basta.
+  const used = await countPublicUse(deps.db, "chat", ipKey);
+  if (used > DAILY_LIMIT) {
+    throw new AppError(
+      "RATE_LIMIT",
+      `Você usou as ${DAILY_LIMIT} mensagens grátis de hoje. Crie uma conta grátis para continuar.`,
+    );
+  }
   inFlight.add(dailyKey);
   try {
     const result = await deps.gateway.generateText({
@@ -132,8 +126,12 @@ export async function publicJurisOneChat(
       retrySafe: false,
     });
 
-    dailyCounts.set(dailyKey, { day, count: used + 1 });
-    const remainingToday = Math.max(0, DAILY_LIMIT - (used + 1));
+    await recordPublicAi(deps.db, {
+      model: result.model,
+      inputTokens: result.usage.inputTokens,
+      outputTokens: result.usage.outputTokens,
+    });
+    const remainingToday = Math.max(0, DAILY_LIMIT - used);
 
     return {
       reply: result.data,
@@ -156,6 +154,5 @@ export async function publicJurisOneChat(
 
 /** Exposto para testes — não usar em produção. */
 export function __resetPublicJurisOneCountersForTests(): void {
-  dailyCounts.clear();
   inFlight.clear();
 }

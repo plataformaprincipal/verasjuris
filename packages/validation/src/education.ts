@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -169,8 +170,7 @@ export const createEducationCourseSchema = z.object({
   completionRuleJson: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateEducationCourseSchema = createEducationCourseSchema
-  .partial()
+export const updateEducationCourseSchema = patch(createEducationCourseSchema)
   .extend({
     status: z.enum(EDUCATION_COURSE_STATUSES).optional(),
   })
@@ -188,9 +188,10 @@ export const createCourseModuleSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const updateCourseModuleSchema = createCourseModuleSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateCourseModuleSchema = patch(createCourseModuleSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createCourseLessonSchema = z.object({
   title: z.string().trim().min(2).max(200),
@@ -204,9 +205,10 @@ export const createCourseLessonSchema = z.object({
   quizId: optionalUuid,
 });
 
-export const updateCourseLessonSchema = createCourseLessonSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateCourseLessonSchema = patch(createCourseLessonSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createLessonContentSchema = z.object({
   blockType: z.enum(EDUCATION_CONTENT_BLOCK_TYPES),
@@ -220,9 +222,10 @@ export const createLessonContentSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const updateLessonContentSchema = createLessonContentSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateLessonContentSchema = patch(createLessonContentSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createLearningTrackSchema = z.object({
   organizationId: optionalUuid,
@@ -234,8 +237,7 @@ export const createLearningTrackSchema = z.object({
   visibility: z.enum(EDUCATION_VISIBILITIES).default("private"),
 });
 
-export const updateLearningTrackSchema = createLearningTrackSchema
-  .partial()
+export const updateLearningTrackSchema = patch(createLearningTrackSchema)
   .extend({
     status: z.enum(EDUCATION_COURSE_STATUSES).optional(),
   })
@@ -291,9 +293,10 @@ export const createEducationLibraryItemSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const updateEducationLibraryItemSchema = createEducationLibraryItemSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateEducationLibraryItemSchema = patch(createEducationLibraryItemSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const issueCertificateSchema = z.object({
   enrollmentId: uuid,
@@ -315,9 +318,10 @@ export const createEducationQuizSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const updateEducationQuizSchema = createEducationQuizSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateEducationQuizSchema = patch(createEducationQuizSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createEducationQuestionSchema = z.object({
   prompt: z.string().trim().min(3).max(4000),

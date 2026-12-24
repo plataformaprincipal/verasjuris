@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -229,9 +230,10 @@ export const createControlGoalSchema = z.object({
   status: z.enum(CONTROL_GOAL_STATUSES).optional(),
 });
 
-export const updateControlGoalSchema = createControlGoalSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateControlGoalSchema = patch(createControlGoalSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const controlGoalListQuerySchema = z.object({
   ...listPagination,
@@ -253,16 +255,17 @@ export const createControlKpiSchema = z.object({
   unit: z.string().trim().max(40).optional(),
   direction: z.enum(CONTROL_KPI_DIRECTIONS).default("higher_is_better"),
   sourceType: z.enum(CONTROL_KPI_SOURCE_TYPES).default("internal_query"),
-  sourceConfig: z.record(z.unknown()).optional(),
+  sourceConfig: z.record(z.string(), z.unknown()).optional(),
   targetValue: z.string().trim().max(120).optional(),
   warningThreshold: z.string().trim().max(120).optional(),
   criticalThreshold: z.string().trim().max(120).optional(),
   active: z.boolean().optional(),
 });
 
-export const updateControlKpiSchema = createControlKpiSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateControlKpiSchema = patch(createControlKpiSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const controlKpiListQuerySchema = z.object({
   ...listPagination,
@@ -301,9 +304,10 @@ export const createControlDepartmentSchema = z.object({
   active: z.boolean().optional(),
 });
 
-export const updateControlDepartmentSchema = createControlDepartmentSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateControlDepartmentSchema = patch(createControlDepartmentSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createControlPositionSchema = z.object({
   departmentId: uuid,
@@ -314,8 +318,7 @@ export const createControlPositionSchema = z.object({
   active: z.boolean().optional(),
 });
 
-export const updateControlPositionSchema = createControlPositionSchema
-  .partial()
+export const updateControlPositionSchema = patch(createControlPositionSchema)
   .omit({ departmentId: true })
   .extend({ departmentId: optionalUuid })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
@@ -335,9 +338,10 @@ export const createControlEmployeeSchema = z.object({
   employmentType: z.enum(CONTROL_EMPLOYMENT_TYPES).default("employee"),
 });
 
-export const updateControlEmployeeSchema = createControlEmployeeSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateControlEmployeeSchema = patch(createControlEmployeeSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const controlEmployeeListQuerySchema = z.object({
   ...listPagination,
@@ -385,8 +389,7 @@ export const createEmployeePerformanceReviewSchema = z.object({
   goals: z.string().trim().max(4000).optional(),
 });
 
-export const updateEmployeePerformanceReviewSchema = createEmployeePerformanceReviewSchema
-  .partial()
+export const updateEmployeePerformanceReviewSchema = patch(createEmployeePerformanceReviewSchema)
   .omit({ employeeId: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -400,9 +403,10 @@ export const createCostCenterSchema = z.object({
   active: z.boolean().optional(),
 });
 
-export const updateCostCenterSchema = createCostCenterSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateCostCenterSchema = patch(createCostCenterSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createInternalBudgetSchema = z.object({
   fiscalYear: z.number().int().min(2000).max(2100),
@@ -427,8 +431,7 @@ export const createInternalBudgetLineSchema = z.object({
   notes: z.string().trim().max(2000).optional(),
 });
 
-export const updateInternalBudgetLineSchema = createInternalBudgetLineSchema
-  .partial()
+export const updateInternalBudgetLineSchema = patch(createInternalBudgetLineSchema)
   .omit({ budgetId: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -464,8 +467,7 @@ export const createExpenseReportItemSchema = z.object({
   documentId: optionalUuid,
 });
 
-export const updateExpenseReportItemSchema = createExpenseReportItemSchema
-  .partial()
+export const updateExpenseReportItemSchema = patch(createExpenseReportItemSchema)
   .omit({ expenseReportId: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -490,9 +492,10 @@ export const createIntellectualPropertySchema = z.object({
   expiresAt: optionalDatetime,
 });
 
-export const updateIntellectualPropertySchema = createIntellectualPropertySchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateIntellectualPropertySchema = patch(createIntellectualPropertySchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createInternalDueDiligenceSchema = z.object({
   subjectType: z.string().trim().min(1).max(80),
@@ -523,9 +526,10 @@ export const createInternalPolicySchema = z.object({
   summary: z.string().trim().max(4000).optional(),
 });
 
-export const updateInternalPolicySchema = createInternalPolicySchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateInternalPolicySchema = patch(createInternalPolicySchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 /** —— Compliance —— */
 
@@ -540,9 +544,10 @@ export const createComplianceRiskSchema = z.object({
   reviewAt: optionalDatetime,
 });
 
-export const updateComplianceRiskSchema = createComplianceRiskSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateComplianceRiskSchema = patch(createComplianceRiskSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createComplianceControlSchema = z.object({
   riskId: optionalUuid,
@@ -556,9 +561,10 @@ export const createComplianceControlSchema = z.object({
   nextTestAt: optionalDatetime,
 });
 
-export const updateComplianceControlSchema = createComplianceControlSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateComplianceControlSchema = patch(createComplianceControlSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createComplianceIncidentSchema = z.object({
   type: z.enum(CONTROL_INCIDENT_TYPES),
@@ -570,9 +576,10 @@ export const createComplianceIncidentSchema = z.object({
   status: z.enum(CONTROL_INCIDENT_STATUSES).optional(),
 });
 
-export const updateComplianceIncidentSchema = createComplianceIncidentSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateComplianceIncidentSchema = patch(createComplianceIncidentSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createComplianceAuditSchema = z.object({
   type: z.enum([
@@ -591,9 +598,10 @@ export const createComplianceAuditSchema = z.object({
   startedAt: optionalDatetime,
 });
 
-export const updateComplianceAuditSchema = createComplianceAuditSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateComplianceAuditSchema = patch(createComplianceAuditSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createComplianceObligationSchema = z.object({
   title: z.string().trim().min(2).max(200),
@@ -606,9 +614,10 @@ export const createComplianceObligationSchema = z.object({
   status: z.string().trim().max(40).optional(),
 });
 
-export const updateComplianceObligationSchema = createComplianceObligationSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateComplianceObligationSchema = patch(createComplianceObligationSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const complianceRiskListQuerySchema = z.object({
   ...listPagination,
@@ -639,9 +648,10 @@ export const createControlVendorSchema = z.object({
   onboardingStatus: z.string().trim().max(40).optional(),
 });
 
-export const updateControlVendorSchema = createControlVendorSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateControlVendorSchema = patch(createControlVendorSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const controlVendorListQuerySchema = z.object({
   ...listPagination,
@@ -661,8 +671,7 @@ export const createVendorSlaSchema = z.object({
   status: z.string().trim().max(40).optional(),
 });
 
-export const updateVendorSlaSchema = createVendorSlaSchema
-  .partial()
+export const updateVendorSlaSchema = patch(createVendorSlaSchema)
   .omit({ vendorId: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -687,9 +696,10 @@ export const createProductRoadmapSchema = z.object({
   active: z.boolean().optional(),
 });
 
-export const updateProductRoadmapSchema = createProductRoadmapSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateProductRoadmapSchema = patch(createProductRoadmapSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createRoadmapItemSchema = z.object({
   roadmapId: uuid,
@@ -704,8 +714,7 @@ export const createRoadmapItemSchema = z.object({
   linkedProjectId: optionalUuid,
 });
 
-export const updateRoadmapItemSchema = createRoadmapItemSchema
-  .partial()
+export const updateRoadmapItemSchema = patch(createRoadmapItemSchema)
   .omit({ roadmapId: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -721,9 +730,10 @@ export const createProductBugSchema = z.object({
   fixedInReleaseId: optionalUuid,
 });
 
-export const updateProductBugSchema = createProductBugSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateProductBugSchema = patch(createProductBugSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createTechnologyIncidentSchema = z.object({
   severity: z.enum(["sev1", "sev2", "sev3", "sev4"]),
@@ -735,9 +745,10 @@ export const createTechnologyIncidentSchema = z.object({
   ownerMembershipId: optionalUuid,
 });
 
-export const updateTechnologyIncidentSchema = createTechnologyIncidentSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateTechnologyIncidentSchema = patch(createTechnologyIncidentSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createProductReleaseSchema = z.object({
   version: z.string().trim().min(1).max(60),
@@ -749,9 +760,10 @@ export const createProductReleaseSchema = z.object({
   commitReference: z.string().trim().max(120).optional(),
 });
 
-export const updateProductReleaseSchema = createProductReleaseSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateProductReleaseSchema = patch(createProductReleaseSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createProductFeatureSchema = z.object({
   key: z
@@ -778,9 +790,10 @@ export const createProductFeatureSchema = z.object({
   featureFlagKey: z.string().trim().max(120).optional(),
 });
 
-export const updateProductFeatureSchema = createProductFeatureSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateProductFeatureSchema = patch(createProductFeatureSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createControlProjectSchema = z.object({
   title: z.string().trim().min(2).max(200),
@@ -793,9 +806,10 @@ export const createControlProjectSchema = z.object({
   budgetId: optionalUuid,
 });
 
-export const updateControlProjectSchema = createControlProjectSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateControlProjectSchema = patch(createControlProjectSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const controlProjectListQuerySchema = z.object({
   ...listPagination,

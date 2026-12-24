@@ -1,0 +1,202 @@
+import type { CommercialSettings } from "@verasjuris/validation";
+import { api } from "./integration-hub";
+
+export type StoreLimit = { key: string; type: string; value: number | null };
+export type StoreProduct = {
+  sku: string;
+  name: string;
+  description: string;
+  type: string;
+  target: string | null;
+  monthlyCents: number | null;
+  yearlyCents: number | null;
+  oneTimeCents: number | null;
+  credits: number | null;
+  proposal: boolean;
+  limits: StoreLimit[];
+  free: boolean;
+  available: boolean;
+  canBuy: boolean;
+};
+export type PublicStore = {
+  open: boolean;
+  refundPolicy: string;
+  withdrawalDays: number;
+  maxInstallments: number;
+  minInstallmentCents: number;
+  boletoEnabled: boolean;
+  products: StoreProduct[];
+};
+export type StoreOrder = {
+  id: string;
+  title: string;
+  status: string;
+  totalCents: number;
+  paymentMethod: string | null;
+  renewal: boolean;
+  createdAt: string;
+  paidAt: string | null;
+  refundedAt: string | null;
+  pixCode: string | null;
+  pixImage: string | null;
+  invoiceUrl: string | null;
+  canWithdraw: boolean;
+};
+export type StoreSubscription = {
+  id: string;
+  sku: string;
+  name: string;
+  type: string;
+  quantity: number;
+  interval: string;
+  amountCents: number;
+  paymentMethod: string;
+  status: string;
+  periodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+};
+export type MyStore = PublicStore & {
+  payer: { name: string; documentLast4: string | null };
+  subscriptions: StoreSubscription[];
+  usage: Array<{ key: string; label: string; used: number; limit: number | null }>;
+  creditBalance: number;
+  orders: StoreOrder[];
+};
+
+export const ORDER_STATUS: Record<
+  string,
+  { tone: "success" | "warning" | "error" | "neutral"; text: string }
+> = {
+  pending_payment: { tone: "warning", text: "Aguardando pagamento" },
+  paid: { tone: "success", text: "Pago" },
+  refunded: { tone: "neutral", text: "Devolvido" },
+  disputed: { tone: "error", text: "Contestado" },
+  failed: { tone: "error", text: "Não concluído" },
+  cancelled: { tone: "neutral", text: "Cancelado" },
+};
+export const METHOD_LABEL: Record<string, string> = {
+  pix: "Pix",
+  credit_card: "Cartão",
+  boleto: "Boleto",
+};
+
+const gigabytes = (value: number) =>
+  value >= 1024 ? `${(value / 1024).toLocaleString("pt-BR")} TB` : `${value} GB`;
+
+/** Benefícios em frases curtas, tirados dos limites que o sistema aplica de verdade. */
+export function limitText({ key, value }: StoreLimit): string | null {
+  if (value === null) return null;
+  const n = value.toLocaleString("pt-BR");
+  switch (key) {
+    case "seats":
+      return value === 1 ? "1 usuário" : `${n} usuários`;
+    case "clients.active":
+      return `${n} clientes ativos`;
+    case "matters.active":
+      return `${n} casos`;
+    case "processes.active":
+      return `${n} processos`;
+    case "processes.monitored":
+      return `${n} monitoramentos`;
+    case "storage.gb":
+      return `${gigabytes(value)} de documentos`;
+    case "ai.credits_monthly":
+    case "ai.light_ops_monthly":
+      return `${n} créditos de IA por mês`;
+    default:
+      return null;
+  }
+}
+
+const base = (orgId: string, path = "") => `/organizations/${orgId}/store${path}`;
+export const store = {
+  catalog: () => api<PublicStore>("/store"),
+  mine: (orgId: string) => api<MyStore>(base(orgId)),
+  buy: (orgId: string, body: unknown) => api<StoreOrder>(base(orgId, "/orders"), "POST", body),
+  order: (orgId: string, id: string) => api<StoreOrder>(base(orgId, `/orders/${id}`)),
+  withdraw: (orgId: string, id: string) =>
+    api<MyStore>(base(orgId, `/orders/${id}/withdraw`), "POST", {}),
+  cancel: (orgId: string, id: string) =>
+    api<MyStore>(base(orgId, `/subscriptions/${id}/cancel`), "POST", {}),
+};
+
+export type FinanceOverview = {
+  sales: {
+    configured: boolean;
+    ready: boolean;
+    approved: boolean;
+    open: boolean;
+    webhookUrl: string;
+    diagnostic: {
+      checkedAt: string;
+      environment: string;
+      ok: boolean;
+      checks: Array<{ key: string; label: string; ok: boolean; detail: string }>;
+    } | null;
+  };
+  settings: CommercialSettings;
+  month: {
+    grossCents: number;
+    feesCents: number;
+    refundedCents: number;
+    netCents: number;
+    payments: number;
+  };
+  recurringCents: number;
+  activeSubscriptions: number;
+  pendingOrders: number;
+  openDisputes: number;
+  failedEvents: number;
+};
+export type AdminOrder = {
+  id: string;
+  createdAt: string;
+  paidAt: string | null;
+  organization: string;
+  email: string;
+  title: string;
+  status: string;
+  method: string | null;
+  totalCents: number;
+  netCents: number | null;
+  refundedCents: number;
+  externalId: string | null;
+  receiptUrl: string | null;
+  renewal: boolean;
+};
+export type AdminProduct = {
+  sku: string;
+  name: string;
+  type: string;
+  description: string;
+  active: boolean;
+  status: string | null;
+  monthlyCents: number | null;
+  yearlyCents: number | null;
+  oneTimeCents: number | null;
+  creditsGranted: number | null;
+  limits: Record<string, number>;
+  pixNetCents: number | null;
+  cardNetCents: number | null;
+};
+
+const admin = "/platform/finance";
+export const financeAdmin = {
+  overview: () => api<FinanceOverview>(admin),
+  check: (connectWebhook: boolean) =>
+    api<FinanceOverview>(`${admin}/check`, "POST", { connectWebhook }),
+  sales: (open: boolean) => api<FinanceOverview>(`${admin}/sales`, "POST", { open, confirm: true }),
+  settings: (body: CommercialSettings) => api<FinanceOverview>(`${admin}/settings`, "PUT", body),
+  reconcile: () =>
+    api<{ recovered: number; overview: FinanceOverview }>(`${admin}/reconcile`, "POST", {}),
+  orders: (status: string) =>
+    api<{ items: AdminOrder[] }>(`${admin}/orders${status ? `?status=${status}` : ""}`),
+  refund: (id: string, body: { amountCents?: number; reason: string }) =>
+    api<{ items: AdminOrder[] }>(`${admin}/orders/${id}/refund`, "POST", {
+      ...body,
+      confirm: true,
+    }),
+  products: () => api<{ items: AdminProduct[] }>(`${admin}/products`),
+  saveProduct: (sku: string, body: unknown) =>
+    api<{ items: AdminProduct[] }>(`${admin}/products/${sku}`, "PUT", body),
+};

@@ -354,6 +354,64 @@ export function uploadDocumentVersion(
     signal?: AbortSignal;
   } = {},
 ): Promise<UploadVersionResult | ApiFailure> {
+  return file.size > PART_BYTES
+    ? uploadInParts(orgId, documentId, file, options)
+    : uploadWhole(orgId, documentId, file, options);
+}
+
+/** O servidor aceita até 4,5 MB por pedido: arquivos maiores vão em partes. */
+const PART_BYTES = 4 * 1024 * 1024;
+
+async function uploadInParts(
+  orgId: string,
+  documentId: string,
+  file: File,
+  options: { onProgress?: UploadProgressHandler; signal?: AbortSignal },
+): Promise<UploadVersionResult | ApiFailure> {
+  const uploadId = crypto.randomUUID();
+  const parts = Math.ceil(file.size / PART_BYTES);
+  const send = async (path: string, init: RequestInit) => {
+    const response = await fetch(orgPath(orgId, path), {
+      method: "POST",
+      credentials: "include",
+      signal: options.signal,
+      ...init,
+      headers: { [CSRF_HEADER]: "1", ...init.headers },
+    });
+    return (await response.json()) as UploadVersionResult | ApiFailure;
+  };
+  try {
+    for (let i = 0; i < parts; i += 1) {
+      const form = new FormData();
+      form.append("file", file.slice(i * PART_BYTES, (i + 1) * PART_BYTES), "parte");
+      const sent = await send(`/uploads/${uploadId}/parts/${i}`, { body: form });
+      if (isApiFailure(sent)) return sent;
+      const loaded = Math.min(file.size, (i + 1) * PART_BYTES);
+      options.onProgress?.({
+        loaded,
+        total: file.size,
+        percent: Math.round((loaded / file.size) * 95),
+      });
+    }
+    const done = await send(`/documents/${documentId}/versions`, {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ uploadId, parts, filename: file.name, mimetype: file.type }),
+    });
+    if (isApiFailure(done)) return done;
+    return { ...done, version: sanitizeVersion(done.version) };
+  } catch {
+    return options.signal?.aborted
+      ? { error: { code: "ABORTED", message: "Envio cancelado." } }
+      : { error: { code: "NETWORK_ERROR", message: "Falha de rede ao enviar o documento." } };
+  }
+}
+
+function uploadWhole(
+  orgId: string,
+  documentId: string,
+  file: File,
+  options: { onProgress?: UploadProgressHandler; signal?: AbortSignal },
+): Promise<UploadVersionResult | ApiFailure> {
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     const form = new FormData();

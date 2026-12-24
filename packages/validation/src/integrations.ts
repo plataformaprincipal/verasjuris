@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 export const INTEGRATION_CREDENTIAL_STATUSES = [
   "active",
@@ -52,7 +53,7 @@ export const createPublicApiWebhookEndpointSchema = z.object({
   retryMaxAttempts: z.number().int().min(0).max(10).default(3),
 });
 
-export const updatePublicApiWebhookEndpointSchema = createPublicApiWebhookEndpointSchema.partial();
+export const updatePublicApiWebhookEndpointSchema = patch(createPublicApiWebhookEndpointSchema);
 
 export const providerRegistryQuerySchema = z.object({
   type: z.string().trim().max(80).optional(),

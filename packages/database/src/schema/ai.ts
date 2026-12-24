@@ -244,6 +244,7 @@ export const aiUsage = pgTable(
   (table) => [
     uniqueIndex("ai_usage_request_unique").on(table.aiRequestId),
     index("ai_usage_org_recorded_idx").on(table.organizationId, table.recordedAt),
+    index("ai_usage_user_recorded_idx").on(table.userId, table.recordedAt),
   ],
 );
 

@@ -6,7 +6,7 @@ import type { AppDatabase } from "@verasjuris/database";
 import type { EmailProvider } from "@verasjuris/email";
 import {
   aiUsage,
-  jurisWorkCreditBalances,
+  aiCreditWallets,
   organizations,
   platformAdminInvites,
   platformStaff,
@@ -372,9 +372,9 @@ export async function getPlatformDashboard(deps: PlatformAdminDeps, account: Ses
     deps.db.select({ n: count() }).from(platformStaff).where(eq(platformStaff.status, "active")),
     deps.db
       .select({
-        balance: sql<string>`coalesce(sum(${jurisWorkCreditBalances.balance}), 0)::text`,
+        balance: sql<string>`coalesce(sum(${aiCreditWallets.balanceCredits}), 0)::text`,
       })
-      .from(jurisWorkCreditBalances),
+      .from(aiCreditWallets),
   ]);
 
   let aiSpendMonthMicros: number | null = null;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -88,10 +89,9 @@ export const createLegalAreaTemplatePackSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateLegalAreaTemplatePackSchema = createLegalAreaTemplatePackSchema
-  .omit({ moduleId: true, packKey: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateLegalAreaTemplatePackSchema = patch(
+  createLegalAreaTemplatePackSchema.omit({ moduleId: true, packKey: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createLegalAreaChecklistSchema = z.object({
   moduleId: uuid,
@@ -111,10 +111,9 @@ export const createLegalAreaChecklistSchema = z.object({
     .optional(),
 });
 
-export const updateLegalAreaChecklistSchema = createLegalAreaChecklistSchema
-  .omit({ moduleId: true, key: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateLegalAreaChecklistSchema = patch(
+  createLegalAreaChecklistSchema.omit({ moduleId: true, key: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const legalAreaChecklistListQuerySchema = z.object({
   moduleId: optionalUuid,
@@ -141,10 +140,9 @@ export const createLegalAreaWorkflowConfigSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateLegalAreaWorkflowConfigSchema = createLegalAreaWorkflowConfigSchema
-  .omit({ moduleId: true, key: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateLegalAreaWorkflowConfigSchema = patch(
+  createLegalAreaWorkflowConfigSchema.omit({ moduleId: true, key: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createVersionedRuleSetSchema = z.object({
   key: z.string().trim().min(1).max(80),
@@ -159,9 +157,10 @@ export const createVersionedRuleSetSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateVersionedRuleSetSchema = createVersionedRuleSetSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateVersionedRuleSetSchema = patch(createVersionedRuleSetSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const versionedRuleSetListQuerySchema = z.object({
   domain: z.string().trim().max(80).optional(),
@@ -205,10 +204,9 @@ export const createCivilClaimItemSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateCivilClaimItemSchema = createCivilClaimItemSchema
-  .omit({ legalMatterId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateCivilClaimItemSchema = patch(
+  createCivilClaimItemSchema.omit({ legalMatterId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createCivilDamageSchema = z.object({
   legalMatterId: uuid,
@@ -219,10 +217,9 @@ export const createCivilDamageSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateCivilDamageSchema = createCivilDamageSchema
-  .omit({ legalMatterId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateCivilDamageSchema = patch(
+  createCivilDamageSchema.omit({ legalMatterId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createCivilObligationSchema = z.object({
   legalMatterId: uuid,
@@ -233,10 +230,9 @@ export const createCivilObligationSchema = z.object({
   amountCents: cents.optional(),
 });
 
-export const updateCivilObligationSchema = createCivilObligationSchema
-  .omit({ legalMatterId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateCivilObligationSchema = patch(
+  createCivilObligationSchema.omit({ legalMatterId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createConsumerCaseSchema = z.object({
   legalMatterId: uuid,
@@ -250,10 +246,9 @@ export const createConsumerCaseSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateConsumerCaseSchema = createConsumerCaseSchema
-  .omit({ legalMatterId: true, clientId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateConsumerCaseSchema = patch(
+  createConsumerCaseSchema.omit({ legalMatterId: true, clientId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const areaExtensionCaseListQuerySchema = z.object({
   legalMatterId: optionalUuid,
@@ -273,10 +268,9 @@ export const createCorporateCaseSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateCorporateCaseSchema = createCorporateCaseSchema
-  .omit({ legalMatterId: true, clientId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateCorporateCaseSchema = patch(
+  createCorporateCaseSchema.omit({ legalMatterId: true, clientId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createCriminalCaseSchema = z.object({
   legalMatterId: uuid,
@@ -287,10 +281,9 @@ export const createCriminalCaseSchema = z.object({
   notes: z.string().trim().max(8000).optional(),
 });
 
-export const updateCriminalCaseSchema = createCriminalCaseSchema
-  .omit({ legalMatterId: true, clientId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateCriminalCaseSchema = patch(
+  createCriminalCaseSchema.omit({ legalMatterId: true, clientId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createCriminalChargeSchema = z.object({
   criminalCaseId: uuid,
@@ -299,10 +292,9 @@ export const createCriminalChargeSchema = z.object({
   status: z.string().trim().min(1).max(40).default("draft"),
 });
 
-export const updateCriminalChargeSchema = createCriminalChargeSchema
-  .omit({ criminalCaseId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateCriminalChargeSchema = patch(
+  createCriminalChargeSchema.omit({ criminalCaseId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createMedicalCaseSchema = z.object({
   legalMatterId: uuid,
@@ -314,10 +306,9 @@ export const createMedicalCaseSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateMedicalCaseSchema = createMedicalCaseSchema
-  .omit({ legalMatterId: true, clientId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateMedicalCaseSchema = patch(
+  createMedicalCaseSchema.omit({ legalMatterId: true, clientId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createAdministrativeLawCaseSchema = z.object({
   legalMatterId: uuid,
@@ -328,10 +319,9 @@ export const createAdministrativeLawCaseSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateAdministrativeLawCaseSchema = createAdministrativeLawCaseSchema
-  .omit({ legalMatterId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateAdministrativeLawCaseSchema = patch(
+  createAdministrativeLawCaseSchema.omit({ legalMatterId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createEstateCaseSchema = z.object({
   legalMatterId: uuid,
@@ -343,10 +333,9 @@ export const createEstateCaseSchema = z.object({
   notes: z.string().trim().max(8000).optional(),
 });
 
-export const updateEstateCaseSchema = createEstateCaseSchema
-  .omit({ legalMatterId: true, clientId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateEstateCaseSchema = patch(
+  createEstateCaseSchema.omit({ legalMatterId: true, clientId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createArbitrationCaseSchema = z.object({
   legalMatterId: uuid,
@@ -365,10 +354,9 @@ export const createArbitrationCaseSchema = z.object({
   notes: z.string().trim().max(8000).optional(),
 });
 
-export const updateArbitrationCaseSchema = createArbitrationCaseSchema
-  .omit({ legalMatterId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateArbitrationCaseSchema = patch(
+  createArbitrationCaseSchema.omit({ legalMatterId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createMediationCaseSchema = z.object({
   legalMatterId: uuid,
@@ -381,10 +369,9 @@ export const createMediationCaseSchema = z.object({
   notes: z.string().trim().max(8000).optional(),
 });
 
-export const updateMediationCaseSchema = createMediationCaseSchema
-  .omit({ legalMatterId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateMediationCaseSchema = patch(
+  createMediationCaseSchema.omit({ legalMatterId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createFamilyRelationshipSchema = z.object({
   relationshipType: z.string().trim().min(1).max(80),

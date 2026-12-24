@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -158,10 +159,9 @@ export const createLawyerAvailabilitySchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const updateLawyerAvailabilitySchema = createLawyerAvailabilitySchema
-  .omit({ lawyerProfileId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateLawyerAvailabilitySchema = patch(
+  createLawyerAvailabilitySchema.omit({ lawyerProfileId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createLawyerAvailabilityOverrideSchema = z.object({
   lawyerProfileId: uuid,

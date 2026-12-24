@@ -106,7 +106,7 @@ export class OpenAIProvider implements AIProvider {
 
   private async chat(
     request: AIProviderBaseRequest,
-    extra: { jsonObject?: boolean },
+    extra: { schema?: { name: string; schema: Record<string, unknown> } },
   ): Promise<AIProviderTextResult> {
     const model = this.resolveModel(request.model);
     const body: Record<string, unknown> = {
@@ -115,9 +115,18 @@ export class OpenAIProvider implements AIProvider {
         { role: "system", content: request.system },
         { role: "user", content: request.input },
       ],
-      ...(request.maxOutputTokens !== undefined ? { max_tokens: request.maxOutputTokens } : {}),
+      ...(request.maxOutputTokens !== undefined
+        ? { max_completion_tokens: request.maxOutputTokens }
+        : {}),
       ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
-      ...(extra.jsonObject ? { response_format: { type: "json_object" } } : {}),
+      ...(extra.schema
+        ? {
+            response_format: {
+              type: "json_schema",
+              json_schema: { ...extra.schema, strict: false },
+            },
+          }
+        : {}),
     };
 
     let response: Response;
@@ -171,7 +180,9 @@ export class OpenAIProvider implements AIProvider {
   async generateStructured(
     request: AIProviderStructuredRequest,
   ): Promise<AIProviderStructuredResult> {
-    const textResult = await this.chat(request, { jsonObject: true });
+    const textResult = await this.chat(request, {
+      schema: { name: request.schemaName, schema: request.jsonSchema },
+    });
     return {
       data: parseJsonContent(textResult.text),
       model: textResult.model,

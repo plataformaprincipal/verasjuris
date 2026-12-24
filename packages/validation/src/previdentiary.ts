@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -100,10 +101,9 @@ export const createPrevidentiaryCaseSchema = z.object({
   notes: z.string().trim().max(8000).optional(),
 });
 
-export const updatePrevidentiaryCaseSchema = createPrevidentiaryCaseSchema
-  .omit({ clientId: true, legalMatterId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updatePrevidentiaryCaseSchema = patch(
+  createPrevidentiaryCaseSchema.omit({ clientId: true, legalMatterId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const upsertPrevidentiaryClientProfileSchema = z.object({
   clientId: uuid,
@@ -135,10 +135,9 @@ export const createSocialSecurityBenefitSchema = z.object({
   sourceReference: z.string().trim().max(200).optional(),
 });
 
-export const updateSocialSecurityBenefitSchema = createSocialSecurityBenefitSchema
-  .omit({ previdentiaryCaseId: true, clientId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateSocialSecurityBenefitSchema = patch(
+  createSocialSecurityBenefitSchema.omit({ previdentiaryCaseId: true, clientId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createSocialSecurityPeriodSchema = z.object({
   previdentiaryCaseId: uuid,
@@ -219,9 +218,7 @@ export const createPrevidentiaryRequestSchema = z
   })
   .superRefine(refineProtocolVerification);
 
-export const updatePrevidentiaryRequestSchema = z
-  .object(previdentiaryRequestFields)
-  .partial()
+export const updatePrevidentiaryRequestSchema = patch(z.object(previdentiaryRequestFields))
   .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." })
   .superRefine(refineProtocolVerification);
 

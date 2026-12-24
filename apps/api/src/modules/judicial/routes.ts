@@ -112,6 +112,18 @@ export async function registerJudicialRoutes(app: FastifyInstance, deps: ApiDeps
 
   const processBase = "/organizations/:organizationId/matters/:matterId/judicial-processes";
 
+  app.get("/organizations/:organizationId/judicial-processes", async (request) => {
+    const account = await requireAccount(deps, request);
+    const query = parseInput(judicialProcessListQuerySchema, request.query ?? {});
+    return listJudicialProcesses(
+      deps.db,
+      account,
+      orgId(request.params as { organizationId?: string }),
+      null,
+      { ...query, limit: query.limit ?? 20, offset: query.offset ?? 0 },
+    );
+  });
+
   app.get(processBase, async (request) => {
     const account = await requireAccount(deps, request);
     const params = request.params as { organizationId?: string; matterId?: string };

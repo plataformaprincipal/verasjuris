@@ -1,6 +1,11 @@
 import { AppError, SYSTEM_ROLE_KEYS, type FieldIssue } from "@verasjuris/types";
 import { z } from "zod";
+import { patch } from "./patch.js";
+
 import { passwordSchema } from "./password-policy.js";
+
+/** Mensagens padrão em português; as específicas ficam em cada campo. */
+z.config(z.locales.pt());
 
 const roleKey = z.enum(SYSTEM_ROLE_KEYS);
 
@@ -159,8 +164,7 @@ export const createLeadSchema = leadFieldsSchema.superRefine((value, ctx) => {
   }
 });
 
-export const updateLeadSchema = leadFieldsSchema
-  .partial()
+export const updateLeadSchema = patch(leadFieldsSchema)
   .extend({ status: leadStatus.optional() })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -185,8 +189,7 @@ export const createClientSchema = z.object({
   tagIds: z.array(uuidSchema).max(20).optional(),
 });
 
-export const updateClientSchema = createClientSchema
-  .partial()
+export const updateClientSchema = patch(createClientSchema)
   .extend({
     status: z.enum(["active", "inactive", "archived"]).optional(),
   })
@@ -391,11 +394,12 @@ export const createProposalSchema = z.object({
   validityUntil: z.string().datetime().optional(),
 });
 
-export const updateProposalSchema = createProposalSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, {
+export const updateProposalSchema = patch(createProposalSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  {
     message: "Informe ao menos um campo.",
-  });
+  },
+);
 
 export const createEngagementSchema = z.object({
   proposalId: uuidSchema.optional(),
@@ -519,9 +523,10 @@ export const createMatterPartySchema = z.object({
   isPrimary: z.boolean().optional(),
 });
 
-export const updateMatterPartySchema = createMatterPartySchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateMatterPartySchema = patch(createMatterPartySchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const addMatterTeamMemberSchema = z.object({
   membershipId: uuidSchema,
@@ -541,9 +546,10 @@ export const createMatterFeeSchema = z.object({
   effectiveUntil: z.string().datetime().optional(),
 });
 
-export const updateMatterFeeSchema = createMatterFeeSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateMatterFeeSchema = patch(createMatterFeeSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const setMatterTagsSchema = z.object({
   tagIds: z.array(uuidSchema).max(20),
@@ -557,9 +563,10 @@ export const createDemandTypeSchema = z.object({
   active: z.boolean().optional(),
 });
 
-export const updateDemandTypeSchema = createDemandTypeSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateDemandTypeSchema = patch(createDemandTypeSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createSubareaSchema = z.object({
   legalAreaId: uuidSchema,
@@ -780,7 +787,7 @@ export function slugifyName(value: string): string {
   return slug || "organizacao";
 }
 
-export function parseInput<S extends z.ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
+export function parseInput<S extends z.ZodType>(schema: S, data: unknown): z.infer<S> {
   const parsed = schema.safeParse(data);
   if (!parsed.success) {
     const details: FieldIssue[] = parsed.error.issues.map((issue) => ({
@@ -841,6 +848,7 @@ export * from "./security.js";
 export * from "./privacy.js";
 export * from "./enterprise.js";
 export * from "./accessibility.js";
+export * from "./patch.js";
 export * from "./assistant.js";
 export * from "./integrations.js";
 export * from "./i18n.js";
@@ -850,3 +858,4 @@ export * from "./benefit-checklists.js";
 export * from "./integration-hub.js";
 export * from "./assisted/index.js";
 export * from "./partners.js";
+export * from "./store.js";

@@ -21,6 +21,7 @@ import {
 import { AppError } from "@verasjuris/types";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
+import { aiSettings, costMicros, refundAi, reserveAi, type AiReservation } from "./governor.js";
 import { sanitizeAiOutput } from "./sanitize.js";
 
 export const NOT_CONFIGURED_CODES = new Set(["AI_PROVIDER_NOT_CONFIGURED", "NOT_CONFIGURED"]);
@@ -318,20 +319,18 @@ export async function runStructuredAi<T>(
   };
 
   let remaining: number | undefined;
+  let reservation: AiReservation;
   try {
     remaining = await remainingBudgetMicros(ctx.db, ctx.organizationId);
     if (remaining !== undefined && remaining <= 0) {
       throw new AppError("AI_BUDGET_EXCEEDED", "O orçamento de IA da organização foi atingido.");
     }
-    // Fase 5: módulo comercial + franquia/créditos (idempotente por chave da request).
-    const { assertAndConsumeAiCredits } = await import("../commerce/ai-credit-gate.js");
-    await assertAndConsumeAiCredits(ctx.db, {
+    reservation = await reserveAi(ctx.db, {
       organizationId: ctx.organizationId,
+      userId: ctx.account.user.id,
+      kind: "analysis",
       feature: params.feature,
-      idempotencyKey: params.idempotencyKey
-        ? `ai_run:${params.idempotencyKey}`
-        : `ai_run:${request.id}`,
-      actorUserId: ctx.account.user.id,
+      idempotencyKey: `ai_run:${params.idempotencyKey ?? request.id}`,
     });
   } catch (error) {
     return fail(error);
@@ -354,9 +353,11 @@ export async function runStructuredAi<T>(
       ...(remaining !== undefined ? { remainingBudgetMicros: remaining } : {}),
     });
   } catch (error) {
+    await refundAi(ctx.db, ctx.organizationId, reservation);
     return fail(error);
   }
 
+  const settings = await aiSettings(ctx.db);
   const data = sanitizeAiOutput(result.data);
   const finishedAt = new Date();
   const modelId = await resolveModelId(ctx.db, result.provider, result.model);
@@ -391,9 +392,13 @@ export async function runStructuredAi<T>(
       cachedInputTokens: result.usage.cachedInputTokens,
       totalTokens: result.usage.totalTokens,
       tokensAreEstimate: result.usage.tokensAreEstimate,
-      estimatedCostMicros: result.usage.estimatedCostMicros,
+      estimatedCostMicros: costMicros(settings, {
+        model: result.model,
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+      }),
       providerReportedCostMicros: result.usage.providerReportedCostMicros,
-      currency: result.usage.currency,
+      currency: "USD",
       durationMs: result.durationMs,
     });
     await recordAudit(tx, {

@@ -1,6 +1,8 @@
 import {
   commerceOrderItems,
+  aiCreditWallets,
   commerceOrders,
+  paymentIntents,
   seedReferenceData,
   splitRules,
 } from "@verasjuris/database";
@@ -13,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { bootstrapEtapa6, type Etapa6Setup } from "./etapa6.fixtures.js";
 import { syncCommercialCatalog } from "./modules/commerce/catalog-sync.js";
-import { fulfillCommerceOrderOnPayment } from "./modules/commerce/fulfillment-service.js";
+import { fulfillOrder } from "./modules/store/fulfillment.js";
 import { ensureOabMarketplaceSplitRules } from "./modules/commerce/oab-split-seed.js";
 import { call } from "./test-helpers.js";
 
@@ -172,21 +174,25 @@ describe("Commerce phases 1–4", () => {
       creditsGranted: 100,
     });
 
-    // Fake payment intent id (nullable FK) — fulfillment only needs order + org.
-    const first = await fulfillCommerceOrderOnPayment(database.db, {
-      organizationId: s.orgA,
-      orderId: order!.id,
-      paymentIntentId: order!.id,
+    const [intent] = await database.db
+      .insert(paymentIntents)
+      .values({
+        organizationId: s.orgA,
+        payerType: "organization",
+        payerId: s.orgA,
+        referenceType: "commerce_order",
+        referenceId: order!.id,
+        amountCents: 1990,
+        idempotencyKey: `test_intent_${order!.id}`,
+      })
+      .returning();
+    const input = { orderId: order!.id, paymentIntentId: intent!.id };
+    expect((await fulfillOrder(database.db, input))?.first).toBe(true);
+    expect((await fulfillOrder(database.db, input))?.first).toBe(false);
+    const wallet = await database.db.query.aiCreditWallets.findFirst({
+      where: eq(aiCreditWallets.organizationId, s.orgA),
     });
-    expect(first.alreadyFulfilled).toBe(false);
-    expect(first.creditsGranted).toBe(100);
-
-    const second = await fulfillCommerceOrderOnPayment(database.db, {
-      organizationId: s.orgA,
-      orderId: order!.id,
-      paymentIntentId: order!.id,
-    });
-    expect(second.alreadyFulfilled).toBe(true);
+    expect(wallet?.balanceCredits).toBe(100);
   });
 
   it("seed OAB cria regras 0/10/15 bps", async () => {

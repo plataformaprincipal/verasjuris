@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -114,7 +115,7 @@ export const createMarketplaceServiceSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const updateMarketplaceServiceSchema = createMarketplaceServiceSchema.partial();
+export const updateMarketplaceServiceSchema = patch(createMarketplaceServiceSchema);
 
 export const patchMarketplaceProfileSchema = z.object({
   marketplaceEnabled: z.boolean().optional(),
@@ -147,9 +148,9 @@ export const createMarketplaceRequestSchema = z.object({
   status: z.enum(["draft", "open"]).default("draft"),
 });
 
-export const updateMarketplaceRequestSchema = createMarketplaceRequestSchema
-  .partial()
-  .extend({ status: z.enum(MARKETPLACE_REQUEST_STATUSES).optional() });
+export const updateMarketplaceRequestSchema = patch(createMarketplaceRequestSchema).extend({
+  status: z.enum(MARKETPLACE_REQUEST_STATUSES).optional(),
+});
 
 export const submitMarketplaceProposalSchema = z.object({
   amountCents: cents.refine((v) => v > 0, "Informe um valor positivo em centavos."),
@@ -160,7 +161,7 @@ export const submitMarketplaceProposalSchema = z.object({
   expiresAt: optionalDatetime,
 });
 
-export const updateMarketplaceProposalSchema = submitMarketplaceProposalSchema.partial();
+export const updateMarketplaceProposalSchema = patch(submitMarketplaceProposalSchema);
 
 export const acceptMarketplaceProposalSchema = z.object({
   revisionLimit: z.coerce.number().int().min(0).max(10).default(2),
@@ -216,7 +217,7 @@ export const updateMarketplaceCartItemSchema = z.object({
 export const checkoutMarketplaceCartSchema = z.object({
   paymentMethod: z.enum(["pix", "boleto", "credit_card"]).default("pix"),
   acceptTerms: z.literal(true, {
-    errorMap: () => ({ message: "Aceite os termos para continuar." }),
+    error: "Aceite os termos para continuar.",
   }),
   clientId: optionalUuid,
   /** Chave de idempotência persistente (obrigatória para evitar cobranças duplicadas). */

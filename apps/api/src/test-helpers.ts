@@ -1,3 +1,4 @@
+import { organizationCommercialGrants, type AppDatabase } from "@verasjuris/database";
 import type { MemoryEmailProvider } from "@verasjuris/email";
 import { CSRF_HEADER, SESSION_COOKIE } from "@verasjuris/security";
 import type { FastifyInstance } from "fastify";
@@ -47,4 +48,17 @@ export async function registerVerified(
   });
   expect(registered.statusCode).toBe(201);
   return sessionFrom(registered.headers);
+}
+
+/** Vagas de equipe para testar convites: o plano gratuito tem só uma. */
+export async function allowSeats(db: AppDatabase, ...organizationIds: string[]): Promise<void> {
+  await db.insert(organizationCommercialGrants).values(
+    organizationIds.map((organizationId) => ({
+      organizationId,
+      skuCode: "TESTE_EQUIPE",
+      featureKey: "seats",
+      limitType: "count",
+      limitValue: 50,
+    })),
+  );
 }

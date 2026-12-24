@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -239,8 +240,7 @@ export const createBillingPlanSchema = z.object({
   public: z.boolean().default(false),
 });
 
-export const updateBillingPlanSchema = createBillingPlanSchema
-  .partial()
+export const updateBillingPlanSchema = patch(createBillingPlanSchema)
   .omit({ key: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -365,8 +365,7 @@ export const createLegalFeeAgreementSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateLegalFeeAgreementSchema = createLegalFeeAgreementSchema
-  .partial()
+export const updateLegalFeeAgreementSchema = patch(createLegalFeeAgreementSchema)
   .extend({
     status: z.enum(LEGAL_FEE_AGREEMENT_STATUSES).optional(),
   })
@@ -395,8 +394,7 @@ export const createPlatformFeeRuleSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updatePlatformFeeRuleSchema = createPlatformFeeRuleSchema
-  .partial()
+export const updatePlatformFeeRuleSchema = patch(createPlatformFeeRuleSchema)
   .omit({ key: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -413,9 +411,10 @@ export const createCostRecordSchema = z.object({
   source: z.string().trim().max(80).default("manual"),
 });
 
-export const updateCostRecordSchema = createCostRecordSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateCostRecordSchema = patch(createCostRecordSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createLedgerAccountSchema = z.object({
   code: z.string().trim().min(1).max(40),
@@ -428,8 +427,7 @@ export const createLedgerAccountSchema = z.object({
   systemKey: z.string().trim().max(80).optional(),
 });
 
-export const updateLedgerAccountSchema = createLedgerAccountSchema
-  .partial()
+export const updateLedgerAccountSchema = patch(createLedgerAccountSchema)
   .omit({ code: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 

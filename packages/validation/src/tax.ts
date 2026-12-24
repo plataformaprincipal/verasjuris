@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -181,10 +182,9 @@ export const createTaxCaseSchema = z.object({
   notes: z.string().trim().max(8000).optional(),
 });
 
-export const updateTaxCaseSchema = createTaxCaseSchema
-  .omit({ clientId: true, legalMatterId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxCaseSchema = patch(
+  createTaxCaseSchema.omit({ clientId: true, legalMatterId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const taxCaseListQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -206,9 +206,10 @@ export const createTaxTypeSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateTaxTypeSchema = createTaxTypeSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxTypeSchema = patch(createTaxTypeSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const taxTypeListQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -232,10 +233,9 @@ export const createTaxObligationSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateTaxObligationSchema = createTaxObligationSchema
-  .omit({ taxCaseId: true, taxTypeId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxObligationSchema = patch(
+  createTaxObligationSchema.omit({ taxCaseId: true, taxTypeId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const taxObligationListQuerySchema = z.object({
   taxCaseId: optionalUuid,
@@ -264,10 +264,9 @@ export const createTaxCreditSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateTaxCreditSchema = createTaxCreditSchema
-  .omit({ taxCaseId: true, taxTypeId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxCreditSchema = patch(
+  createTaxCreditSchema.omit({ taxCaseId: true, taxTypeId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const taxCreditListQuerySchema = z.object({
   taxCaseId: optionalUuid,
@@ -291,10 +290,9 @@ export const createTaxRefundRequestSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateTaxRefundRequestSchema = createTaxRefundRequestSchema
-  .omit({ taxCaseId: true, taxCreditId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxRefundRequestSchema = patch(
+  createTaxRefundRequestSchema.omit({ taxCaseId: true, taxCreditId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const taxRefundListQuerySchema = z.object({
   taxCaseId: optionalUuid,
@@ -317,10 +315,13 @@ export const createTaxCompensationSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateTaxCompensationSchema = createTaxCompensationSchema
-  .omit({ taxCaseId: true, sourceCreditId: true, destinationTaxTypeId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxCompensationSchema = patch(
+  createTaxCompensationSchema.omit({
+    taxCaseId: true,
+    sourceCreditId: true,
+    destinationTaxTypeId: true,
+  }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const taxCompensationListQuerySchema = z.object({
   taxCaseId: optionalUuid,
@@ -347,10 +348,9 @@ export const createTaxAssessmentSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateTaxAssessmentSchema = createTaxAssessmentSchema
-  .omit({ taxCaseId: true, taxTypeId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxAssessmentSchema = patch(
+  createTaxAssessmentSchema.omit({ taxCaseId: true, taxTypeId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const taxAssessmentListQuerySchema = z.object({
   taxCaseId: optionalUuid,
@@ -370,9 +370,10 @@ export const createTaxLegalThesisSchema = z.object({
   sourceResearchId: optionalUuid,
 });
 
-export const updateTaxLegalThesisSchema = createTaxLegalThesisSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxLegalThesisSchema = patch(createTaxLegalThesisSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const taxThesisListQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -454,10 +455,9 @@ export const createTaxEnforcementCaseSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateTaxEnforcementCaseSchema = createTaxEnforcementCaseSchema
-  .omit({ taxCaseId: true, judicialProcessId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxEnforcementCaseSchema = patch(
+  createTaxEnforcementCaseSchema.omit({ taxCaseId: true, judicialProcessId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const taxEnforcementListQuerySchema = z.object({
   taxCaseId: optionalUuid,
@@ -482,10 +482,9 @@ export const createTaxDebtCertificateSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateTaxDebtCertificateSchema = createTaxDebtCertificateSchema
-  .omit({ taxCaseId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxDebtCertificateSchema = patch(
+  createTaxDebtCertificateSchema.omit({ taxCaseId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createTaxGuaranteeSchema = z.object({
   taxCaseId: uuid,
@@ -497,10 +496,9 @@ export const createTaxGuaranteeSchema = z.object({
   documentId: optionalUuid,
 });
 
-export const updateTaxGuaranteeSchema = createTaxGuaranteeSchema
-  .omit({ taxCaseId: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxGuaranteeSchema = patch(
+  createTaxGuaranteeSchema.omit({ taxCaseId: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const createTaxAdministrativeCaseSchema = z.object({
   taxCaseId: uuid,
@@ -530,6 +528,7 @@ export const createTaxRuleSetSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateTaxRuleSetSchema = createTaxRuleSetSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateTaxRuleSetSchema = patch(createTaxRuleSetSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);

@@ -169,6 +169,8 @@ export type PaymentWebhookEventType =
   | "payment.failed"
   | "payment.cancelled"
   | "payment.refunded"
+  | "payment.overdue"
+  | "payment.chargeback"
   | "intent.updated"
   | "checkout.completed"
   | "checkout.expired"
@@ -185,6 +187,14 @@ export type PaymentWebhookEvent = {
   externalPaymentId?: string | null;
   externalIntentId?: string | null;
   externalSessionId?: string | null;
+  /** Cobrança de assinatura: cada ciclo chega com um pagamento novo. */
+  externalSubscriptionId?: string | null;
+  externalInstallmentId?: string | null;
+  externalReference?: string | null;
+  /** Total já devolvido neste pagamento, quando o provedor informa. */
+  refundedCents?: number | null;
+  netAmountCents?: number | null;
+  dueDate?: string | null;
   status?: PaymentStatus | PaymentIntentStatus | CheckoutSessionStatus;
   amountCents?: number | null;
   rawType?: string;

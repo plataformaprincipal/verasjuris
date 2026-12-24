@@ -33,6 +33,8 @@ export type AIProviderBaseRequest = {
 
 export type AIProviderStructuredRequest = AIProviderBaseRequest & {
   schemaName: string;
+  /** Formato que a resposta precisa seguir (JSON Schema). */
+  jsonSchema: Record<string, unknown>;
   schemaDescription?: string;
 };
 

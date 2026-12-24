@@ -352,7 +352,11 @@ export function readBase64(file: File): Promise<string> {
 
 export { api as hubRequest };
 
-async function api<T>(path: string, method = "GET", body?: unknown): Promise<T | ApiFailure> {
+export async function api<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T | ApiFailure> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {

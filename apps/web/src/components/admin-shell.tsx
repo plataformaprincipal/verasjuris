@@ -5,7 +5,6 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
   CreditCard,
   HeadphonesIcon,
   LayoutDashboard,
@@ -13,6 +12,7 @@ import {
   Shield,
   Sparkles,
   Store,
+  Tags,
   Users,
   UsersRound,
   Handshake,
@@ -22,18 +22,18 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 const NAV = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/admin", label: "Visão geral", icon: LayoutDashboard, exact: true },
   { href: "/admin/usuarios", label: "Usuários", icon: Users },
   { href: "/admin/organizacoes", label: "Organizações", icon: Building2 },
   { href: "/admin/equipe", label: "Equipe", icon: UsersRound },
   { href: "/admin/financeiro", label: "Financeiro", icon: CreditCard },
+  { href: "/admin/planos", label: "Planos e preços", icon: Tags },
   { href: "/admin/parceiros", label: "Parceiros", icon: Handshake },
   { href: "/admin/marketplace", label: "Marketplace", icon: Store },
   { href: "/admin/social", label: "Rede social", icon: Activity },
-  { href: "/admin/juris-one", label: "Juris One", icon: Sparkles },
+  { href: "/admin/ia", label: "Inteligência artificial", icon: Sparkles },
   { href: "/admin/suporte", label: "Suporte", icon: HeadphonesIcon },
   { href: "/admin/integracoes", label: "Integrações", icon: Plug },
-  { href: "/admin/homologacao", label: "Homologação", icon: ClipboardCheck },
   { href: "/admin/seguranca", label: "Segurança", icon: Shield },
 ] as const;
 

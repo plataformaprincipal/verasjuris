@@ -232,7 +232,7 @@ export class AsaasClient {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal,
+        signal: signal ?? AbortSignal.timeout(20_000),
       });
     } catch {
       throw new AppError(
@@ -242,7 +242,7 @@ export class AsaasClient {
     }
 
     if (response.status === 401 || response.status === 403) {
-      throw new AppError("AUTHORIZATION_ERROR", "Credenciais Asaas rejeitadas pelo provedor.");
+      throw new AppError("EXTERNAL_SERVICE_ERROR", "O Asaas recusou a chave de acesso.");
     }
 
     if (!response.ok) {

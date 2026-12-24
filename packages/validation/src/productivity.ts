@@ -5,12 +5,11 @@ const optionalUuid = uuidSchema.optional();
 const nullableUuid = uuidSchema.nullable().optional();
 const datetime = z.string().datetime();
 
-const ianaTimezone = z
+const timezoneName = z
   .string()
   .trim()
   .min(2)
   .max(64)
-  .default("America/Sao_Paulo")
   .refine((value) => {
     try {
       Intl.DateTimeFormat(undefined, { timeZone: value });
@@ -19,6 +18,7 @@ const ianaTimezone = z
       return false;
     }
   }, "Informe um fuso IANA válido (ex.: America/Sao_Paulo).");
+const ianaTimezone = timezoneName.default("America/Sao_Paulo");
 
 /* ─── Tasks ─── */
 
@@ -173,7 +173,7 @@ export const updateCalendarEventSchema = z
     eventType: calendarEventType.optional(),
     startsAt: datetime.optional(),
     endsAt: datetime.optional(),
-    timezone: ianaTimezone.optional(),
+    timezone: timezoneName.optional(),
     allDay: z.boolean().optional(),
     locationType: locationType.optional(),
     locationText: z.string().trim().max(500).nullable().optional(),
@@ -192,7 +192,7 @@ export const rescheduleCalendarEventSchema = z
   .object({
     startsAt: datetime,
     endsAt: datetime,
-    timezone: ianaTimezone.optional(),
+    timezone: timezoneName.optional(),
     reason: z.string().trim().max(1000).optional(),
   })
   .refine((value) => new Date(value.endsAt) > new Date(value.startsAt), {
@@ -276,7 +276,7 @@ export const updateDeadlineSchema = z
     ruleType: deadlineRuleType.optional(),
     ruleDescription: z.string().trim().max(2000).nullable().optional(),
     ruleDays: z.number().int().min(0).max(10_000).nullable().optional(),
-    timezone: ianaTimezone.optional(),
+    timezone: timezoneName.optional(),
     responsibleMembershipId: nullableUuid,
     legalMatterId: nullableUuid,
     judicialProcessId: nullableUuid,
@@ -289,7 +289,7 @@ export const calculateDeadlineSchema = z.object({
   ruleType: deadlineRuleType.optional(),
   ruleDays: z.number().int().min(0).max(10_000).optional(),
   manualDueAt: datetime.optional(),
-  timezone: ianaTimezone.optional(),
+  timezone: timezoneName.optional(),
 });
 
 export const confirmDeadlineSchema = z.object({

@@ -1,49 +1,59 @@
 import { z } from "zod";
 
-const uuid = z.string().uuid("O identificador não é válido.");
+const uuid = z.uuid("O identificador não é válido.");
 
-export const ASSISTANT_MESSAGE_ROLES = ["user", "assistant", "system"] as const;
-export const ASSISTANT_SESSION_STATUSES = [
-  "active",
-  "archived",
-  "blocked",
-  "not_configured",
-] as const;
+export const ASSISTANT_CADENCES = {
+  daily: "Todo dia",
+  weekdays: "De segunda a sexta",
+  weekly: "Toda semana",
+} as const;
+export type AssistantCadence = keyof typeof ASSISTANT_CADENCES;
 
 export const createAssistantSessionSchema = z.object({
   title: z.string().trim().max(200).optional(),
   locale: z.string().trim().min(2).max(16).optional(),
-  contextType: z.string().trim().max(80).optional(),
-  contextId: uuid.optional(),
+  projectId: uuid.optional(),
 });
 
 export const sendAssistantMessageSchema = z.object({
-  sessionId: uuid,
-  content: z.string().trim().min(1).max(16_000),
-  /** Ações críticas exigem confirmação humana explícita — nunca automáticas. */
-  requestCriticalAction: z.boolean().default(false),
-  criticalActionKey: z.string().trim().max(120).optional(),
+  /** Sem conversa: cria uma nova. */
+  conversationId: uuid.optional(),
+  projectId: uuid.optional(),
+  content: z.string().trim().min(1).max(30_000),
+  documentIds: z.array(uuid).max(5, "Envie até 5 arquivos por mensagem.").default([]),
+  advanced: z.boolean().default(false),
+  webSearch: z.boolean().default(false),
+  locale: z.enum(["pt-BR", "en-US", "es-ES"]).default("pt-BR"),
+  idempotencyKey: z.string().trim().min(8).max(120),
 });
-
-export const assistantSessionListQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-  offset: z.coerce.number().int().min(0).max(10_000).default(0),
-  status: z.enum(ASSISTANT_SESSION_STATUSES).optional(),
-});
-
-export const updateAssistantSettingsSchema = z.object({
-  enabled: z.boolean().optional(),
-  defaultLocale: z.string().trim().min(2).max(16).optional(),
-  allowCriticalActions: z.literal(false).default(false),
-  systemPromptOverride: z.string().trim().max(8_000).optional(),
-});
+export type SendAssistantMessageInput = z.infer<typeof sendAssistantMessageSchema>;
 
 export const updateAssistantConversationSchema = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
     status: z.enum(["active", "archived"]).optional(),
     favorite: z.boolean().optional(),
+    projectId: uuid.nullable().optional(),
   })
-  .refine((v) => v.title !== undefined || v.status !== undefined || v.favorite !== undefined, {
-    message: "Informe ao menos um campo: title, status ou favorite.",
+  .refine((v) => Object.values(v).some((item) => item !== undefined), {
+    message: "Informe ao menos um campo.",
   });
+
+export const assistantProjectSchema = z.object({
+  name: z.string().trim().min(2, "Dê um nome ao projeto.").max(80),
+  instructions: z.string().trim().max(6_000).default(""),
+});
+
+export const assistantMemorySchema = z.object({
+  enabled: z.boolean(),
+  content: z.string().trim().max(6_000),
+});
+
+export const assistantScheduleSchema = z.object({
+  title: z.string().trim().min(3).max(120),
+  prompt: z.string().trim().min(10, "Explique o que deve ser feito.").max(4_000),
+  cadence: z.enum(["daily", "weekdays", "weekly"]),
+  /** Hora de Brasília. */
+  hour: z.number().int().min(0).max(23),
+});
+export type AssistantScheduleInput = z.infer<typeof assistantScheduleSchema>;

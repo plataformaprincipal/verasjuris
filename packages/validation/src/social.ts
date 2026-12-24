@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 
@@ -39,7 +40,7 @@ export const createSocialPostSchema = z.object({
   status: z.enum(["published", "draft"]).default("published"),
 });
 
-export const updateSocialPostSchema = createSocialPostSchema.partial();
+export const updateSocialPostSchema = patch(createSocialPostSchema);
 
 export const socialFeedQuerySchema = z.object({
   mode: z.enum(SOCIAL_FEED_MODES).default("recent"),

@@ -37,6 +37,7 @@ import { randomUUID } from "node:crypto";
 import { sanitizeAiText } from "../ai/sanitize.js";
 import type { RequestMeta } from "../auth/service.js";
 import { processDocumentUpload, type UploadedFilePayload } from "../documents/upload.js";
+import { assertQuota } from "../store/quota.js";
 
 type DbTx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
@@ -492,6 +493,7 @@ export async function portalUploadDocument(
     await requirePortalMatter(db, ctx, input.ownerId);
   }
 
+  await assertQuota(db, ctx.organizationId, "storage.gb", 0);
   const documentId = randomUUID();
   const versionId = randomUUID();
   const processed = await processDocumentUpload({

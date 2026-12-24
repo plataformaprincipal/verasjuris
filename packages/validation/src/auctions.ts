@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -110,9 +111,10 @@ export const createAuctionSchema = z.object({
   sourceReference: z.string().trim().max(200).optional(),
 });
 
-export const updateAuctionSchema = createAuctionSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateAuctionSchema = patch(createAuctionSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const AUCTION_SOURCES = ["manual", "public_provider", "import", "not_configured"] as const;
 
@@ -163,9 +165,10 @@ export const createAuctionLotSchema = z.object({
   occupancyStatus: z.enum(AUCTION_OCCUPANCY_STATUSES).default("unknown"),
 });
 
-export const updateAuctionLotSchema = createAuctionLotSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateAuctionLotSchema = patch(createAuctionLotSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const upsertAuctionInterestSchema = z
   .object({
@@ -205,9 +208,10 @@ export const createAuctionAlertRuleSchema = z.object({
   occupancyStatuses: z.array(z.enum(AUCTION_OCCUPANCY_STATUSES)).max(10).optional(),
 });
 
-export const updateAuctionAlertRuleSchema = createAuctionAlertRuleSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateAuctionAlertRuleSchema = patch(createAuctionAlertRuleSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const upsertAuctionDueDiligenceSchema = z.object({
   lotId: optionalUuid,
@@ -319,8 +323,7 @@ export const createAuctionLotWithDetailsSchema = createAuctionLotSchema.extend({
   vehicle: auctionVehicleDetailsSchema.optional(),
 });
 
-export const updateAuctionLotWithDetailsSchema = createAuctionLotSchema
-  .partial()
+export const updateAuctionLotWithDetailsSchema = patch(createAuctionLotSchema)
   .extend({
     realEstate: auctionRealEstateDetailsSchema.optional(),
     vehicle: auctionVehicleDetailsSchema.optional(),

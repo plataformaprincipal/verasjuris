@@ -44,6 +44,7 @@ import { validateCnjNumber } from "@verasjuris/validation";
 import { and, asc, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
 import { ensureJudicialReferenceCatalog } from "./catalog.js";
+import { assertQuota } from "../store/quota.js";
 
 type DbTx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
@@ -497,16 +498,17 @@ export async function listJudicialProcesses(
   db: AppDatabase,
   account: SessionAccount,
   organizationId: string,
-  matterId: string,
+  /** Nulo lista os processos de todo o escritório. */
+  matterId: string | null,
   query: { q?: string; status?: string; tribunalId?: string; limit: number; offset: number },
 ) {
   requireProcessPermission(account, organizationId, "judicial_process.read");
-  await requireMatterInOrg(db, organizationId, matterId);
+  if (matterId) await requireMatterInOrg(db, organizationId, matterId);
   await ensureJudicialReferenceCatalog(db);
 
   const filters = [
     eq(judicialProcesses.organizationId, organizationId),
-    eq(judicialProcesses.legalMatterId, matterId),
+    ...(matterId ? [eq(judicialProcesses.legalMatterId, matterId)] : []),
   ];
   if (query.status)
     filters.push(eq(judicialProcesses.status, query.status as JudicialProcessStatus));
@@ -608,6 +610,7 @@ export async function createJudicialProcess(
     ]),
   ];
 
+  await assertQuota(db, organizationId, "processes.active");
   try {
     return await db.transaction(async (tx) => {
       const [created] = await tx

@@ -61,7 +61,7 @@ export const callLawyerSchema = z.object({
     .max(1000, "Resuma em até 1.000 caracteres."),
   shareDocuments: z.boolean(),
   consent: z.literal(true, {
-    errorMap: () => ({ message: "Autorize o envio do resumo aos advogados parceiros." }),
+    error: "Autorize o envio do resumo aos advogados parceiros.",
   }),
 });
 

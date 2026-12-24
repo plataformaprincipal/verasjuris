@@ -8,6 +8,8 @@
 import { z } from "zod";
 
 export const COMMERCIAL_VERSION = "2026-09" as const;
+/** Mude ao editar o catálogo: a produção sincroniza sozinha quando este valor é novo. */
+export const CATALOG_REVISION = "2026-12-24.1";
 
 export const COMMERCIAL_TYPES = [
   "plan",
@@ -21,7 +23,12 @@ export const COMMERCIAL_TYPES = [
   "marketplace_fee",
 ] as const;
 
-export const HOMOLOGATION_STATUSES = ["catalog_only", "partial", "not_implemented"] as const;
+export const HOMOLOGATION_STATUSES = [
+  "catalog_only",
+  "partial",
+  "not_implemented",
+  "homologated",
+] as const;
 
 export const PRICE_MODES = ["fixed", "starting_at", "proposal"] as const;
 
@@ -195,6 +202,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       { featureKey: "seats", limitType: "count", limitValue: 1 },
       { featureKey: "clients.active", limitType: "count", limitValue: 15 },
       { featureKey: "matters.active", limitType: "count", limitValue: 10 },
+      { featureKey: "processes.active", limitType: "count", limitValue: 10 },
       { featureKey: "processes.monitored", limitType: "count", limitValue: 5 },
       { featureKey: "storage.gb", limitType: "storage", limitValue: 2 },
       { featureKey: "ai.light_ops_monthly", limitType: "credit", limitValue: 30 },
@@ -207,6 +215,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
   /* ─── Planos pagos ─── */
   plan({
     sku: "PLAN_CIDADAO_PLUS",
+    homologationStatus: "homologated",
     name: "Cidadão Plus",
     description: "10 processos, 5 GB, 500 créditos mensais.",
     planTier: "individual",
@@ -249,6 +258,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
   }),
   plan({
     sku: "PLAN_PRO_INDIVIDUAL",
+    homologationStatus: "homologated",
     name: "Profissional Individual",
     description: "1 usuário, 200 processos ativos, 100 monitorados, 20 GB, 1.500 créditos mensais.",
     planTier: "professional",
@@ -275,6 +285,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
   }),
   plan({
     sku: "PLAN_ESSENCIAL",
+    homologationStatus: "homologated",
     name: "Escritório Essencial",
     description: "5 usuários, 500 processos, 300 monitorados, 50 GB, 5.000 créditos mensais.",
     planTier: "office",
@@ -301,6 +312,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
   }),
   plan({
     sku: "PLAN_PROFISSIONAL",
+    homologationStatus: "homologated",
     name: "Escritório Profissional",
     description:
       "15 usuários, 2.000 processos, 1.000 monitorados, 250 GB, 15.000 créditos mensais.",
@@ -328,6 +340,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
   }),
   plan({
     sku: "PLAN_AVANCADO",
+    homologationStatus: "homologated",
     name: "Escritório Avançado",
     description: "40 usuários, 6.000 processos, 3.000 monitorados, 1 TB, 50.000 créditos mensais.",
     planTier: "office",
@@ -397,54 +410,85 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
   /* ─── Adicionais ─── */
   ...(
     [
-      ["ADDON_USER", "Usuário adicional", 49, "monthly", "/planos", "/app/perfil"],
+      ["ADDON_USER", "Usuário adicional", "Mais uma pessoa na sua equipe.", 49, "seats", 1],
       [
         "ADDON_MONITOR_100",
-        "100 processos monitorados",
+        "100 monitoramentos",
+        "Mais 100 processos e OABs acompanhados.",
         29,
-        "monthly",
-        "/planos",
-        "/app/processos",
+        "processes.monitored",
+        100,
       ],
       [
         "ADDON_MONITOR_500",
-        "500 processos monitorados",
+        "500 monitoramentos",
+        "Mais 500 processos e OABs acompanhados.",
         99,
-        "monthly",
-        "/planos",
-        "/app/processos",
+        "processes.monitored",
+        500,
       ],
       [
         "ADDON_MONITOR_1000",
-        "1.000 processos monitorados",
+        "1.000 monitoramentos",
+        "Mais 1.000 processos e OABs acompanhados.",
         169,
-        "monthly",
-        "/planos",
-        "/app/processos",
+        "processes.monitored",
+        1000,
       ],
-      ["ADDON_STORAGE_100GB", "100 GB adicionais", 39, "monthly", "/planos", "/app/documentos"],
-      ["ADDON_SUPPORT_PREMIUM", "Suporte Premium", 699, "monthly", "/planos", "/suporte"],
+      [
+        "ADDON_STORAGE_100GB",
+        "100 GB adicionais",
+        "Mais espaço para os seus documentos.",
+        39,
+        "storage.gb",
+        100,
+      ],
     ] as const
   ).map(
-    ([sku, name, reais, interval, ...paths], i): CommercialSkuDefinition => ({
+    ([sku, name, description, reais, featureKey, limitValue], i): CommercialSkuDefinition => ({
       sku,
       name,
-      description: `${name} — adicional comercializável (catálogo 2026-09).`,
+      description,
       commercialType: "addon",
       productType: "addon",
       amountCents: brl(reais),
       currency: "BRL",
-      interval,
+      interval: "monthly",
       priceMode: "fixed",
       requiresProposal: false,
-      placementPaths: [...paths],
+      entitlements: [
+        {
+          featureKey,
+          limitType: featureKey === "storage.gb" ? "storage" : "count",
+          limitValue,
+        },
+      ],
+      placementPaths: ["/planos", "/app/assinatura"],
       cancelPolicyKey: POLICY.addonCancel,
       refundPolicyKey: POLICY.addonCancel,
-      homologationStatus: "catalog_only",
+      homologationStatus: "homologated",
       public: true,
       sortOrder: 200 + i,
     }),
   ),
+  {
+    sku: "ADDON_SUPPORT_PREMIUM",
+    name: "Suporte Premium",
+    description: "Atendimento prioritário. Exige equipe de atendimento contratada.",
+    commercialType: "addon",
+    productType: "addon",
+    amountCents: brl(699),
+    currency: "BRL",
+    interval: "monthly",
+    priceMode: "fixed",
+    requiresProposal: false,
+    placementPaths: ["/planos", "/suporte"],
+    cancelPolicyKey: POLICY.addonCancel,
+    refundPolicyKey: POLICY.addonCancel,
+    homologationStatus: "catalog_only",
+    public: true,
+    sortOrder: 209,
+  },
   {
     sku: "ADDON_CSM",
     name: "Gerente de sucesso dedicado",
@@ -513,7 +557,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     ([sku, credits, reais], i): CommercialSkuDefinition => ({
       sku,
       name: `Pacote ${credits.toLocaleString("pt-BR")} créditos`,
-      description: `Recarga de ${credits} créditos de IA. Validade comercial documental: 12 meses.`,
+      description: "Para usar IA além do que o plano inclui. Valem por 12 meses.",
       commercialType: "ai_credit_pack",
       productType: "ai_credit_pack",
       amountCents: brl(reais),
@@ -522,6 +566,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       priceMode: "fixed",
       requiresProposal: false,
       creditsGranted: credits,
+      homologationStatus: "homologated",
       franchises: { credits, validityMonths: 12 },
       placementPaths: [
         "/planos",
@@ -531,7 +576,6 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       ],
       cancelPolicyKey: POLICY.refundCredits,
       refundPolicyKey: POLICY.refundCredits,
-      homologationStatus: "catalog_only",
       public: true,
       sortOrder: 300 + i,
     }),

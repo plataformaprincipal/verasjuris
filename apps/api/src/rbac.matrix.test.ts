@@ -4,7 +4,7 @@ import { seedReferenceData } from "@verasjuris/database";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
-import { call, registerVerified, testPassword as password } from "./test-helpers.js";
+import { allowSeats, call, registerVerified, testPassword as password } from "./test-helpers.js";
 
 type RoleSetup = {
   ownerCookie: string;
@@ -59,6 +59,7 @@ describe("Etapa 1.1 — matriz RBAC e policies", () => {
       outsiderCookie,
     );
     const otherOrgId = other.json<{ organization: { id: string } }>().organization.id;
+    await allowSeats(database.db, orgId, otherOrgId);
 
     await call(
       app,

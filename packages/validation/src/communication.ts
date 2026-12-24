@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -60,9 +61,10 @@ export const createCommunicationTemplateSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const updateCommunicationTemplateSchema = createCommunicationTemplateSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateCommunicationTemplateSchema = patch(createCommunicationTemplateSchema).refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const createCommunicationTemplateVersionSchema = z.object({
   templateId: uuid,
@@ -83,10 +85,9 @@ export const createCommunicationPreferenceSchema = z.object({
   language: z.string().trim().min(2).max(16).default("pt-BR"),
 });
 
-export const updateCommunicationPreferenceSchema = createCommunicationPreferenceSchema
-  .omit({ userId: true, channel: true, category: true })
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
+export const updateCommunicationPreferenceSchema = patch(
+  createCommunicationPreferenceSchema.omit({ userId: true, channel: true, category: true }),
+).refine((value) => Object.keys(value).length > 0, { message: "Informe ao menos um campo." });
 
 export const upsertCommunicationConsentSchema = z.object({
   subjectType: z.string().trim().min(1).max(40),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
 const optionalUuid = uuid.optional();
@@ -315,8 +316,7 @@ export const createSplitRuleSchema = splitRuleFieldsSchema.superRefine((value, c
   }
 });
 
-export const updateSplitRuleSchema = splitRuleFieldsSchema
-  .partial()
+export const updateSplitRuleSchema = patch(splitRuleFieldsSchema)
   .omit({ key: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -382,8 +382,7 @@ export const createPayoutScheduleSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const updatePayoutScheduleSchema = createPayoutScheduleSchema
-  .partial()
+export const updatePayoutScheduleSchema = patch(createPayoutScheduleSchema)
   .omit({ beneficiaryType: true, beneficiaryId: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -559,8 +558,7 @@ export const createAccountsPayableSchema = z.object({
   sourceId: optionalUuid,
 });
 
-export const updateAccountsPayableSchema = createAccountsPayableSchema
-  .partial()
+export const updateAccountsPayableSchema = patch(createAccountsPayableSchema)
   .extend({
     status: z.enum(ACCOUNTS_PAYABLE_STATUSES).optional(),
   })
@@ -580,8 +578,7 @@ export const createDelinquencyCaseSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
 });
 
-export const updateDelinquencyCaseSchema = createDelinquencyCaseSchema
-  .partial()
+export const updateDelinquencyCaseSchema = patch(createDelinquencyCaseSchema)
   .omit({ receivableId: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -638,8 +635,7 @@ export const createMonetizationProductSchema = z.object({
   public: z.boolean().default(false),
 });
 
-export const updateMonetizationProductSchema = createMonetizationProductSchema
-  .partial()
+export const updateMonetizationProductSchema = patch(createMonetizationProductSchema)
   .omit({ key: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -728,8 +724,7 @@ export const createTechnologyFeeRuleSchema = z.object({
   validTo: optionalDatetime,
 });
 
-export const updateTechnologyFeeRuleSchema = createTechnologyFeeRuleSchema
-  .partial()
+export const updateTechnologyFeeRuleSchema = patch(createTechnologyFeeRuleSchema)
   .omit({ key: true })
   .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
 
@@ -779,9 +774,10 @@ export const createSoftwareLicenseSchema = z.object({
   subscriptionId: optionalUuid,
 });
 
-export const updateSoftwareLicenseSchema = createSoftwareLicenseSchema
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Informe ao menos um campo." });
+export const updateSoftwareLicenseSchema = patch(createSoftwareLicenseSchema).refine(
+  (v) => Object.keys(v).length > 0,
+  { message: "Informe ao menos um campo." },
+);
 
 export const upsertWhiteLabelConfigSchema = z.object({
   enabled: z.boolean().default(false),

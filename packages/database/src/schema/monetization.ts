@@ -302,12 +302,6 @@ export const monetizationProductTypeEnum = pgEnum("monetization_product_type", [
   "other",
 ]);
 
-export const commercialHomologationStatusEnum = pgEnum("commercial_homologation_status", [
-  "catalog_only",
-  "partial",
-  "not_implemented",
-]);
-
 export const apiClientStatusEnum = pgEnum("api_client_status", ["active", "suspended", "revoked"]);
 
 export const softwareLicenseTypeEnum = pgEnum("software_license_type", [
@@ -860,7 +854,9 @@ export const monetizationProducts = pgTable(
     skuCode: text("sku_code"),
     commercialType: text("commercial_type"),
     commercialVersion: text("commercial_version"),
-    homologationStatus: commercialHomologationStatusEnum("homologation_status"),
+    homologationStatus: text("homologation_status").$type<
+      "catalog_only" | "partial" | "not_implemented" | "homologated"
+    >(),
     metadataJson: jsonb("metadata_json").$type<Record<string, unknown>>().notNull().default({}),
     placementJson: jsonb("placement_json").$type<string[]>().notNull().default([]),
     active: boolean("active").notNull().default(true),

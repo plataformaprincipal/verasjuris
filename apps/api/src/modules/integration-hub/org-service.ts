@@ -7,7 +7,7 @@ import {
   hubExecutions,
   hubWebhookEvents,
   hubWebhooks,
-  jurisWorkCreditBalances,
+  aiCreditWallets,
 } from "@verasjuris/database";
 import { consumeNamedBucket, generateOpaqueToken, hashOpaqueToken } from "@verasjuris/security";
 import { AppError, FALLBACK_MODES } from "@verasjuris/types";
@@ -106,11 +106,8 @@ export async function listConnectors(
       where: eq(hubConnections.organizationId, organizationId),
       columns: { connectorId: true, filledFields: true, status: true },
     }),
-    ctx.db.query.jurisWorkCreditBalances.findFirst({
-      where: and(
-        eq(jurisWorkCreditBalances.organizationId, organizationId),
-        eq(jurisWorkCreditBalances.userId, account.user.id),
-      ),
+    ctx.db.query.aiCreditWallets.findFirst({
+      where: eq(aiCreditWallets.organizationId, organizationId),
     }),
     loadAvailability(ctx.db),
     ctx.db.query.hubConnections.findMany({
@@ -122,7 +119,7 @@ export async function listConnectors(
   const byConnector = new Map(connections.map((item) => [item.connectorId, item]));
   return {
     liveCalls: ctx.liveCalls,
-    creditBalance: balance?.balance ?? 0,
+    creditBalance: balance?.balanceCredits ?? 0,
     items: rows.map((row) =>
       serializeForOrganization(
         row,

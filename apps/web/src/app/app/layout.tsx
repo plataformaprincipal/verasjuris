@@ -184,6 +184,9 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
           ...(permissions.has("education.read")
             ? [{ href: "/app/educacao", label: "Educação", icon: "educacao" as const }]
             : []),
+          ...(permissions.has("finance.payment.read")
+            ? [{ href: "/app/assinatura", label: "Assinatura", icon: "assinatura" as const }]
+            : []),
           ...([
             "finance.read",
             "finance.payment.read",
