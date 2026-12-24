@@ -155,7 +155,7 @@ export default function ComparacaoDetailPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title={comparison?.title || "Comparação de peças"}
-        description="Lado A | Achados | Lado B. Em telas estreitas as colunas empilham."
+        description="Diferenças entre os dois documentos."
         actions={
           comparison?.legalMatterId ? (
             <ButtonLink href={`/app/casos/${comparison.legalMatterId}`} variant="secondary">

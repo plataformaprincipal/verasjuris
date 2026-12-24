@@ -60,7 +60,7 @@ export default function Page() {
           { label: "Férias" },
         ]}
       />
-      <PageHeader title="Férias e afastamentos" description="Solicitações de férias e leaves." />
+      <PageHeader title="Férias e afastamentos" description="Pedidos de férias e licenças." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

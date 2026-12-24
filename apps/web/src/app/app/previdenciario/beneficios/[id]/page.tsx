@@ -80,7 +80,7 @@ export default function BeneficioDetailPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title={benefit?.nb ? `NB ${benefit.nb}` : "Benefício"}
-        description="Cadastro interno — não afirma existência oficial no INSS."
+        description="Registro do escritório, não do INSS."
         actions={
           benefit ? (
             <ButtonLink

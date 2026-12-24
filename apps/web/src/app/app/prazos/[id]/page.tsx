@@ -72,7 +72,7 @@ export default function PrazoDetailPage() {
           { label: title },
         ]}
       />
-      <PageHeader title={title} description="Detalhe do prazo central." />
+      <PageHeader title={title} description="Confira a data antes de confirmar." />
       <p>
         Status: <Badge>{status}</Badge>
       </p>
@@ -80,7 +80,7 @@ export default function PrazoDetailPage() {
         {microcopy}
       </Alert>
       <p className="vj-meta">
-        Data: {due ? new Date(due).toLocaleString("pt-BR") : "—"} · feriados NOT_CONFIGURED
+        Data: {due ? new Date(due).toLocaleDateString("pt-BR") : "sem data"}
       </p>
       {status === "suggested" || status === "pending_confirmation" ? (
         <button type="button" className="vj-button" onClick={() => void onConfirm()}>

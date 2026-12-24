@@ -58,10 +58,7 @@ export default function CobrancasPage() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Cobranças" }]}
       />
-      <PageHeader
-        title="Cobranças"
-        description="Payment intents — tentativas de cobrança. Situação vem do backend, não do redirect."
-      />
+      <PageHeader title="Cobranças" description="Cobranças criadas e a situação de cada uma." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

@@ -60,10 +60,7 @@ export default function ClienteDocumentosPage() {
           { label: "Documentos" },
         ]}
       />
-      <PageHeader
-        title="Documentos do cliente"
-        description="Projeção documental (ownerType=client)."
-      />
+      <PageHeader title="Documentos do cliente" description="Documentos deste cliente." />
       <Alert tone="info" title="Dossiê do cliente">
         {note}
       </Alert>

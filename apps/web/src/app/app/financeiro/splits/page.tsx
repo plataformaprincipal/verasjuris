@@ -61,10 +61,7 @@ export default function Page() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Splits" }]} />
-      <PageHeader
-        title="Splits"
-        description="Regras e alocações: bruto → plataforma → parceiro → retenções → líquido."
-      />
+      <PageHeader title="Splits" description="Como cada recebimento é dividido." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

@@ -56,10 +56,7 @@ export default function TemplatesPage() {
           { label: "Templates" },
         ]}
       />
-      <PageHeader
-        title="Templates de workflow"
-        description="Modelos reutilizáveis com gatilho, condições e ações registradas."
-      />
+      <PageHeader title="Templates de workflow" description="Modelos prontos para adaptar." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

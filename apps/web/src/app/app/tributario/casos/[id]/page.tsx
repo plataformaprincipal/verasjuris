@@ -155,7 +155,7 @@ export default function CasoTributarioDetailPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title={item ? `Caso tributário` : "Caso tributário"}
-        description="Seções por âncora — use Tab para navegar entre links."
+        description="Tudo deste caso tributário."
         actions={
           item ? (
             <ButtonLink href={`/app/casos/${item.legalMatterId}`} variant="secondary">

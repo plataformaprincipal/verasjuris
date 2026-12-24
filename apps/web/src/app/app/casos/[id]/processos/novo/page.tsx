@@ -206,7 +206,7 @@ export default function NovoProcessoJudicialPage() {
       <PageHeader
         title="Cadastrar processo judicial"
         eyebrow={matterRef || undefined}
-        description="Informe o número CNJ e os dados processuais disponíveis. A validação confirma o formato do número — não a existência do processo no tribunal."
+        description="Informe o número e os dados que tiver. Conferimos o formato do número, não a existência no tribunal."
       />
 
       <Alert tone="info" title="Origem: cadastro manual">

@@ -62,10 +62,7 @@ export default function Page() {
           { label: "Forecast" },
         ]}
       />
-      <PageHeader
-        title="Forecast interno"
-        description="Projeções internas — distinct de actual do ledger."
-      />
+      <PageHeader title="Forecast interno" description="Projeções. Não são valores realizados." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

@@ -94,10 +94,7 @@ export default function NovoTemplatePage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Novo modelo jurídico"
-        description="Cadastre conteúdo e variáveis. A primeira versão nasce como rascunho."
-      />
+      <PageHeader title="Novo modelo jurídico" description="O modelo começa como rascunho." />
       <SectionTabs
         label="Seções de documentos jurídicos"
         items={DOCUMENTOS_JURIDICOS_TABS}

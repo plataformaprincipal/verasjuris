@@ -98,10 +98,7 @@ export default function ChecklistsPage() {
           { label: "Checklists de benefícios" },
         ]}
       />
-      <PageHeader
-        title="Checklists de benefícios"
-        description="Triagem por requisito, com estados verificáveis. Sem “chance de ganhar”."
-      />
+      <PageHeader title="Checklists de benefícios" description="Confira requisito por requisito." />
       <Alert tone="info" title="Pontuação responsável">
         Cada requisito fica como comprovado, parcialmente comprovado, pendente, contraditório, não
         identificado ou sujeito a análise profissional. “Comprovado” exige documento ou descrição da

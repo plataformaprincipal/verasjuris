@@ -219,7 +219,14 @@ function NewSupport({
       ) : null}
       <label className="vj-stack" htmlFor="s-assunto">
         Assunto
-        <Input id="s-assunto" name="subject" required minLength={3} maxLength={160} />
+        <Input
+          id="s-assunto"
+          name="subject"
+          required
+          minLength={3}
+          maxLength={160}
+          defaultValue={new URLSearchParams(window.location.search).get("assunto") ?? ""}
+        />
       </label>
       <label className="vj-stack" htmlFor="s-texto">
         O que aconteceu

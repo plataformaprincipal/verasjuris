@@ -965,21 +965,8 @@ export async function createEnrollment(
     status = "pending_payment";
   }
 
-  let paymentIntentId = input.paymentIntentId ?? null;
-  if (status === "pending_payment" && !paymentIntentId && deps?.paymentProvider) {
-    const intent = await deps.paymentProvider.createPaymentIntent({
-      amountCents: course.priceCents ?? 0,
-      currency: course.currency,
-      description: `Matrícula: ${course.title}`,
-      referenceType: "education_enrollment",
-      referenceId: course.id,
-      customerReference: targetUserId,
-      metadata: { courseId: course.id, userId: targetUserId },
-    });
-    paymentIntentId = intent.externalIntentId;
-    // Provider not configured → keep pending_payment without inventing paid access.
-  }
-
+  // Venda avulsa de curso ainda não existe: a matrícula paga espera a liberação da organização.
+  const paymentIntentId = input.paymentIntentId ?? null;
   try {
     const [row] = await db
       .insert(courseEnrollments)

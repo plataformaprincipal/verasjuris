@@ -60,7 +60,7 @@ export default function Page() {
           { label: "Due diligence" },
         ]}
       />
-      <PageHeader title="Due diligence" description="Casos internos de due diligence." />
+      <PageHeader title="Due diligence" description="Análises internas." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

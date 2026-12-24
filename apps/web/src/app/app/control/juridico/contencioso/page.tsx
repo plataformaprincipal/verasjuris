@@ -60,10 +60,7 @@ export default function Page() {
           { label: "Contencioso" },
         ]}
       />
-      <PageHeader
-        title="Contencioso interno"
-        description="Reutiliza LegalMatter — visão Control."
-      />
+      <PageHeader title="Contencioso interno" description="Processos da própria organização." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

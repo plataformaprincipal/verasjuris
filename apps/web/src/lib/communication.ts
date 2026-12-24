@@ -80,8 +80,7 @@ export type CommunicationPreference = {
   language: string;
 };
 
-export const COMMUNICATION_NOT_CONFIGURED_MESSAGE =
-  "Canal de comunicação não configurado (NOT_CONFIGURED). A mensagem pode ficar em fila ou falhar — não simulamos entrega bem-sucedida.";
+export const COMMUNICATION_NOT_CONFIGURED_MESSAGE = "Alguns canais ainda não enviam mensagens.";
 
 export const COMMUNICATION_CHANNEL_LABELS: Record<string, string> = {
   in_app: "No aplicativo",

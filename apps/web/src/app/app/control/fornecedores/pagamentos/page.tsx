@@ -60,10 +60,7 @@ export default function Page() {
           { label: "Pagamentos" },
         ]}
       />
-      <PageHeader
-        title="Pagamentos a fornecedores"
-        description="Pagamentos operacionais — ledger continua fonte de verdade."
-      />
+      <PageHeader title="Pagamentos a fornecedores" description="Pagamentos a fornecedores." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

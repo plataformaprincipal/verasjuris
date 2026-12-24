@@ -68,10 +68,7 @@ export default function OperationPage() {
           { label: "Operação" },
         ]}
       />
-      <PageHeader
-        title="Operação"
-        description="Health, jobs, filas e SLOs. Status público em /status."
-      />
+      <PageHeader title="Operação" description="Situação dos serviços e das rotinas." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

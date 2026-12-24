@@ -68,7 +68,13 @@ const OPEN_DISPUTE_STATUSES = [
   "mediation",
 ] as const;
 
-const DEFAULT_CATEGORIES: Array<{ key: string; name: string; description: string }> = [
+const DEFAULT_CATEGORIES: Array<{
+  key: string;
+  name: string;
+  description: string;
+  /** Não é serviço de advocacia: pode ter preço na vitrine e cupom. */
+  open?: boolean;
+}> = [
   {
     key: "parecer",
     name: "Parecer jurídico",
@@ -93,6 +99,36 @@ const DEFAULT_CATEGORIES: Array<{ key: string; name: string; description: string
     key: "due_diligence",
     name: "Due diligence",
     description: "Análise documental e riscos.",
+  },
+  {
+    key: "modelos_digitais",
+    name: "Modelos e planilhas",
+    description: "Arquivos prontos para baixar e adaptar.",
+    open: true,
+  },
+  {
+    key: "cursos_materiais",
+    name: "Cursos e materiais de estudo",
+    description: "Apostilas, aulas e guias.",
+    open: true,
+  },
+  {
+    key: "traducao",
+    name: "Tradução",
+    description: "Tradução de documentos, juramentada ou não.",
+    open: true,
+  },
+  {
+    key: "pericia_calculos",
+    name: "Perícia e cálculos",
+    description: "Laudos, cálculos e assistência técnica.",
+    open: true,
+  },
+  {
+    key: "despachante",
+    name: "Despachante e certidões",
+    description: "Busca de certidões e serviços em cartórios e órgãos.",
+    open: true,
   },
 ];
 
@@ -186,6 +222,7 @@ function serializeCategory(row: typeof marketplaceServiceCategories.$inferSelect
     legalSubareaId: row.legalSubareaId,
     sortOrder: row.sortOrder,
     active: row.active,
+    regulated: row.regulated,
     isSystem: row.isSystem,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
@@ -365,27 +402,42 @@ function publicProfessionalProjection(profile: typeof lawyerProfiles.$inferSelec
 }
 
 export async function ensureMarketplaceCategories(db: AppDatabase) {
-  const existing = await db.query.marketplaceServiceCategories.findMany({ limit: 1 });
-  if (existing.length > 0) return existing.map(serializeCategory);
-  const rows = await db
+  const read = () =>
+    db.query.marketplaceServiceCategories.findMany({
+      orderBy: asc(marketplaceServiceCategories.sortOrder),
+    });
+  const existing = await read();
+  const known = new Set(existing.map((row) => row.key));
+  const missing = DEFAULT_CATEGORIES.filter((item) => !known.has(item.key));
+  if (!missing.length) return existing.map(serializeCategory);
+  await db
     .insert(marketplaceServiceCategories)
     .values(
-      DEFAULT_CATEGORIES.map((c, i) => ({
-        key: c.key,
-        name: c.name,
-        description: c.description,
-        sortOrder: i,
+      missing.map((item) => ({
+        key: item.key,
+        name: item.name,
+        description: item.description,
+        sortOrder: DEFAULT_CATEGORIES.indexOf(item),
+        regulated: !item.open,
         isSystem: true,
         active: true,
       })),
     )
-    .onConflictDoNothing()
-    .returning();
-  if (rows.length > 0) return rows.map(serializeCategory);
-  const all = await db.query.marketplaceServiceCategories.findMany({
-    orderBy: asc(marketplaceServiceCategories.sortOrder),
+    .onConflictDoNothing();
+  return (await read()).map(serializeCategory);
+}
+
+/** Produto digital não pode se passar por serviço de advocacia com preço na vitrine. */
+async function assertProductCategory(db: AppDatabase, kind: string, categoryId: string) {
+  if (kind !== "product") return;
+  const category = await db.query.marketplaceServiceCategories.findFirst({
+    where: eq(marketplaceServiceCategories.id, categoryId),
   });
-  return all.map(serializeCategory);
+  if (!category || category.regulated) {
+    throw new AppError("VALIDATION_ERROR", "Escolha uma área de produtos digitais.", [
+      { path: "categoryId", message: "Esta área é só para serviço de advocacia." },
+    ]);
+  }
 }
 
 export async function listMarketplaceCategories(db: AppDatabase) {
@@ -489,6 +541,7 @@ export async function createProfessionalService(
       { path: "fileMediaId", message: "Obrigatório para produto digital." },
     ]);
   }
+  await assertProductCategory(db, input.kind ?? "service", input.categoryId);
   const [created] = await db
     .insert(professionalServices)
     .values({
@@ -565,6 +618,13 @@ export async function updateProfessionalService(
   });
   if (!existing) throw new AppError("NOT_FOUND", "Serviço não encontrado.");
   assertNonNegativePrices(input);
+  if (input.kind || input.categoryId) {
+    await assertProductCategory(
+      db,
+      input.kind ?? existing.kind,
+      input.categoryId ?? existing.categoryId,
+    );
+  }
   let active = input.active ?? existing.active;
   if (active && !marketplaceProfileActive(profile)) active = false;
   const [row] = await db

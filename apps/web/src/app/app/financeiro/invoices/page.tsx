@@ -45,7 +45,7 @@ export default function InvoicesPage() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Faturas" }]}
       />
-      <PageHeader title="Faturas" description="Invoices — volume contratado, não caixa." />
+      <PageHeader title="Faturas" description="Faturas emitidas." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

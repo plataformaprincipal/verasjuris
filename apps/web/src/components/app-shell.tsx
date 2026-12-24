@@ -3,7 +3,6 @@
 import { CSRF_HEADER } from "@verasjuris/security/constants";
 import { Menu } from "@verasjuris/ui";
 import {
-  ArrowLeft,
   Bell,
   BookOpen,
   BrainCircuit,
@@ -48,15 +47,14 @@ import {
   BadgeCheck,
   ListChecks,
   Search,
+  Wrench,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { PLATFORM_HOME_HREF, shouldShowBackToPlatform } from "../lib/platform-nav";
 import type { Membership } from "../lib/types";
 import { LanguageSwitcher, useLocale } from "./locale-provider";
 import { TopBell } from "./notices";
-import { PublicMainNav } from "./public-main-nav";
 
 export type NavIcon =
   | "painel"
@@ -107,7 +105,8 @@ export type NavIcon =
   | "perfis"
   | "avisos"
   | "rede"
-  | "seguranca";
+  | "seguranca"
+  | "ferramentas";
 type NavItem = { href: string; label: string; icon: NavIcon };
 export type NavGroup = { label: string; items: NavItem[] };
 
@@ -143,6 +142,7 @@ const icons = {
   avisos: Bell,
   rede: Compass,
   seguranca: Shield,
+  ferramentas: Wrench,
   ia: BrainCircuit,
   "configuracoes-ia": SlidersHorizontal,
   oportunidades: Landmark,
@@ -247,17 +247,11 @@ export function AppShell({
     window.location.assign("/");
   }
 
-  const showBack = shouldShowBackToPlatform(pathname);
-
   return (
     <div className="vj-shell">
       <aside className="vj-sidebar vj-sidebar-desktop">
         <a href="/app" className="vj-brand-text vj-brand-text-inverse">
           {brand}
-        </a>
-        <a href={PLATFORM_HOME_HREF} className="vj-button vj-button-secondary vj-back-platform">
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t("nav.backToPlatform", "Voltar à plataforma")}
         </a>
         <NavLinks groups={groups} pathname={pathname} />
       </aside>
@@ -274,15 +268,6 @@ export function AppShell({
               <MenuIcon size={20} aria-hidden="true" />
               {t("nav.menu", "Menu")}
             </button>
-            {showBack ? (
-              <a
-                href={PLATFORM_HOME_HREF}
-                className="vj-button vj-button-secondary vj-back-platform-top"
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                {t("nav.backToPlatform", "Voltar à plataforma")}
-              </a>
-            ) : null}
             {organization ? (
               organizations.length > 1 ? (
                 <label className="vj-meta">
@@ -340,9 +325,6 @@ export function AppShell({
             </Menu>
           </div>
         </header>
-        <nav className="vj-platform-strip-wrap" aria-label={t("public.nav.aria", "Principal")}>
-          <PublicMainNav variant="app-strip" authenticated />
-        </nav>
         <div className="vj-content" id="conteudo">
           {children}
         </div>
@@ -363,19 +345,6 @@ export function AppShell({
             aria-label={t("nav.menu", "Menu")}
           >
             {brand}
-            <a
-              href={PLATFORM_HOME_HREF}
-              className="vj-button vj-button-secondary vj-back-platform"
-              onClick={() => setOpen(false)}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              {t("nav.backToPlatform", "Voltar à plataforma")}
-            </a>
-            <PublicMainNav
-              variant="mobile-drawer"
-              authenticated
-              onNavigate={() => setOpen(false)}
-            />
             <NavLinks groups={groups} pathname={pathname} />
             <button
               type="button"

@@ -43,7 +43,7 @@ export default function PlanosPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Planos" }]} />
-      <PageHeader title="Planos" description="Catálogo de planos de billing da organização." />
+      <PageHeader title="Planos" description="Planos de cobrança da organização." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

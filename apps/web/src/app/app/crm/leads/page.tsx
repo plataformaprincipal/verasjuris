@@ -125,7 +125,7 @@ export default function LeadsListPage() {
       />
       <PageHeader
         title="Leads"
-        description="Oportunidades em acompanhamento. A conversão preserva histórico e informações disponíveis."
+        description="Pessoas interessadas, do primeiro contato à contratação."
         actions={
           <ButtonLink href="/app/crm/leads/novo" variant="primary">
             Novo lead

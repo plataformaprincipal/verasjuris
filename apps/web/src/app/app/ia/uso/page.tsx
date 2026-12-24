@@ -129,10 +129,7 @@ export default function IaUsoPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Uso de IA"
-        description="Consumo estimado de tokens e custo por funcionalidade e modelo. Valores de custo são estimativas locais e podem diferir da cobrança do provedor."
-      />
+      <PageHeader title="Uso de IA" description="Consumo por função. O custo é uma estimativa." />
       <SectionTabs label="Seções de IA" items={IA_TABS} current="/app/ia/uso" />
 
       <form

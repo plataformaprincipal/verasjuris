@@ -45,7 +45,7 @@ export default function CreditosPage() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Créditos" }]}
       />
-      <PageHeader title="Créditos" description="Créditos de billing disponíveis e aplicados." />
+      <PageHeader title="Créditos" description="Créditos disponíveis e usados." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

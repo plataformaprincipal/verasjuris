@@ -159,6 +159,7 @@ export function Network() {
 
   return (
     <div className="vj-network">
+      <h1 className="vj-title">Rede VerasJuris</h1>
       <nav className="vj-market-tabs" aria-label="Seções da rede">
         {tabs.map((tab) => (
           <button

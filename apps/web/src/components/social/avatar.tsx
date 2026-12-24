@@ -13,7 +13,7 @@ export function Avatar({
 }) {
   return url ? (
     // biome-ignore lint/performance/noImgElement: foto enviada pela pessoa.
-    <img className="vj-avatar" src={url} alt="" width={size} height={size} />
+    <img className="vj-avatar" src={url} alt="" style={{ width: size, height: size }} />
   ) : (
     <span className="vj-avatar" style={{ width: size, height: size }} aria-hidden="true">
       {name.trim().slice(0, 1).toUpperCase()}

@@ -46,14 +46,8 @@ export function CommunicationProvidersBanner({
   if (notConfigured.length === 0) return null;
   return (
     <Alert tone="warning" title="Canais de comunicação">
-      {COMMUNICATION_NOT_CONFIGURED_MESSAGE}
-      <ul className="vj-stack" style={{ marginTop: "0.5rem" }}>
-        {notConfigured.map((c) => (
-          <li key={c.key}>
-            {c.label}: NOT_CONFIGURED ({(status[c.key] as ChannelHealth)?.status ?? "desconhecido"})
-          </li>
-        ))}
-      </ul>
+      {COMMUNICATION_NOT_CONFIGURED_MESSAGE} Falta ligar:{" "}
+      {notConfigured.map((item) => item.label).join(", ")}.
     </Alert>
   );
 }

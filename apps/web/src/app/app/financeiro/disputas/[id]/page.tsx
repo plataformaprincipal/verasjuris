@@ -67,10 +67,7 @@ export default function DisputeDetailPage() {
           { label: disputeId ? `${disputeId.slice(0, 8)}…` : "Detalhe" },
         ]}
       />
-      <PageHeader
-        title="Disputa"
-        description="Evidências, hold e linha do tempo. Provedor NOT_CONFIGURED não inventa ganho/perda."
-      />
+      <PageHeader title="Disputa" description="Provas e histórico da disputa." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

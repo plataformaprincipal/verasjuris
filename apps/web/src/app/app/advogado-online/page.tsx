@@ -86,10 +86,7 @@ export default function AdvogadoOnlineDashboardPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Advogado Online"
-        description="Match, consultas e disponibilidade — sem simular pagamento ou vídeo NOT_CONFIGURED."
-      />
+      <PageHeader title="Advogado Online" description="Atendimentos marcados e seus horários." />
       <SectionTabs label="Seções" items={ADVOGADO_ONLINE_TABS} current="/app/advogado-online" />
       <OnlineLawyerProvidersBanner status={providers} />
       {loading || !org.ready ? <LoadingState label="Carregando" /> : null}

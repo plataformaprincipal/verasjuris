@@ -161,7 +161,7 @@ export async function fetchDeadlines(
   if (query.q) params.set("q", query.q);
   if (query.limit) params.set("limit", String(query.limit));
   if (query.offset) params.set("offset", String(query.offset));
-  return api<{ deadlines: DeadlineSummary[]; total: number; holidayCalendar: string }>(
+  return api<{ deadlines: DeadlineSummary[]; total: number }>(
     `/api/v1/organizations/${orgId}/deadlines?${params}`,
   );
 }
@@ -236,7 +236,6 @@ export async function fetchProductivityOverview(orgId: string) {
       total: number;
       suggested: number;
       confirmed: number;
-      holidayCalendar: string;
     }>(`/api/v1/organizations/${orgId}/deadlines/overview`),
   ]);
   return { tasks, calendar, deadlines };

@@ -50,11 +50,11 @@ export default function OperationJobsPage() {
           { label: "Jobs" },
         ]}
       />
-      <PageHeader title="Jobs" description="Execuções de workers e rotinas." />
+      <PageHeader title="Jobs" description="Rotinas automáticas." />
       {loading ? <LoadingState label="Carregando jobs…" /> : null}
       {error ? <ErrorState title="Erro">{error}</ErrorState> : null}
       {!loading && !error && jobs.length === 0 ? (
-        <EmptyState title="Nenhum job">Lista vazia ou endpoint NOT_CONFIGURED.</EmptyState>
+        <EmptyState title="Nenhum job">Nada por aqui.</EmptyState>
       ) : null}
       {!loading && jobs.length > 0 ? (
         <div className="vj-table-wrap vj-table-cards">

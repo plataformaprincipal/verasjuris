@@ -60,7 +60,7 @@ export default function Page() {
           { label: "Features" },
         ]}
       />
-      <PageHeader title="Features" description="Features de produto internas." />
+      <PageHeader title="Features" description="Funções em planejamento." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

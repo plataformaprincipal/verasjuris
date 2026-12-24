@@ -35,7 +35,7 @@ export default function VerificacoesPage() {
     <>
       <PageHeader
         title="Verificações profissionais"
-        description="OAB informada ≠ verificada. CPF format ≠ identidade. Biometria NOT_CONFIGURED sem provider."
+        description="Envie os documentos e acompanhe a conferência da sua inscrição na OAB."
       />
       <ul className="vj-stack">
         {Object.entries(statuses).map(([k, v]) => (

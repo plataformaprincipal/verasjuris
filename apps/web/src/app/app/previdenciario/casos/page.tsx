@@ -84,7 +84,7 @@ export default function PrevidenciarioCasosPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Casos previdenciários"
-        description="Cadastro interno de casos. Benefícios e protocolos não afirmam existência oficial no INSS."
+        description="Casos do escritório. Ainda não estão protocolados no INSS."
         actions={
           canCreate ? (
             <ButtonLink href="/app/previdenciario/casos/novo" variant="primary">

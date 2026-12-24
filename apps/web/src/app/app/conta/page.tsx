@@ -1,7 +1,16 @@
 "use client";
 
 import { CSRF_HEADER } from "@verasjuris/security/constants";
-import { Breadcrumb, Button, ButtonLink, FormField, Input, PageHeader } from "@verasjuris/ui";
+import {
+  Breadcrumb,
+  Button,
+  ButtonLink,
+  FormField,
+  Input,
+  PageHeader,
+  Select,
+} from "@verasjuris/ui";
+import { ONBOARDING_PERSONA_META, type OnboardingPersona } from "@verasjuris/validation";
 import { useEffect, useState } from "react";
 import { useLocale } from "../../../components/locale-provider";
 import type { ApiFailure } from "../../../lib/types";
@@ -14,6 +23,23 @@ type SessionRow = {
   ipHint: string | null;
   userAgentHint: string | null;
 };
+
+const VERIFICATION: Record<string, string> = {
+  not_submitted: "Ainda não enviada",
+  pending: "Em análise",
+  in_review: "Em análise",
+  verified: "Conferida",
+  rejected: "Não aprovada",
+  expired: "Vencida",
+};
+const ZONES = [
+  ["America/Sao_Paulo", "Brasília"],
+  ["America/Noronha", "Fernando de Noronha"],
+  ["America/Manaus", "Manaus"],
+  ["America/Cuiaba", "Cuiabá"],
+  ["America/Rio_Branco", "Rio Branco"],
+  ["Europe/Lisbon", "Lisboa"],
+] as const;
 
 export default function AccountPage() {
   const { t, locale } = useLocale();
@@ -179,7 +205,10 @@ export default function AccountPage() {
           {profile.onboardingPersona ? (
             <div>
               <dt className="vj-label">{t("dashboard.persona", "Perfil de cadastro")}</dt>
-              <dd>{profile.onboardingPersona}</dd>
+              <dd>
+                {ONBOARDING_PERSONA_META[profile.onboardingPersona as OnboardingPersona]?.label ??
+                  "Não informado"}
+              </dd>
             </div>
           ) : null}
           {profile.professionalVerificationStatus ? (
@@ -187,7 +216,7 @@ export default function AccountPage() {
               <dt className="vj-label">
                 {t("account.verificationStatus", "Verificação profissional")}
               </dt>
-              <dd>{profile.professionalVerificationStatus}</dd>
+              <dd>{VERIFICATION[profile.professionalVerificationStatus] ?? "Em análise"}</dd>
             </div>
           ) : null}
           {profile.socialName ? (
@@ -205,34 +234,30 @@ export default function AccountPage() {
           {profile.cpfNormalized ? (
             <div>
               <dt className="vj-label">CPF</dt>
-              <dd>{profile.cpfNormalized}</dd>
+              <dd>
+                {profile.cpfNormalized.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4")}
+              </dd>
             </div>
           ) : null}
           {profile.birthDate ? (
             <div>
               <dt className="vj-label">{t("register.field.birthDate", "Data de nascimento")}</dt>
-              <dd>{profile.birthDate}</dd>
+              <dd>{profile.birthDate.slice(0, 10).split("-").reverse().join("/")}</dd>
             </div>
           ) : null}
         </dl>
         <p className="vj-meta">
-          {t(
-            "account.readonlyIdentityHint",
-            "E-mail, CPF, telefone e endereço coletados no cadastro são somente leitura aqui. Alterações cadastrais sensíveis seguem fluxos específicos de verificação.",
-          )}
+          Para corrigir e-mail, CPF, telefone ou nascimento, fale com o atendimento.
         </p>
-        {(profile.termsVersion || profile.privacyVersion) && (
-          <p className="vj-meta">
-            {t("account.consents", "Consentimentos")}: termos {profile.termsVersion ?? "—"} ·
-            privacidade {profile.privacyVersion ?? "—"}
-          </p>
-        )}
         <div className="vj-inline-actions">
           <ButtonLink href="/app/configuracoes/seguranca" variant="secondary">
             {t("nav.security", "Segurança e MFA")}
           </ButtonLink>
-          <ButtonLink href="/institucional/preferencias-privacidade" variant="ghost">
-            {t("account.privacyPreferences", "Preferências de privacidade")}
+          <ButtonLink
+            href="/app/mensagens?tipo=support&novo=1&assunto=Corrigir%20meu%20cadastro"
+            variant="ghost"
+          >
+            Corrigir cadastro
           </ButtonLink>
         </div>
       </section>
@@ -255,10 +280,20 @@ export default function AccountPage() {
             />
           </FormField>
           <FormField id="locale" label={t("account.locale")}>
-            <Input id="locale" name="locale" defaultValue={profile.locale} required />
+            <Select id="locale" name="locale" defaultValue={profile.locale}>
+              <option value="pt-BR">Português</option>
+              <option value="en-US">English</option>
+              <option value="es-ES">Español</option>
+            </Select>
           </FormField>
           <FormField id="timeZone" label={t("account.timeZone")}>
-            <Input id="timeZone" name="timeZone" defaultValue={profile.timeZone} required />
+            <Select id="timeZone" name="timeZone" defaultValue={profile.timeZone}>
+              {[...new Set([profile.timeZone, ...ZONES.map(([zone]) => zone)])].map((zone) => (
+                <option key={zone} value={zone}>
+                  {ZONES.find(([key]) => key === zone)?.[1] ?? zone}
+                </option>
+              ))}
+            </Select>
           </FormField>
           <Button type="submit" loading={pending} loadingLabel={t("auth.saving")}>
             {t("account.saveProfile")}
@@ -271,6 +306,21 @@ export default function AccountPage() {
         <ButtonLink href="/app/perfis" variant="secondary">
           {t("account.manageProfiles")}
         </ButtonLink>
+      </section>
+      <section className="vj-card vj-stack">
+        <h2 className="vj-section-title">Meus dados (LGPD)</h2>
+        <p>Você pode pedir uma cópia, a correção ou a exclusão. Respondemos pelo atendimento.</p>
+        <div className="vj-inline-actions">
+          {["Quero uma cópia dos meus dados", "Quero excluir minha conta"].map((subject) => (
+            <ButtonLink
+              key={subject}
+              href={`/app/mensagens?tipo=support&novo=1&assunto=${encodeURIComponent(subject)}`}
+              variant="secondary"
+            >
+              {subject}
+            </ButtonLink>
+          ))}
+        </div>
       </section>
       <section className="vj-card vj-stack">
         <h2 className="vj-section-title">{t("footer.legalCenter", "Documentos legais")}</h2>

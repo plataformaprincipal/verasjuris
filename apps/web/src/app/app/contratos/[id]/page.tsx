@@ -141,7 +141,7 @@ export default function ContratoDetailPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title={contract?.title ?? "Contrato"}
-        description="Versões imutáveis após assinatura — revisão humana em aprovações."
+        description="Depois de assinado, o texto não muda."
       />
       <SectionTabs label="Seções de contratos" items={CONTRATO_TABS} current="/app/contratos" />
       <SignatureProviderBanner notConfigured={notConfigured} />

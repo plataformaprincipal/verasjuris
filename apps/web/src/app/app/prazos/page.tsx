@@ -29,7 +29,6 @@ export default function PrazosPage() {
   const [canCreate, setCanCreate] = useState(false);
   const [items, setItems] = useState<DeadlineSummary[]>([]);
   const [status, setStatus] = useState("");
-  const [holiday, setHoliday] = useState("NOT_CONFIGURED");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,7 +42,6 @@ export default function PrazosPage() {
         return;
       }
       setItems(data.deadlines);
-      setHoliday(data.holidayCalendar);
       setLoading(false);
     },
     [status],
@@ -77,14 +75,14 @@ export default function PrazosPage() {
       <Breadcrumb items={[{ label: "Painel", href: "/app" }, { label: "Prazos" }]} />
       <PageHeader
         title="Prazos"
-        description="Prazos jurídicos/operacionais centrais. Distintos de tarefas e de SLA."
+        description="Prazos jurídicos da equipe."
         actions={
           canCreate ? <ButtonLink href="/app/prazos/novo">Novo prazo</ButtonLink> : undefined
         }
       />
-      <Alert tone="info" title="Sugerido × confirmado">
-        Prazos calculados entram como sugeridos. Só trate como definitivo após confirmação humana.
-        Calendário de feriados: {holiday}.
+      <Alert tone="info" title="Confira antes de confirmar">
+        O prazo calculado é uma sugestão, com os feriados nacionais. Só vale depois que você
+        conferir e confirmar.
       </Alert>
       <form
         className="vj-inline-form"

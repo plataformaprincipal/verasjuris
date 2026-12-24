@@ -76,10 +76,7 @@ export default function AdvogadoOnlineConsultaDetailPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Consulta"
-        description="Detalhes operacionais — sem botão falso de vídeo."
-      />
+      <PageHeader title="Consulta" description="Detalhes da consulta." />
       <OnlineLawyerProvidersBanner status={providers} />
       <VideoNotConfiguredNotice videoProvider={videoProvider} />
       {loading ? <LoadingState label="Carregando consulta" /> : null}

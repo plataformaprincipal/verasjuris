@@ -9,6 +9,19 @@ import {
   type PublicStatus,
 } from "../../lib/platform";
 
+const WORD: Record<string, string> = {
+  operational: "Funcionando",
+  ok: "Funcionando",
+  healthy: "Funcionando",
+  degraded: "Com instabilidade",
+  partial_outage: "Parte fora do ar",
+  major_outage: "Fora do ar",
+  down: "Fora do ar",
+  unavailable: "Fora do ar",
+  not_configured: "Não ligado",
+  unknown: "Sem informação",
+};
+
 export default function StatusPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -21,15 +34,7 @@ export default function StatusPage() {
       if (cancelled) return;
       if (isApiFailure(res)) {
         if (res.httpStatus === 404) {
-          setData({
-            overall: "unknown",
-            components: [
-              { name: "API", status: "NOT_CONFIGURED" },
-              { name: "Web", status: "operational" },
-              { name: "Worker", status: "unknown" },
-            ],
-            updatedAt: new Date().toISOString(),
-          });
+          setData({ overall: "unknown", components: [], updatedAt: new Date().toISOString() });
         } else setError(platformErrorMessage(res));
       } else setData(res);
       setLoading(false);
@@ -43,17 +48,14 @@ export default function StatusPage() {
     <main className="vj-page" id="conteudo">
       <div className="vj-stack">
         <Breadcrumb items={[{ label: "Início", href: "/" }, { label: "Status" }]} />
-        <PageHeader
-          title="Status do sistema"
-          description="Disponibilidade pública. Sem inventar saúde de providers."
-        />
+        <PageHeader title="Situação dos serviços" description="O que está funcionando agora." />
         {loading ? <LoadingState label="Carregando status…" /> : null}
         {error ? <ErrorState title="Erro">{error}</ErrorState> : null}
         {!loading && !error && data ? (
           <div className="vj-stack">
             <p>
               <span className="vj-status-dot" data-status={data.overall} />
-              Situação geral: <strong>{data.overall}</strong>
+              Situação geral: <strong>{WORD[data.overall] ?? data.overall}</strong>
               {data.updatedAt ? (
                 <span className="vj-meta">
                   {" "}
@@ -77,7 +79,9 @@ export default function StatusPage() {
                         <td data-label="Componente">{item.name}</td>
                         <td data-label="Status">
                           <span className="vj-status-dot" data-status={item.status} />
-                          <span className="vj-provider-status">{item.status}</span>
+                          <span className="vj-provider-status">
+                            {WORD[item.status] ?? item.status}
+                          </span>
                         </td>
                       </tr>
                     ))}

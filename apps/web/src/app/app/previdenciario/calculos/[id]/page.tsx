@@ -31,6 +31,7 @@ import {
   type PrevidentiaryCalculation,
 } from "../../../../../lib/previdentiary";
 import { useOrgContext } from "../../../../../lib/use-org-context";
+import { ReadableData } from "../../../../../components/data-view";
 
 export default function CalculoPrevidenciarioDetailPage() {
   const params = useParams<{ id: string }>();
@@ -174,9 +175,7 @@ export default function CalculoPrevidenciarioDetailPage() {
 
           <section className="vj-card vj-stack">
             <h2 className="vj-section-title">Entrada (FONTE / DADO)</h2>
-            <pre className="vj-prose vj-technical" style={{ whiteSpace: "pre-wrap" }}>
-              {JSON.stringify(calculation.inputSnapshot ?? {}, null, 2)}
-            </pre>
+            <ReadableData value={calculation.inputSnapshot} />
           </section>
 
           {canReview && calculation.status !== "approved" ? (

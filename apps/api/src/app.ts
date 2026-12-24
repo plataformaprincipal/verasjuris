@@ -125,7 +125,7 @@ import { InProcessEventBus } from "@verasjuris/events";
 import { createEmailProvider, type EmailProvider } from "@verasjuris/email";
 import {
   InAppNotificationProvider,
-  NotConfiguredHolidayCalendar,
+  NationalForensicHolidayCalendar,
   type HolidayCalendarProvider,
   type NotificationProvider,
 } from "@verasjuris/notifications";
@@ -387,7 +387,7 @@ export async function buildApp(options: BuildAppOptions) {
     malwareScanner: options.malwareScanner ?? createMalwareScanner(process.env),
     documentMaxUploadBytes,
     notifications: options.notifications ?? new InAppNotificationProvider(),
-    holidays: options.holidays ?? new NotConfiguredHolidayCalendar(),
+    holidays: options.holidays ?? new NationalForensicHolidayCalendar(),
     aiGateway:
       options.aiGateway ??
       createAiGatewayFromEnv({

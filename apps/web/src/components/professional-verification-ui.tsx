@@ -4,8 +4,7 @@ import type { VerificationCase } from "../lib/professional-verification";
 export function VerificationDisclaimer() {
   return (
     <Alert tone="warning" title="Verificação profissional">
-      OAB informada ≠ verificada. CPF válido ≠ identidade. Provedores externos podem estar
-      NOT_CONFIGURED.
+      Informar a OAB não basta: a administração confere a inscrição antes de dar o selo.
     </Alert>
   );
 }

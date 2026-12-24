@@ -86,7 +86,7 @@ export default function TrabalhistaCasosPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Casos trabalhistas"
-        description="Contrato, jornada, remuneração, FGTS estimado e pedidos — sem inventar saldo oficial."
+        description="Contratos, jornada e pedidos. O FGTS é estimado."
         actions={
           canCreate ? (
             <ButtonLink href="/app/trabalhista/casos/novo" variant="primary">

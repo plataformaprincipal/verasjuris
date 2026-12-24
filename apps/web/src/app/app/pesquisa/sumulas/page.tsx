@@ -7,7 +7,7 @@ export default function SumulasPage() {
   return (
     <ResearchCatalogPage
       title="Súmulas"
-      description="Súmulas do catálogo. O selo de verificação indica disponibilidade da fonte — nunca ‘oficial’ sem prova."
+      description="Súmulas salvas, com o link da fonte."
       sourceType="summary"
       href="/app/pesquisa/sumulas"
       emptyTitle="Nenhuma súmula no catálogo"

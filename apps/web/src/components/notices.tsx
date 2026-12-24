@@ -1,8 +1,9 @@
 "use client";
 
 import { Alert, Button, LoadingState } from "@verasjuris/ui";
-import { Bell, MessageSquare } from "lucide-react";
+import { Accessibility, Bell, MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
+import { OPEN_A11Y_EVENT } from "./accessibility-panel";
 import { api, hubError, isApiFailure } from "../lib/integration-hub";
 
 type Counts = { notices: number; messages: number };
@@ -33,6 +34,14 @@ export function TopBell() {
   }, []);
   return (
     <>
+      <button
+        type="button"
+        className="vj-top-link"
+        aria-label="Acessibilidade"
+        onClick={() => window.dispatchEvent(new Event(OPEN_A11Y_EVENT))}
+      >
+        <Accessibility size={20} aria-hidden="true" />
+      </button>
       <a
         className="vj-top-link"
         href="/app/mensagens"

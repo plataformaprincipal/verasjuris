@@ -43,7 +43,7 @@ export default function ExtrajudicialPage() {
     <>
       <PageHeader
         title="Extrajudicial"
-        description="Cartórios e serviços extrajudiciais. Providers ausentes = NOT_CONFIGURED."
+        description="Pedidos em cartórios, com orçamento e entrega."
       />
       <p className="vj-meta">
         Registry: {registryStatus} · Fee table: {feeStatus}

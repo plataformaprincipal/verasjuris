@@ -7,7 +7,7 @@ export default function LegislacaoPage() {
   return (
     <ResearchCatalogPage
       title="Legislação"
-      description="Normas do catálogo local com URL de proveniência. A verificação da fonte é registrada separadamente da citação."
+      description="Normas salvas, com o link da fonte."
       sourceType="legislation"
       href="/app/pesquisa/legislacao"
       emptyTitle="Nenhuma legislação no catálogo"

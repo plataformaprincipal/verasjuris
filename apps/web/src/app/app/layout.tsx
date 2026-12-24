@@ -43,6 +43,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
         ["/app/avisos", "Avisos", "avisos", true],
         ["/app/marketplace", "Marketplace", "marketplace", true],
         ["/explorar", "Rede", "rede", true],
+        ["/ferramentas", "Todas as ferramentas", "ferramentas", true],
       ],
     },
     {
@@ -182,12 +183,6 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
           "Configurações de IA",
           "configuracoes-ia",
           can("ai.config.manage", "ai.models.manage", "ai.prompts.read"),
-        ],
-        [
-          "/app/configuracoes/enterprise",
-          "Acesso corporativo",
-          "organizacao",
-          can("enterprise.read", "enterprise.manage", "enterprise.sso.manage"),
         ],
       ],
     },

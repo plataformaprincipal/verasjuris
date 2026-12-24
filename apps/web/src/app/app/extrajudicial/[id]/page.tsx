@@ -11,7 +11,7 @@ export default function Page() {
     <>
       <PageHeader
         title="Solicitação extrajudicial"
-        description="Timeline: orçamento → pagamento → protocolo → entrega."
+        description="Orçamento, pagamento, protocolo e entrega."
       />
       <EmptyState title="Sem itens">Nenhum registro ainda neste recorte.</EmptyState>
     </>

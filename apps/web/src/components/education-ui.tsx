@@ -85,9 +85,8 @@ export function StatusTextBadge({
 export function EducationMediaBanner({ unavailable }: { unavailable?: boolean }) {
   if (!unavailable) return null;
   return (
-    <Alert tone="warning" title="Mídia / streaming">
-      Provedor de mídia não configurado (NOT_CONFIGURED). Conteúdo de vídeo/áudio externo fica
-      indisponível até a configuração.
+    <Alert tone="warning" title="Vídeos">
+      Os vídeos e áudios externos ainda não podem ser vistos aqui.
     </Alert>
   );
 }

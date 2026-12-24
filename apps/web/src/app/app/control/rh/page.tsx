@@ -52,10 +52,7 @@ export default function RhPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Control", href: "/app/control" }, { label: "RH" }]} />
-      <PageHeader
-        title="RH"
-        description="Colaboradores são extensão de User/Membership — não substituem identidade."
-      />
+      <PageHeader title="RH" description="Equipe, férias, avaliações e documentos." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

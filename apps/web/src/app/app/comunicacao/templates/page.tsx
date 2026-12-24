@@ -71,7 +71,7 @@ export default function ComunicacaoTemplatesPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader title="Modelos de comunicação" description="Templates por canal e categoria." />
+      <PageHeader title="Modelos de comunicação" description="Modelos por canal e assunto." />
       <SectionTabs
         label="Seções de comunicação"
         items={COMUNICACAO_TABS}

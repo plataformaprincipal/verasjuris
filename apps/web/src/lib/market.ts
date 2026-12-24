@@ -210,7 +210,7 @@ export type CartView = {
     service: { id: string; title: string } | null;
   }>;
 };
-export type Category = { id: string; name: string; parentId?: string | null };
+export type Category = { id: string; name: string; parentId?: string | null; regulated?: boolean };
 
 const root = "/marketplace";
 export const market = {

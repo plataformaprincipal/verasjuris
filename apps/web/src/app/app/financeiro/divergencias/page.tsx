@@ -50,10 +50,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Divergências" }]}
       />
-      <PageHeader
-        title="Divergências"
-        description="Divergências detectadas na conciliação — resolução é nota de review."
-      />
+      <PageHeader title="Divergências" description="Diferenças encontradas na conciliação." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

@@ -55,7 +55,7 @@ export default function ContratosTemplatesPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Modelos de contrato"
-        description="Templates organizacionais e do sistema."
+        description="Modelos da organização e do VerasJuris."
       />
       <SectionTabs
         label="Seções de contratos"

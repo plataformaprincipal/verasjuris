@@ -50,11 +50,11 @@ export default function OperationQueuesPage() {
           { label: "Filas" },
         ]}
       />
-      <PageHeader title="Filas" description="Profundidade e profundidade das filas de jobs." />
+      <PageHeader title="Filas" description="Rotinas esperando a vez." />
       {loading ? <LoadingState label="Carregando filas…" /> : null}
       {error ? <ErrorState title="Erro">{error}</ErrorState> : null}
       {!loading && !error && queues.length === 0 ? (
-        <EmptyState title="Nenhuma fila">Lista vazia ou endpoint NOT_CONFIGURED.</EmptyState>
+        <EmptyState title="Nenhuma fila">Nada por aqui.</EmptyState>
       ) : null}
       {!loading && queues.length > 0 ? (
         <ul>

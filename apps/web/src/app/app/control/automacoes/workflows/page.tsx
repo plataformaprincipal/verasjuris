@@ -58,7 +58,7 @@ export default function WorkflowsListPage() {
       />
       <PageHeader
         title="Workflows"
-        description="Definições versionadas — versões publicadas são imutáveis."
+        description="Suas regras. Mudar uma regra publicada cria uma versão nova."
       />
       <SectionTabs
         label="Control"

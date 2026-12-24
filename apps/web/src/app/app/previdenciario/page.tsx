@@ -94,7 +94,7 @@ export default function PrevidenciarioDashboardPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Previdenciário"
-        description="Casos, requerimentos e cálculos com memória FONTE → DADO → REGRA → CÁLCULO → RESULTADO → REVISÃO. Sem dados oficiais do INSS inventados."
+        description="Casos, requerimentos e cálculos, sempre com conferência do advogado."
         actions={
           canCreate ? (
             <ButtonLink href="/app/previdenciario/casos/novo" variant="primary">

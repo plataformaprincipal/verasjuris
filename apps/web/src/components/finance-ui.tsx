@@ -273,13 +273,9 @@ export function ProviderUnavailableBanner({
   status: string | ProviderHealth | null | undefined;
 }) {
   if (!isProviderUnavailable(status)) return null;
-  const detail =
-    typeof status === "object" && status?.detail
-      ? status.detail
-      : "Provedor de pagamento não configurado (NOT_CONFIGURED).";
   return (
     <Alert tone="warning" title="Pagamento indisponível">
-      {detail} Nenhum pagamento online será processado até a configuração do provedor.
+      A cobrança on-line desta organização não está ligada. Registre os recebimentos à mão.
     </Alert>
   );
 }
@@ -1823,11 +1819,7 @@ export function LicensesTable({ items }: { items: SoftwareLicense[] }) {
 
 export function WhiteLabelPanel({ config }: { config: WhiteLabelConfig | null }) {
   if (!config) {
-    return (
-      <EmptyState title="White-label não configurado">
-        Branding apenas — não altera segurança nem auditoria (NOT_CONFIGURED).
-      </EmptyState>
-    );
+    return <EmptyState title="Sem marca própria">Ainda não há logo e cores próprias.</EmptyState>;
   }
   return (
     <section className="vj-stack" aria-labelledby="wl-title">

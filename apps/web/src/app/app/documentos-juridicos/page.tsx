@@ -115,7 +115,7 @@ export default function DocumentosJuridicosHubPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Documentos jurídicos"
-        description="Modelos versionados e minutas com workflow humano. A IA, quando usada, apenas apoia — a decisão e o protocolo são sempre manuais."
+        description="Modelos e peças, com revisão antes do protocolo."
         actions={
           <div className="vj-inline-actions">
             {canTemplates ? (

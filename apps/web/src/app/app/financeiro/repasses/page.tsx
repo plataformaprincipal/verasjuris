@@ -61,10 +61,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Repasses" }]}
       />
-      <PageHeader
-        title="Repasses"
-        description="Repasses a beneficiários. Nunca exibe Pago quando o provedor está NOT_CONFIGURED."
-      />
+      <PageHeader title="Repasses" description="Repasses a cada pessoa e a situação." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

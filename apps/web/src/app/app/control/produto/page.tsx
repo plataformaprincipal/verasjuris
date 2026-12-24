@@ -62,10 +62,7 @@ export default function ProdutoPage() {
       <Breadcrumb
         items={[{ label: "Control", href: "/app/control" }, { label: "Produto e tecnologia" }]}
       />
-      <PageHeader
-        title="Produto e tecnologia"
-        description="Domínio interno de roadmap, bugs, releases e projetos — não é o catálogo de monetização."
-      />
+      <PageHeader title="Produto e tecnologia" description="Planejamento e problemas internos." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

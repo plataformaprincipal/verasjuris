@@ -11,6 +11,7 @@ import {
 } from "@verasjuris/types";
 import { Badge, FormField, Input, Select, Textarea } from "@verasjuris/ui";
 import type { ReactNode } from "react";
+import { ReadableData } from "../data-view";
 
 const TONES: Record<IntegrationConnectorStatus, "neutral" | "success" | "warning" | "error"> = {
   structured: "neutral",
@@ -234,28 +235,18 @@ export function ResultView({
   output: Record<string, unknown> | null;
   data: unknown;
 }) {
+  const main = output && Object.keys(output).length > 0;
   return (
     <div className="vj-stack">
-      {output && Object.keys(output).length > 0 ? (
-        <dl>
-          {Object.entries(output).map(([key, value]) => (
-            <div key={key}>
-              <dt className="vj-meta">{key.replace(/_/g, " ")}</dt>
-              <dd style={{ margin: 0, overflowWrap: "anywhere" }}>
-                {typeof value === "object" ? JSON.stringify(value) : String(value)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      {data !== null && data !== undefined ? (
+      {main ? <ReadableData value={output} /> : null}
+      {data === null || data === undefined ? null : main ? (
         <details>
-          <summary>Resposta completa</summary>
-          <pre style={{ maxHeight: "24rem", overflow: "auto", whiteSpace: "pre-wrap" }}>
-            {typeof data === "string" ? data : JSON.stringify(data, null, 2)}
-          </pre>
+          <summary>Ver tudo que a fonte respondeu</summary>
+          <ReadableData value={data} />
         </details>
-      ) : null}
+      ) : (
+        <ReadableData value={data} />
+      )}
     </div>
   );
 }

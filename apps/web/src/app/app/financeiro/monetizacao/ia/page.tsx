@@ -57,10 +57,7 @@ export default function MonetizacaoIaPage() {
           { label: "IA / créditos" },
         ]}
       />
-      <PageHeader
-        title="Créditos de IA"
-        description="Créditos comerciais da carteira. Distintos de providerTokens nas transações."
-      />
+      <PageHeader title="Créditos de IA" description="Créditos de IA vendidos e usados." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

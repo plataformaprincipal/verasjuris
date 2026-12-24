@@ -11,7 +11,7 @@ export default function Page() {
     <>
       <PageHeader
         title="Evidências"
-        description="Evidências submetidas (autenticidade não afirmada automaticamente)."
+        description="Comprovantes enviados. Confira antes de aceitar."
       />
       <EmptyState title="Sem itens">Nenhum registro ainda neste recorte.</EmptyState>
     </>

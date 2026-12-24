@@ -68,7 +68,7 @@ export default function CursoPublicoPage() {
         title={course?.title ?? "Curso"}
         description={course?.shortDescription ?? course?.description ?? undefined}
         actions={
-          course ? (
+          course && !course.priceCents ? (
             <Button
               type="button"
               disabled={enrolling}
@@ -76,19 +76,12 @@ export default function CursoPublicoPage() {
                 setEnrolling(true);
                 void createEnrollment({
                   courseId: course.id,
-                  source: course.priceCents && course.priceCents > 0 ? "purchase" : "free",
-                  status: course.priceCents && course.priceCents > 0 ? "pending_payment" : "active",
+                  source: "free",
+                  status: "active",
                 }).then((res) => {
                   setEnrolling(false);
                   if (isApiFailure(res)) {
                     setError(educationErrorMessage(res));
-                    return;
-                  }
-                  if (
-                    res.enrollment.status === "pending_payment" &&
-                    res.enrollment.paymentIntentId
-                  ) {
-                    router.push(`/checkout/${res.enrollment.paymentIntentId}`);
                     return;
                   }
                   router.push(`/educacao/aprender/${course.id}`);
@@ -113,6 +106,9 @@ export default function CursoPublicoPage() {
               : "Gratuito"}{" "}
             · <CourseStatusBadge status={course.status} />
           </p>
+          {course.priceCents ? (
+            <p className="vj-state vj-state-warning">A venda deste curso ainda não está aberta.</p>
+          ) : null}
           {course.description ? <p>{course.description}</p> : null}
           <section className="vj-stack">
             <h2 className="vj-subtitle">Conteúdo</h2>
@@ -124,7 +120,7 @@ export default function CursoPublicoPage() {
           </section>
           <p>
             <a className="vj-button vj-button-secondary" href={`/educacao/aprender/${course.id}`}>
-              Ir para o player
+              Assistir às aulas
             </a>
           </p>
         </>

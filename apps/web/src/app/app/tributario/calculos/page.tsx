@@ -77,7 +77,7 @@ export default function TributarioCalculosPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Cálculos tributários"
-        description="Memória determinística com revisão humana obrigatória."
+        description="Cálculos com a memória aberta para conferência."
       />
       <SectionTabs
         label="Seções tributárias"

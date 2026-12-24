@@ -176,6 +176,8 @@ export {
 } from "./resend-provider.js";
 export {
   extractActionUrlFromText,
+  EMAIL_LABELS,
+  kindLabel,
   renderTransactionalEmailHtml,
   type EmailTemplateRenderInput,
 } from "./templates.js";

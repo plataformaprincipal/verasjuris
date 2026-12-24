@@ -55,7 +55,7 @@ export default function JuridicoInternoPage() {
       />
       <PageHeader
         title="Jurídico interno"
-        description="Reutiliza LegalMatter e Contract — Control não duplica o domínio jurídico de clientes."
+        description="Processos e contratos da própria organização."
       />
       <SectionTabs
         label="Control"

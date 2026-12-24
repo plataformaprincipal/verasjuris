@@ -79,7 +79,7 @@ export default function NovoCasoPrevidenciarioPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Novo caso previdenciário"
-        description="Vincule cliente e matéria jurídica. Dados sensíveis (NIT) são mascarados nas listagens."
+        description="Escolha o cliente e o caso. O NIT aparece só em parte nas listas."
       />
       <SectionTabs
         label="Seções previdenciárias"

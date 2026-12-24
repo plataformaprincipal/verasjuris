@@ -2264,7 +2264,7 @@ html[data-theme="black"] {
   right: 0;
   bottom: 0;
   z-index: calc(var(--vj-z-sticky) + 2);
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.15rem;
   padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
   background: rgba(255, 255, 255, 0.96);
@@ -5755,11 +5755,11 @@ body:has(.vj-chat) .vj-fab-a11y {
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: var(--vj-space-3);
 }
-.vj-filters label {
+.vj-filters label:not(.vj-check) {
   display: grid;
   gap: var(--vj-space-1);
 }
-.vj-filters :is(input, select) {
+.vj-filters :is(input:not([type="checkbox"]), select) {
   width: 100%;
   min-height: 2.75rem;
   padding: 0 var(--vj-space-3);
@@ -6327,4 +6327,75 @@ img.vj-avatar {
 .vj-profile > .vj-avatar {
   margin: -3.5rem 0 0 var(--vj-space-4);
   border: 3px solid var(--vj-white);
+}
+
+/* Botões que não cabem na tela pequena ficam no menu */
+.vj-wide-only {
+  display: contents;
+}
+button.vj-top-link {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* Na área logada a acessibilidade fica no topo e nada flutua sobre os botões */
+body:has(.vj-shell) .vj-fab {
+  display: none;
+}
+@media (max-width: 960px) {
+  .vj-wide-only {
+    display: none;
+  }
+  .vj-public-header-rich {
+    flex-wrap: nowrap;
+  }
+  .vj-public-header-rich:has(.vj-public-nav-mobile) {
+    flex-wrap: wrap;
+  }
+  .vj-public-header-actions {
+    flex-wrap: nowrap;
+    margin-inline-start: auto;
+  }
+  .vj-public-nav-mobile {
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+  .vj-public-nav-mobile a {
+    min-height: 2.75rem;
+  }
+  .vj-main-tabs.vj-main-tabs-drawer {
+    display: none;
+  }
+  .vj-bottom-nav a {
+    font-size: 0.75rem;
+  }
+}
+.vj-data {
+  display: grid;
+  gap: var(--vj-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vj-data > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 14rem) minmax(0, 1fr);
+  gap: var(--vj-space-3);
+}
+.vj-data dt {
+  color: var(--vj-gray);
+}
+.vj-data dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.vj-data > li {
+  padding-block: var(--vj-space-2);
+  border-bottom: 1px solid var(--vj-border);
+}
+@media (max-width: 40rem) {
+  .vj-data > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
 }

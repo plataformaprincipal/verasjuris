@@ -250,7 +250,7 @@ export default function TemplateDetailPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title={template?.name ?? "Modelo"}
-        description="Edite metadados, versões e pré-visualize variáveis ausentes destacadas."
+        description="Edite o texto e veja os campos que faltam."
         actions={
           canCreate ? (
             <Button

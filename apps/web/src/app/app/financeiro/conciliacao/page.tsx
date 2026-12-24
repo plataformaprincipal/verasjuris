@@ -67,10 +67,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Conciliação" }]}
       />
-      <PageHeader
-        title="Conciliação"
-        description="Gateway × Ledger × Banco — fontes distintas, sem assumir identidade."
-      />
+      <PageHeader title="Conciliação" description="Compara cobranças, lançamentos e banco." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

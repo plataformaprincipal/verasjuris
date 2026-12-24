@@ -70,7 +70,7 @@ export function ProfileHeader({ userId, actions }: { userId: string; actions: Ca
       ) : null}
       <div className="vj-inline-actions">
         <button type="button" className="vj-link-button" onClick={() => void show("followers")}>
-          {data.counts.followers} seguidores
+          {data.counts.followers} {data.counts.followers === 1 ? "seguidor" : "seguidores"}
         </button>
         <button type="button" className="vj-link-button" onClick={() => void show("following")}>
           {data.counts.following} seguindo

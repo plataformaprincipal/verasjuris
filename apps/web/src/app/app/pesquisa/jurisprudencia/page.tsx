@@ -7,7 +7,7 @@ export default function JurisprudenciaPage() {
   return (
     <ResearchCatalogPage
       title="Jurisprudência"
-      description="Decisões cadastradas no catálogo local. Gere citações com selo de verificação — não trate como fonte oficial sem comprovação."
+      description="Decisões salvas pela equipe. Confira na fonte antes de citar."
       sourceType="case_law"
       href="/app/pesquisa/jurisprudencia"
       emptyTitle="Nenhuma jurisprudência no catálogo"

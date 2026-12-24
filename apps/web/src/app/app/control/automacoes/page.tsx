@@ -59,10 +59,7 @@ export default function AutomacoesPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Control", href: "/app/control" }, { label: "Automações" }]} />
-      <PageHeader
-        title="Automações"
-        description="WorkflowEngine central — ações registradas, sem execução arbitrária de código."
-      />
+      <PageHeader title="Automações" description="Regras que criam tarefas e avisos." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

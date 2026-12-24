@@ -79,10 +79,7 @@ export default function NovoCasoTributarioPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Novo caso tributário"
-        description="Vincule cliente e matéria jurídica. Integrações fiscais exigem provedor configurado."
-      />
+      <PageHeader title="Novo caso tributário" description="Escolha o cliente e o caso." />
       <SectionTabs
         label="Seções tributárias"
         items={TRIBUTARIO_TABS}

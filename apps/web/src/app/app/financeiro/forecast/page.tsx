@@ -50,10 +50,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Forecast" }]}
       />
-      <PageHeader
-        title="Forecast"
-        description="Projeções de caixa rotuladas FORECAST (≠ ACTUAL)."
-      />
+      <PageHeader title="Forecast" description="Projeção de caixa. Não é valor realizado." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

@@ -68,7 +68,7 @@ export const RESEARCH_STATUS_LABELS: Record<ResearchQueryStatus, string> = {
 };
 
 export const RESEARCH_PROVIDER_NOT_CONFIGURED_MESSAGE =
-  "Nenhum provedor de fontes jurídicas está configurado neste ambiente. O catálogo local continua disponível; nada foi inventado.";
+  "Aqui aparece só o que a equipe salvou. Para buscar em fontes oficiais, use Consultas ou o Juris One.";
 
 export type ResearchProviderStatus = {
   provider: string;

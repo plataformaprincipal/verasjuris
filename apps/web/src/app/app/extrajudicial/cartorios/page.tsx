@@ -11,7 +11,7 @@ export default function Page() {
     <>
       <PageHeader
         title="Cartórios"
-        description="Cadastro manual = não verificado. RegistryProvider NOT_CONFIGURED."
+        description="Cartórios cadastrados pela equipe. Confirme os dados antes de usar."
       />
       <EmptyState title="Sem itens">Nenhum registro ainda neste recorte.</EmptyState>
     </>

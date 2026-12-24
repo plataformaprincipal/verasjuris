@@ -93,8 +93,7 @@ export type LawyerAvailabilitySlot = {
   active: boolean;
 };
 
-export const ONLINE_LAWYER_NOT_CONFIGURED_MESSAGE =
-  "Provedor não configurado (NOT_CONFIGURED). Pagamento automático, vídeo ou verificação OAB não serão simulados como concluídos.";
+export const ONLINE_LAWYER_NOT_CONFIGURED_MESSAGE = "Parte do atendimento ainda é feita à mão.";
 
 export const ONLINE_REQUEST_STATUS_LABELS: Record<string, string> = {
   draft: "Rascunho",

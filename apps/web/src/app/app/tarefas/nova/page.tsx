@@ -58,10 +58,7 @@ export default function NovaTarefaPage() {
           { label: "Nova" },
         ]}
       />
-      <PageHeader
-        title="Nova tarefa"
-        description="Tarefa operacional — distinta de prazo jurídico."
-      />
+      <PageHeader title="Nova tarefa" description="Para prazo de processo, use Prazos." />
       {error ? <ErrorState title="Erro">{error}</ErrorState> : null}
       <form className="vj-stack" onSubmit={(e) => void onSubmit(e)}>
         <FormField id="title" label="Título">

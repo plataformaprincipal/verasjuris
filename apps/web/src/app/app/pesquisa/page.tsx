@@ -187,7 +187,7 @@ export default function PesquisaHubPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Pesquisa jurídica"
-        description="Consulte o catálogo local e, quando configurado, fontes externas. Resultados trazem selo de verificação — nunca tratados como oficiais sem prova."
+        description="Procure no que a equipe salvou e nas fontes ligadas. Confira na fonte antes de citar."
       />
       <SectionTabs label="Seções de pesquisa" items={RESEARCH_TABS} current="/app/pesquisa" />
 

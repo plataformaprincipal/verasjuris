@@ -10,7 +10,6 @@ export const metadata: Metadata = {
 export default function ExplorePage() {
   return (
     <PublicPageShell wide>
-      <h1 className="vj-title">Rede VerasJuris</h1>
       <Network />
     </PublicPageShell>
   );

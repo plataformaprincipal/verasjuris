@@ -62,7 +62,7 @@ export default function DiretoriaPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Control", href: "/app/control" }, { label: "Diretoria" }]} />
-      <PageHeader title="Diretoria" description="Metas, KPIs e aprovações da operação interna." />
+      <PageHeader title="Diretoria" description="Metas, indicadores e aprovações." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

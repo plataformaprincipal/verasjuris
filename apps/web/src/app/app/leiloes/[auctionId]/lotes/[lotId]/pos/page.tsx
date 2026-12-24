@@ -435,7 +435,7 @@ export default function PosLeilaoPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title={lot ? `Pós-leilão — Lote ${lot.lotNumber}` : "Pós-leilão"}
-        description="Resumo, resultado, arrematação, pagamentos, documentos, posse, transferência, regularização, tarefas, prazos e histórico. Lances eletrônicos não estão disponíveis."
+        description="Da arrematação à posse: pagamentos, documentos, prazos e tarefas."
         actions={
           <ButtonLink href={`/app/leiloes/${auctionId}/lotes/${lotId}`} variant="secondary">
             Voltar ao lote

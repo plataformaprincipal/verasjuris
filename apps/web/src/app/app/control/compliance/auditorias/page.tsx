@@ -60,7 +60,7 @@ export default function Page() {
           { label: "Auditorias" },
         ]}
       />
-      <PageHeader title="Auditorias" description="Auditorias internas e findings." />
+      <PageHeader title="Auditorias" description="Auditorias internas e o que foi encontrado." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

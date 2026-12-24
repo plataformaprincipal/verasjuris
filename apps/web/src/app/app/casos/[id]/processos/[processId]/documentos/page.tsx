@@ -72,7 +72,7 @@ export default function ProcessoDocumentosPage() {
           { label: "Documentos" },
         ]}
       />
-      <PageHeader title="Documentos do processo" description="Projeção do dossiê judicial." />
+      <PageHeader title="Documentos do processo" description="Documentos deste processo." />
       <Alert tone="info" title="Projeção">
         {note}
       </Alert>

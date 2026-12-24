@@ -60,7 +60,7 @@ export default function Page() {
           { label: "Avaliações" },
         ]}
       />
-      <PageHeader title="Avaliações de fornecedores" description="Reviews periódicos de vendors." />
+      <PageHeader title="Avaliações de fornecedores" description="Avaliações dos fornecedores." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

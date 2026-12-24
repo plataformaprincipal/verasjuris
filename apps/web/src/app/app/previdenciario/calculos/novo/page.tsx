@@ -90,7 +90,7 @@ export default function NovoCalculoPrevidenciarioPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Novo cálculo previdenciário"
-        description="FONTE → DADO → REGRA → CÁLCULO → RESULTADO → REVISÃO. Dinheiro em centavos inteiros."
+        description="Informe os dados. O resultado mostra de onde veio cada valor."
       />
       <SectionTabs
         label="Seções previdenciárias"

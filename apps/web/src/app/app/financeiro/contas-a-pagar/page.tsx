@@ -50,7 +50,7 @@ export default function Page() {
       <Breadcrumb
         items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Contas a pagar" }]}
       />
-      <PageHeader title="Contas a pagar" description="Obrigações da tesouraria (AP operacional)." />
+      <PageHeader title="Contas a pagar" description="O que a organização tem a pagar." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}

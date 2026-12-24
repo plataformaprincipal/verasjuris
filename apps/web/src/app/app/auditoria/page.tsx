@@ -45,7 +45,7 @@ export default async function AuditPage() {
       <Breadcrumb items={[{ label: "Painel", href: "/app" }, { label: "Auditoria" }]} />
       <PageHeader
         title="Auditoria"
-        description="Registro do que foi feito nesta organização. Este histórico não representa decisão jurídica nem protocolo."
+        description="O que foi feito nesta organização, por quem e quando."
       />
       {body.events.length === 0 ? (
         <p>Ainda não há eventos desta organização.</p>

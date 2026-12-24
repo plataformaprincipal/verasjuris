@@ -58,7 +58,7 @@ export default function PrivacyControlPage() {
       />
       <PageHeader
         title="Privacidade e LGPD"
-        description="Consentimentos, inventário, retenção, DSR e DPO — sem inventar conformidade."
+        description="Consentimentos, dados guardados e pedidos de titulares."
       />
       <SectionTabs
         label="Control"

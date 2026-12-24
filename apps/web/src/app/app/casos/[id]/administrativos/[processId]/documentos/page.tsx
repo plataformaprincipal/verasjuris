@@ -74,7 +74,7 @@ export default function AdministrativoDocumentosPage() {
       />
       <PageHeader
         title="Documentos do processo administrativo"
-        description="Projeção do dossiê administrativo."
+        description="Documentos deste processo."
       />
       <Alert tone="info" title="Projeção">
         {note}

@@ -8,6 +8,11 @@ import {
   marketplaceRequests,
   mediaFiles,
   partnerPayouts,
+  socialConnections,
+  socialFollows,
+  socialPosts,
+  socialProfiles,
+  socialStories,
   type AppDatabase,
   type MediaRef,
 } from "@verasjuris/database";
@@ -18,7 +23,7 @@ import {
   type MalwareScannerProvider,
   type StorageProvider,
 } from "@verasjuris/storage";
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { UploadedFilePayload } from "../documents/upload.js";
 
@@ -142,6 +147,61 @@ const staffCan = (account: SessionAccount, permission: PlatformPermissionKey) =>
   account.platform?.permissions.includes(permission) === true &&
   (!account.platform.mfaRequired || account.platform.mfaEnabled);
 
+/** A foto segue a regra de quem publicou: perfil, publicação ou story que a pessoa pode ver. */
+async function socialVisible(db: AppDatabase, me: string | null, id: string): Promise<boolean> {
+  const url = `/api/v1/media/${id}`;
+  const friend = (author: SQL) =>
+    me
+      ? sql`(${author} = ${me} or exists (select 1 from ${socialConnections} c where c.status = 'accepted' and ((c.requester_user_id = ${me} and c.addressee_user_id = ${author}) or (c.addressee_user_id = ${me} and c.requester_user_id = ${author}))))`
+      : sql`false`;
+  const profile = db
+    .select({ one: sql`1` })
+    .from(socialProfiles)
+    .where(
+      and(
+        or(eq(socialProfiles.avatarUrl, url), eq(socialProfiles.coverImageUrl, url)),
+        or(
+          eq(socialProfiles.profileVisibility, "public"),
+          and(
+            eq(socialProfiles.profileVisibility, "connections"),
+            friend(sql`${socialProfiles.userId}`),
+          ),
+        ),
+      ),
+    );
+  const post = db
+    .select({ one: sql`1` })
+    .from(socialPosts)
+    .where(
+      and(
+        sql`${socialPosts.attachments} @> ${JSON.stringify([{ id }])}::jsonb`,
+        eq(socialPosts.status, "published"),
+        isNull(socialPosts.deletedAt),
+        or(
+          eq(socialPosts.visibility, "public"),
+          and(eq(socialPosts.visibility, "connections"), friend(sql`${socialPosts.authorUserId}`)),
+        ),
+      ),
+    );
+  const story = db
+    .select({ one: sql`1` })
+    .from(socialStories)
+    .where(
+      and(
+        eq(socialStories.mediaId, id),
+        gt(socialStories.expiresAt, new Date()),
+        or(
+          friend(sql`${socialStories.authorUserId}`),
+          me
+            ? sql`exists (select 1 from ${socialFollows} f where f.follower_user_id = ${me} and f.following_user_id = ${socialStories.authorUserId})`
+            : sql`false`,
+        ),
+      ),
+    );
+  const found = await Promise.all([profile.limit(1), post.limit(1), story.limit(1)]);
+  return found.some((rows) => rows.length > 0);
+}
+
 async function mayRead(
   db: AppDatabase,
   account: SessionAccount | null,
@@ -149,11 +209,14 @@ async function mayRead(
 ): Promise<boolean> {
   // Foto do anúncio aparece na vitrine, inclusive para visitante.
   if (file.scope === "service") return true;
+  if (file.scope === "social" && (await socialVisible(db, account?.user.id ?? null, file.id))) {
+    return true;
+  }
   if (!account) return false;
   if (file.ownerUserId === account.user.id) return true;
   switch (file.scope) {
     case "social":
-      return true;
+      return staffCan(account, "platform.social.moderate");
     case "thread": {
       const thread = await db.query.chatThreads.findFirst({
         where: eq(chatThreads.id, file.scopeId!),

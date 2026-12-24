@@ -60,7 +60,7 @@ export default function Page() {
           { label: "Roadmap" },
         ]}
       />
-      <PageHeader title="Roadmap" description="Itens de roadmap de produto/tecnologia." />
+      <PageHeader title="Roadmap" description="O que vem pela frente." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

@@ -73,10 +73,7 @@ export default function NovoContratoPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
-      <PageHeader
-        title="Novo contrato"
-        description="Rascunho interno — assinatura eletrônica exige provedor configurado."
-      />
+      <PageHeader title="Novo contrato" description="Comece pelo rascunho." />
       <SectionTabs
         label="Seções de contratos"
         items={CONTRATO_TABS}

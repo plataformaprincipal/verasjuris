@@ -66,10 +66,9 @@ export const NOT_CONFIGURED_CODES = [
   "NOT_CONFIGURED",
 ] as const;
 
-export const AI_NOT_CONFIGURED_MESSAGE = "Não há provedor de IA configurado neste ambiente.";
-export const OCR_NOT_CONFIGURED_MESSAGE = "Não há provedor de OCR configurado neste ambiente.";
-export const UNAVAILABLE_MESSAGE =
-  "Este recurso ainda não está disponível neste ambiente. Nenhum dado foi alterado.";
+export const AI_NOT_CONFIGURED_MESSAGE = "A inteligência artificial está fora do ar no momento.";
+export const OCR_NOT_CONFIGURED_MESSAGE = "A leitura de imagens está fora do ar no momento.";
+export const UNAVAILABLE_MESSAGE = "Este recurso não está disponível agora. Nada foi alterado.";
 
 export function isNotConfigured(value: unknown): boolean {
   if (!isApiFailure(value)) return false;

@@ -52,10 +52,7 @@ export default function FornecedoresPage() {
   return (
     <div className="vj-stack">
       <Breadcrumb items={[{ label: "Control", href: "/app/control" }, { label: "Fornecedores" }]} />
-      <PageHeader
-        title="Fornecedores"
-        description="Ciclo de vida: prospecto → análise → aprovação → ativo → suspensão/encerramento."
-      />
+      <PageHeader title="Fornecedores" description="Da análise ao encerramento." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}

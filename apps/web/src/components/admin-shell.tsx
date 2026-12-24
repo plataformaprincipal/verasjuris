@@ -19,6 +19,7 @@ import {
   UsersRound,
   Handshake,
 } from "lucide-react";
+import { PLATFORM_ROLE_NAMES, type PlatformRoleKey } from "@verasjuris/types";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -74,7 +75,15 @@ export function AdminShell({ children, roles }: { children: ReactNode; roles?: s
           })}
         </nav>
         <div className="vj-admin-sidebar-foot">
-          {roles?.length ? <p className="vj-meta">{collapsed ? "…" : roles.join(", ")}</p> : null}
+          {roles?.length ? (
+            <p className="vj-meta">
+              {collapsed
+                ? ""
+                : roles
+                    .map((role) => PLATFORM_ROLE_NAMES[role as PlatformRoleKey] ?? role)
+                    .join(", ")}
+            </p>
+          ) : null}
           <button
             type="button"
             className="vj-button vj-button-ghost"

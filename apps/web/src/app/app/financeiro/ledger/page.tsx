@@ -63,7 +63,7 @@ export default function LedgerPage() {
       <Breadcrumb items={[{ label: "Financeiro", href: "/app/financeiro" }, { label: "Ledger" }]} />
       <PageHeader
         title="Ledger"
-        description="Visão imutável: transação, débito, crédito, conta, origem, data e estorno. Saldo derivado dos lançamentos."
+        description="Todos os lançamentos. Nada é apagado, só estornado."
       />
       <SectionTabs
         label="Seções"

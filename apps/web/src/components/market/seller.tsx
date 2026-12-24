@@ -230,15 +230,23 @@ function ServiceForm({
         </label>
         <label htmlFor="a-area">
           Área
-          <Select id="a-area" name="categoryId" required defaultValue={value?.categoryId ?? ""}>
+          <Select
+            id="a-area"
+            key={kind}
+            name="categoryId"
+            required
+            defaultValue={value?.categoryId ?? ""}
+          >
             <option value="" disabled>
               Escolha
             </option>
-            {categories.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
+            {categories
+              .filter((item) => !product || !item.regulated)
+              .map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
           </Select>
         </label>
       </div>

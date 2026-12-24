@@ -138,7 +138,7 @@ export default function TributarioDashboardPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Tributário"
-        description="Obrigações, créditos, autos, execução fiscal e cálculos com memória. Sem dados oficiais de receita inventados."
+        description="Obrigações, créditos, autuações e cálculos."
         actions={
           canCreate ? (
             <ButtonLink href="/app/tributario/casos/novo" variant="primary">

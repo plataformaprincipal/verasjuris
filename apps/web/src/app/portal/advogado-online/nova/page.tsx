@@ -135,8 +135,7 @@ export default function PortalNovaSolicitacaoPage() {
           />
           {paymentBlocked ? (
             <p className="vj-meta" role="status">
-              Pagamento automático NOT_CONFIGURED — o escritório registrará cobrança manualmente se
-              necessário.
+              O escritório combina o pagamento com você.
             </p>
           ) : null}
           <button type="submit" className="vj-button vj-button-primary" disabled={submitting}>

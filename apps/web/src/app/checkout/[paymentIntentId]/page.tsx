@@ -109,14 +109,13 @@ function CheckoutDetailInner() {
         ]}
       />
       <PageHeader
-        title="Checkout"
-        description="A confirmação depende do status no backend. Redirect do provedor sozinho não fecha o pagamento."
+        title="Pagamento"
+        description="A confirmação aparece aqui assim que o pagamento cair."
       />
       <ProviderUnavailableBanner status={provider ?? intent?.status} />
       {unavailable ? (
         <Alert tone="warning" title="Pagamento indisponível">
-          Provedor NOT_CONFIGURED. Nenhum pagamento foi aprovado. Use registro manual com
-          comprovante quando aplicável.
+          Nenhum pagamento foi feito. Fale com quem enviou a cobrança.
         </Alert>
       ) : null}
       {redirected && !confirmed ? (

@@ -58,10 +58,7 @@ export default function ControlSecurityPage() {
           { label: "Segurança" },
         ]}
       />
-      <PageHeader
-        title="Segurança (Control)"
-        description="Adoção MFA, sessões, eventos, vulnerabilidades, alertas e pentest."
-      />
+      <PageHeader title="Segurança (Control)" description="Acessos, sessões e alertas." />
       <SectionTabs
         label="Control"
         items={controlTabsForPermissions(org.permissions)}
@@ -88,14 +85,14 @@ export default function ControlSecurityPage() {
             <p>{data?.openVulnerabilities ?? "—"}</p>
           </div>
           <div className="vj-card">
-            <h2 className="vj-section-title">Pentest</h2>
-            <p>{data?.pentestStatus ?? "NÃO HOMOLOGADO / sem relatório"}</p>
+            <h2 className="vj-section-title">Teste de invasão</h2>
+            <p>{data?.pentestStatus ?? "Sem relatório"}</p>
           </div>
         </div>
       ) : null}
       {!loading && data?.providers?.length ? (
         <section className="vj-card">
-          <h2 className="vj-section-title">Providers de segurança</h2>
+          <h2 className="vj-section-title">Serviços de segurança</h2>
           <ul>
             {data.providers.map((p) => (
               <li key={p.key}>
@@ -106,9 +103,7 @@ export default function ControlSecurityPage() {
           </ul>
         </section>
       ) : !loading ? (
-        <EmptyState title="Sem métricas detalhadas">
-          Backend /organizations/:id/security ainda pode estar NOT_CONFIGURED.
-        </EmptyState>
+        <EmptyState title="Sem métricas detalhadas">Ainda não há dados.</EmptyState>
       ) : null}
     </div>
   );

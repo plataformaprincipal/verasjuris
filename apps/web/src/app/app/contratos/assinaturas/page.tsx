@@ -117,14 +117,14 @@ export default function ContratosAssinaturasPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Assinaturas"
-        description="Envio eletrônico só quando o provedor estiver configurado. Registro manual exige ID de documento de evidência."
+        description="Envie pelo serviço que você conectou ou registre uma assinatura feita fora."
       />
       <SectionTabs
         label="Seções de contratos"
         items={CONTRATO_TABS}
         current="/app/contratos/assinaturas"
       />
-      <SignatureProviderBanner notConfigured={notConfigured} providerLabel={providerKey} />
+      <SignatureProviderBanner notConfigured={notConfigured} />
 
       {notConfigured ? (
         <Alert tone="info" title="Sem envio automático">

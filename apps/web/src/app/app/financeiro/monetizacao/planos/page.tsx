@@ -57,10 +57,7 @@ export default function Page() {
           { label: "Planos" },
         ]}
       />
-      <PageHeader
-        title="Planos de monetização"
-        description="Produtos do tipo assinatura (catálogo de monetização)."
-      />
+      <PageHeader title="Planos de monetização" description="Produtos por assinatura." />
       <SectionTabs
         label="Seções"
         items={financeTabsForPermissions(org.permissions)}
