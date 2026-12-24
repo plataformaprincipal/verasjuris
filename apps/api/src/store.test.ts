@@ -129,6 +129,7 @@ describe("loja da plataforma", () => {
 
   it("cobra o preço mensal, uma vez só, e libera quando o Pix é confirmado", async () => {
     expect(await feature("processes.active")).toBe(10);
+    expect(await feature("clients.active")).toBe(15);
     const key = "compra-repetida-1";
     const { status, body } = await buy({ sku: "PLAN_PRO_INDIVIDUAL", idempotencyKey: key });
     expect(status).toBe(201);
@@ -150,6 +151,9 @@ describe("loja da plataforma", () => {
     expect(after.subscriptions[0]).toMatchObject({ sku: "PLAN_PRO_INDIVIDUAL", status: "active" });
     expect(after.orders).toHaveLength(1);
     expect(await feature("processes.active")).toBe(200);
+    // Quem paga não fica preso ao teto de clientes e casos do gratuito.
+    expect(await feature("clients.active")).toBeNull();
+    expect(await feature("matters.active")).toBeNull();
     expect(email.outbox.filter((m) => m.subject === "Pagamento confirmado")).toHaveLength(1);
     expect((await admin("GET", "")).json<Json>().month).toMatchObject({
       grossCents: 12_990,

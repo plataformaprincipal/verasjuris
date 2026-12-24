@@ -3,7 +3,6 @@ import { executeHubCall, validateHubParams, type HubOutcome, type HubParams } fr
 import { recordAudit } from "@verasjuris/audit";
 import type { SessionAccount } from "@verasjuris/auth";
 import {
-  billingPlans,
   hubConnections,
   hubConnectors,
   hubExecutions,
@@ -11,7 +10,6 @@ import {
   isUniqueViolation,
   aiCreditTransactions,
   aiCreditWallets,
-  subscriptions,
   type AppDatabase,
 } from "@verasjuris/database";
 import { AppError, type IntegrationOperation } from "@verasjuris/types";
@@ -40,6 +38,7 @@ import {
   type HubConnector,
   type HubContext,
 } from "./context.js";
+import { activePlanSkus } from "../finance/entitlement-service.js";
 import { lockWallet } from "../store/fulfillment.js";
 
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -161,17 +160,8 @@ async function planLimit(
   organizationId: string,
 ): Promise<number | null> {
   if (Object.keys(connector.planLimits).length === 0) return null;
-  const rows = await tx
-    .select({ key: billingPlans.key })
-    .from(subscriptions)
-    .innerJoin(billingPlans, eq(billingPlans.id, subscriptions.planId))
-    .where(
-      and(
-        eq(subscriptions.organizationId, organizationId),
-        inArray(subscriptions.status, ["active", "trialing"]),
-      ),
-    );
-  const keys = rows.length > 0 ? rows.map((row) => row.key) : ["free"];
+  const plans = await activePlanSkus(tx, organizationId);
+  const keys = plans.length > 0 ? plans : ["PLAN_PROFISSIONAL_LIVRE"];
   const limits = keys.flatMap((key) => connector.planLimits[key] ?? []);
   return limits.length > 0 ? Math.max(...limits) : null;
 }

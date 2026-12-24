@@ -22,6 +22,16 @@ import {
 } from "../../lib/integration-hub";
 import { CredentialFields, ParamFields, StatusBadge } from "./shared";
 
+const PLANS = [
+  ["PLAN_PROFISSIONAL_LIVRE", "Gratuito"],
+  ["PLAN_CIDADAO_PLUS", "Cidadão Plus"],
+  ["PLAN_ESTUDANTE", "Estudante"],
+  ["PLAN_PRO_INDIVIDUAL", "Profissional Individual"],
+  ["PLAN_ESSENCIAL", "Escritório Essencial"],
+  ["PLAN_PROFISSIONAL", "Escritório Profissional"],
+  ["PLAN_AVANCADO", "Escritório Avançado"],
+] as const;
+
 const SCOPES: Record<IntegrationCredentialScope, string> = {
   none: "Nenhuma",
   organization: "De cada organização",
@@ -496,10 +506,12 @@ function Commercial({ connector, busy, save }: PanelProps) {
     monthlyLimitOrg: connector.monthlyLimitOrg?.toString() ?? "",
     monthlyLimitUser: connector.monthlyLimitUser?.toString() ?? "",
     cacheMinutes: String(Math.round(connector.cacheTtlSeconds / 60)),
-    planLimits: Object.entries(connector.planLimits)
-      .map(([plan, limit]) => `${plan}=${limit}`)
-      .join("\n"),
   });
+  const [planLimits, setPlanLimits] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      Object.entries(connector.planLimits).map(([plan, limit]) => [plan, String(limit)]),
+    ),
+  );
   const field = (key: keyof typeof form, label: string, hint?: string) => (
     <FormField id={`com-${key}`} label={label} hint={hint}>
       <Input
@@ -517,13 +529,6 @@ function Commercial({ connector, busy, save }: PanelProps) {
         className="vj-stack"
         onSubmit={(event) => {
           event.preventDefault();
-          const planLimits = Object.fromEntries(
-            form.planLimits
-              .split("\n")
-              .map((line) => line.split("="))
-              .filter(([plan, limit]) => plan?.trim() && limit?.trim())
-              .map(([plan, limit]) => [plan!.trim(), Number(limit)]),
-          );
           void save(
             () =>
               hubAdmin.update(connector.key, {
@@ -533,7 +538,11 @@ function Commercial({ connector, busy, save }: PanelProps) {
                 monthlyLimitOrg: numberOrNull(form.monthlyLimitOrg),
                 monthlyLimitUser: numberOrNull(form.monthlyLimitUser),
                 cacheTtlSeconds: Number(form.cacheMinutes) * 60,
-                planLimits,
+                planLimits: Object.fromEntries(
+                  Object.entries(planLimits)
+                    .filter(([, limit]) => limit.trim() !== "")
+                    .map(([plan, limit]) => [plan, Number(limit)]),
+                ),
               }),
             "Custos e limites salvos.",
           );
@@ -552,18 +561,24 @@ function Commercial({ connector, busy, save }: PanelProps) {
           {field("monthlyLimitUser", "Limite mensal por usuário", "Vazio = sem limite.")}
           {field("cacheMinutes", "Reaproveitar resposta por (minutos)", "0 = sempre consultar.")}
         </div>
-        <FormField
-          id="com-plans"
-          label="Limites por plano"
-          hint="Uma linha por plano: chave=limite. Sem assinatura, vale a chave free."
-        >
-          <Textarea
-            id="com-plans"
-            rows={3}
-            value={form.planLimits}
-            onChange={(e) => setForm({ ...form, planLimits: e.target.value })}
-          />
-        </FormField>
+        <fieldset className="vj-stack">
+          <legend>Usos por mês em cada plano</legend>
+          <p className="vj-hint">Vazio não limita. Zero bloqueia a integração naquele plano.</p>
+          <div className="vj-filters">
+            {PLANS.map(([sku, name]) => (
+              <label key={sku} htmlFor={`com-${sku}`}>
+                {name}
+                <Input
+                  id={`com-${sku}`}
+                  type="number"
+                  min={0}
+                  value={planLimits[sku] ?? ""}
+                  onChange={(e) => setPlanLimits({ ...planLimits, [sku]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <p className="vj-hint">
           O preço em reais fica registrado no uso; a cobrança automática em dinheiro não é feita por
           aqui.
