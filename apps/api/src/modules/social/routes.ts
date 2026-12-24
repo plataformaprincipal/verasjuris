@@ -2,6 +2,8 @@ import {
   createSocialCommentSchema,
   createSocialPostSchema,
   createSocialReportSchema,
+  createStorySchema,
+  moderateReportSchema,
   parseInput,
   patchSocialProfileSchema,
   socialFeedQuerySchema,
@@ -13,6 +15,16 @@ import {
   uuidSchema,
 } from "@verasjuris/validation";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { mediaDeps } from "../media/routes.js";
+import {
+  createStory,
+  decideReport,
+  deleteStory,
+  listStories,
+  moderationQueue,
+  reportContent,
+  viewStory,
+} from "./extras.js";
 import { meta, readAccount, requireAccount, type ApiDeps } from "../auth/routes.js";
 import {
   blockUser,
@@ -77,6 +89,51 @@ export async function registerSocialRoutes(app: FastifyInstance, deps: ApiDeps) 
     const query = parseInput(socialFeedQuerySchema, request.query ?? {});
     return getFeed(deps.db, account, query);
   });
+
+  const param = (request: FastifyRequest, key: keyof Params) =>
+    parseInput(uuidSchema, (request.params as Params)[key]);
+  app.get("/social/stories", async (request) =>
+    listStories(deps.db, await requireAccount(deps, request)),
+  );
+  app.post("/social/stories", async (request, reply) => {
+    const account = await requireAccount(deps, request);
+    const body = parseInput(createStorySchema, request.body);
+    return reply.status(201).send(await createStory(deps.db, account, body));
+  });
+  app.post("/social/stories/:id/view", async (request) =>
+    viewStory(deps.db, await requireAccount(deps, request), param(request, "id")),
+  );
+  app.delete("/social/stories/:id", async (request) =>
+    deleteStory(mediaDeps(deps), await requireAccount(deps, request), param(request, "id")),
+  );
+  app.post("/social/comments/:commentId/reports", async (request, reply) => {
+    const account = await requireAccount(deps, request);
+    const body = parseInput(createSocialReportSchema, request.body);
+    return reply
+      .status(201)
+      .send(
+        await reportContent(deps.db, account, { commentId: param(request, "commentId") }, body),
+      );
+  });
+  app.post("/social/users/:userId/reports", async (request, reply) => {
+    const account = await requireAccount(deps, request);
+    const body = parseInput(createSocialReportSchema, request.body);
+    return reply
+      .status(201)
+      .send(await reportContent(deps.db, account, { userId: param(request, "userId") }, body));
+  });
+  app.get("/platform/social", async (request) =>
+    moderationQueue(deps.db, await requireAccount(deps, request)),
+  );
+  app.post("/platform/social/reports/:id", async (request) =>
+    decideReport(
+      deps.db,
+      await requireAccount(deps, request),
+      param(request, "id"),
+      parseInput(moderateReportSchema, request.body),
+      meta(request),
+    ),
+  );
 
   app.get("/social/trending", async (request) => {
     const account = await optionalAccount(deps, request);

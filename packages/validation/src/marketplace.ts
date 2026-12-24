@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidCnpj, isValidCpf } from "./br-documents.js";
 import { patch } from "./patch.js";
 
 const uuid = z.string().uuid("O identificador não é válido.");
@@ -112,6 +113,17 @@ export const createMarketplaceServiceSchema = z.object({
   minPriceCents: cents.nullable().optional(),
   maxPriceCents: cents.nullable().optional(),
   estimatedDuration: z.string().trim().max(120).optional(),
+  kind: z.enum(["service", "product"]).default("service"),
+  city: z.string().trim().max(120).nullable().optional(),
+  state: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, "Use a sigla do estado.")
+    .nullable()
+    .optional(),
+  imageMediaId: uuid.nullable().optional(),
+  fileMediaId: uuid.nullable().optional(),
   active: z.boolean().default(true),
 });
 
@@ -220,6 +232,16 @@ export const checkoutMarketplaceCartSchema = z.object({
     error: "Aceite os termos para continuar.",
   }),
   clientId: optionalUuid,
+  couponCode: z.string().trim().toUpperCase().max(20).optional(),
+  /** CPF ou CNPJ de quem paga. Obrigatório quando a conta ainda não tem. */
+  payerDocument: z
+    .string()
+    .transform((value) => value.toUpperCase().replace(/[^0-9A-Z]/g, ""))
+    .refine(
+      (value) => value === "" || isValidCpf(value) || isValidCnpj(value),
+      "Confira o CPF ou CNPJ.",
+    )
+    .optional(),
   /** Chave de idempotência persistente (obrigatória para evitar cobranças duplicadas). */
   idempotencyKey: z
     .string()
@@ -271,6 +293,11 @@ export const marketplaceCatalogSearchSchema = marketplaceListQuerySchema
     minPriceCents: z.coerce.number().int().min(0).optional(),
     maxPriceCents: z.coerce.number().int().min(0).optional(),
     sort: z.enum(MARKETPLACE_CATALOG_SORTS).default("relevance"),
+    kind: z.enum(["service", "product"]).optional(),
+    state: z.string().trim().toUpperCase().length(2).optional(),
+    city: z.string().trim().max(120).optional(),
+    minRating: z.coerce.number().min(1).max(5).optional(),
+    favorites: z.enum(["1"]).optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .refine(

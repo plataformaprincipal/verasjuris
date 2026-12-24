@@ -1,4 +1,8 @@
-import { organizationCommercialGrants, type AppDatabase } from "@verasjuris/database";
+import {
+  lawyerProfiles,
+  organizationCommercialGrants,
+  type AppDatabase,
+} from "@verasjuris/database";
 import type { MemoryEmailProvider } from "@verasjuris/email";
 import { CSRF_HEADER, SESSION_COOKIE } from "@verasjuris/security";
 import type { FastifyInstance } from "fastify";
@@ -61,4 +65,11 @@ export async function allowSeats(db: AppDatabase, ...organizationIds: string[]):
       limitValue: 50,
     })),
   );
+}
+
+/** Aprovação que a administração faz depois de conferir a OAB. */
+export async function approveSellers(db: AppDatabase): Promise<void> {
+  await db
+    .update(lawyerProfiles)
+    .set({ oabVerificationStatus: "verified", marketplaceStatus: "active" });
 }

@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
+import { approveSellers } from "./test-helpers.js";
+import { writeSetting } from "./modules/platform-admin/settings.js";
 import { bootstrapEtapa6, createDocumentWithFile, type Etapa6Setup } from "./etapa6.fixtures.js";
 import { call, registerVerified } from "./test-helpers.js";
 
@@ -66,6 +68,7 @@ describe("Etapa 17 — Marketplace jurídico API", () => {
   beforeAll(async () => {
     database = await started;
     await seedReferenceData(database.db);
+    await writeSetting(database.db, "commercial", { showLegalPrices: true }, null);
     storageRoot = await mkdtemp(path.join(tmpdir(), "vj-marketplace-"));
     app = await buildApp({
       db: database.db,
@@ -91,7 +94,10 @@ describe("Etapa 17 — Marketplace jurídico API", () => {
     );
 
     await upsertLawyerMarketplace(app, lawyerB, s.orgA);
+
+    await approveSellers(database.db);
     await upsertLawyerMarketplace(app, s.ownerA, s.orgA);
+    await approveSellers(database.db);
 
     const matter = await call(app, "GET", `${root()}/matters/${s.matterAId}`, undefined, s.ownerA);
     clientId = matter.json<{ matter: { clientId: string } }>().matter.clientId;
@@ -380,6 +386,7 @@ describe("Etapa 17 — Marketplace jurídico API", () => {
       s.ownerA,
     );
     await upsertLawyerMarketplace(app, lawyerC, s.orgA);
+    await approveSellers(database.db);
 
     const p2Attempt = await call(
       app,

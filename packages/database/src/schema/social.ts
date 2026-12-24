@@ -8,6 +8,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -15,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { MediaRef } from "./inbox.js";
 import { organizations, profiles, users } from "./identity.js";
 
 const timestamps = {
@@ -90,6 +92,11 @@ export const socialPosts = pgTable(
     legalCategory: text("legal_category"),
     hashtags: text("hashtags"),
     linkUrl: text("link_url"),
+    attachments: jsonb("attachments").$type<MediaRef[]>().notNull().default([]),
+    mentions: jsonb("mentions")
+      .$type<Array<{ userId: string; name: string }>>()
+      .notNull()
+      .default([]),
     likeCount: integer("like_count").notNull().default(0),
     commentCount: integer("comment_count").notNull().default(0),
     repostCount: integer("repost_count").notNull().default(0),

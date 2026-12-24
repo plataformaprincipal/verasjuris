@@ -191,6 +191,12 @@ import { registerStoreAdminRoutes, storeAdminDeps } from "./modules/store/admin-
 import { scheduledFinanceCheck } from "./modules/store/admin.js";
 import { lastAiDiagnostic, runAiDiagnostic } from "./modules/ai/diagnostic.js";
 import { registerPublicDemoRoutes } from "./modules/juris-one-public/demo.js";
+import { pruneStories } from "./modules/social/extras.js";
+import { mediaDeps, registerMediaRoutes } from "./modules/media/routes.js";
+import { registerInboxRoutes } from "./modules/inbox/routes.js";
+import { registerMarketplaceOrderRoutes } from "./modules/marketplace/order-routes.js";
+import { autoAcceptDeliveries } from "./modules/marketplace/orders.js";
+import { syncOpenEarnings } from "./modules/partner-money/service.js";
 import { registerAiAdminRoutes } from "./modules/ai/admin-routes.js";
 import { registerStoreRoutes } from "./modules/store/routes.js";
 import { registerCommerceRoutes } from "./modules/commerce/routes.js";
@@ -594,6 +600,9 @@ export async function buildApp(options: BuildAppOptions) {
         schedules: await runDueSchedules(app, assistantDeps(deps), {
           deadlineAt: Date.now() + 90_000,
         }),
+        stories: await pruneStories(mediaDeps(deps)),
+        accepted: await autoAcceptDeliveries(options.db),
+        earnings: await syncOpenEarnings(options.db),
         finance: await scheduledFinanceCheck(storeAdminDeps(deps)),
         ai: stale
           ? (
@@ -659,6 +668,9 @@ export async function buildApp(options: BuildAppOptions) {
       await registerStoreRoutes(v1, deps);
       await registerStoreAdminRoutes(v1, deps);
       await registerAiAdminRoutes(v1, deps);
+      await registerMediaRoutes(v1, deps);
+      await registerInboxRoutes(v1, deps);
+      await registerMarketplaceOrderRoutes(v1, deps);
       await registerPublicDemoRoutes(v1, deps, hubContext);
       await registerEmailRoutes(v1, deps);
       await registerControlRoutes(v1, deps);

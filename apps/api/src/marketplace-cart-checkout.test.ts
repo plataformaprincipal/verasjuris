@@ -26,6 +26,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
+import { approveSellers } from "./test-helpers.js";
+import { writeSetting } from "./modules/platform-admin/settings.js";
 import { bootstrapEtapa6, type Etapa6Setup } from "./etapa6.fixtures.js";
 import { call, registerVerified } from "./test-helpers.js";
 
@@ -208,6 +210,7 @@ describe("Marketplace cart checkout — idempotência e falha parcial", () => {
   beforeAll(async () => {
     database = await started;
     await seedReferenceData(database.db);
+    await writeSetting(database.db, "commercial", { showLegalPrices: true }, null);
     storageRoot = await mkdtemp(path.join(tmpdir(), "vj-cart-checkout-"));
     app = await buildApp({
       db: database.db,
@@ -233,6 +236,7 @@ describe("Marketplace cart checkout — idempotência e falha parcial", () => {
       s.ownerA,
     );
     await upsertLawyerMarketplace(app, lawyerB, s.orgA);
+    await approveSellers(database.db);
 
     const cats = await call(app, "GET", `${root()}/marketplace/categories`, undefined, s.memberA);
     categoryId = cats.json<{ items: Array<{ id: string }> }>().items[0]!.id;

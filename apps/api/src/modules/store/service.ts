@@ -624,18 +624,23 @@ export async function withdrawOrder(
 }
 
 /** Devolve pelo Asaas. Total encerra o acesso; parcial mantém. */
-export async function refundOrder(
+/** Devolve no Asaas o dinheiro de uma cobrança paga, inteiro ou em parte. */
+export async function refundIntent(
   deps: StoreDeps,
-  order: typeof commerceOrders.$inferSelect,
-  input: { amountCents?: number; reason: string; actorUserId: string },
-  meta: RequestMeta,
-): Promise<void> {
+  input: {
+    paymentIntentId: string | null;
+    organizationId: string;
+    amountCents?: number;
+    reason: string;
+    actorUserId: string;
+  },
+): Promise<{ amountCents: number; whole: boolean }> {
   const { db, asaas } = deps;
   if (!asaas) throw new AppError("CONFLICT", "O Asaas não está ligado. Nada foi devolvido.");
-  const payment = order.paymentIntentId
+  const payment = input.paymentIntentId
     ? await db.query.payments.findFirst({
         where: and(
-          eq(payments.paymentIntentId, order.paymentIntentId),
+          eq(payments.paymentIntentId, input.paymentIntentId),
           inArray(payments.status, ["confirmed", "partially_refunded"]),
         ),
       })
@@ -661,7 +666,7 @@ export async function refundOrder(
       .insert(refunds)
       .values({
         paymentId: payment.id,
-        organizationId: order.organizationId,
+        organizationId: input.organizationId,
         amountCents,
         currency: "BRL",
         refundType: amountCents === payment.amountCents ? "full" : "partial",
@@ -693,6 +698,21 @@ export async function refundOrder(
       .where(eq(refunds.id, refund.id));
     throw error;
   }
+  return { amountCents: refund.amountCents, whole: refund.whole };
+}
+
+export async function refundOrder(
+  deps: StoreDeps,
+  order: typeof commerceOrders.$inferSelect,
+  input: { amountCents?: number; reason: string; actorUserId: string },
+  meta: RequestMeta,
+): Promise<void> {
+  const { db, asaas } = deps;
+  const refund = await refundIntent(deps, {
+    ...input,
+    paymentIntentId: order.paymentIntentId,
+    organizationId: order.organizationId,
+  });
   await recordAudit(db, {
     actorUserId: input.actorUserId,
     organizationId: order.organizationId,
@@ -710,7 +730,7 @@ export async function refundOrder(
         where: eq(commerceSubscriptions.id, order.subscriptionId),
       });
       if (subscription?.externalSubscriptionId) {
-        await asaas.cancelSubscription(subscription.externalSubscriptionId);
+        await asaas?.cancelSubscription(subscription.externalSubscriptionId);
       }
     }
     await revokeOrder(db, order.id, "refunded");

@@ -50,6 +50,19 @@ export const commercialSettingsSchema = z.object({
     .default(
       "Você pode desistir em até 7 dias corridos da primeira compra e receber todo o valor de volta. Depois disso, o plano pode ser cancelado a qualquer momento: não há nova cobrança e o acesso continua até o fim do período já pago. Créditos avulsos valem por 12 meses e são devolvidos se ainda não tiverem sido usados.",
     ),
+  /** Comissão sobre a venda do parceiro. Nasce desligada: depende de validação jurídica. */
+  partnerCommissionEnabled: z.boolean().default(false),
+  partnerCommissionBps: z.number().int().min(0).max(5_000).default(0),
+  /** Preço de serviço de advocacia na vitrine. Desligado por causa do Provimento OAB 205/2021. */
+  showLegalPrices: z.boolean().default(false),
+  marketplacePolicy: z
+    .string()
+    .trim()
+    .min(20)
+    .max(6_000)
+    .default(
+      "O serviço é prestado pelo profissional contratado, não pelo VerasJuris. O pagamento é recebido pela plataforma e repassado ao profissional depois da entrega. Antes do início do serviço, você pode cancelar e receber todo o valor de volta. Depois do início, o valor é devolvido conforme o que ainda não foi feito. Se houver desacordo, abra uma disputa em até 30 dias: o repasse fica parado até a decisão. Se o cliente não responder em 7 dias depois da entrega, ela é considerada aceita. Compras pela internet podem ser canceladas em até 7 dias, salvo serviço já concluído a seu pedido.",
+    ),
   /** Taxas do Asaas, só para estimar a margem. A taxa real vem em cada pagamento. */
   pixFeeCents: cents.default(199),
   cardFeeBps: z.number().int().min(0).max(5_000).default(299),

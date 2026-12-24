@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { MediaRef } from "./inbox.js";
 import { conversationThreads } from "./client-portal.js";
 import { contracts } from "./contracts.js";
 import { crmClients } from "./crm.js";
@@ -121,6 +122,8 @@ export const marketplaceServiceCategories = pgTable(
     }),
     sortOrder: integer("sort_order").notNull().default(0),
     active: boolean("active").notNull().default(true),
+    /** Serviço de advocacia: sem cupom e sem preço na vitrine (Provimento OAB 205/2021). */
+    regulated: boolean("regulated").notNull().default(true),
     isSystem: boolean("is_system").notNull().default(false),
     ...timestamps,
   },
@@ -149,6 +152,14 @@ export const professionalServices = pgTable(
     minPriceCents: bigint("min_price_cents", { mode: "number" }),
     maxPriceCents: bigint("max_price_cents", { mode: "number" }),
     estimatedDuration: text("estimated_duration"),
+    /** service | product (arquivo digital liberado após o pagamento). */
+    kind: text("kind").notNull().default("service"),
+    city: text("city"),
+    state: text("state"),
+    imageMediaId: uuid("image_media_id"),
+    fileMediaId: uuid("file_media_id"),
+    /** Preenchido quando a administração tira o anúncio do ar. */
+    hiddenReason: text("hidden_reason"),
     active: boolean("active").notNull().default(true),
     ...timestamps,
   },
@@ -187,6 +198,9 @@ export const marketplaceRequests = pgTable(
     deadlineAt: timestamp("deadline_at", { withTimezone: true, mode: "date" }),
     status: marketplaceRequestStatusEnum("status").notNull().default("draft"),
     acceptedProposalId: uuid("accepted_proposal_id"),
+    /** Pedido de orçamento feito a um profissional; vazio vai para todos. */
+    targetProfessionalId: uuid("target_professional_id"),
+    serviceId: uuid("service_id"),
     ...timestamps,
   },
   (table) => [
@@ -333,6 +347,7 @@ export const marketplaceDeliveries = pgTable(
       .references(() => users.id, { onDelete: "restrict" }),
     description: text("description").notNull(),
     documentId: uuid("document_id").references(() => documents.id, { onDelete: "set null" }),
+    attachments: jsonb("attachments").$type<MediaRef[]>().notNull().default([]),
     status: marketplaceDeliveryStatusEnum("status").notNull().default("submitted"),
     deliveredAt: timestamp("delivered_at", { withTimezone: true, mode: "date" })
       .notNull()
