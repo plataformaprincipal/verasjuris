@@ -119,7 +119,7 @@ export const aiSettingsSchema = z.object({
     .object({
       economy: z.string().trim().min(2).max(80).default("gpt-4o-mini"),
       advanced: z.string().trim().min(2).max(80).default("gpt-4o"),
-      image: z.string().trim().min(2).max(80).default("gpt-image-1"),
+      image: z.string().trim().min(2).max(80).default("gpt-image-2.5-flare"),
       transcription: z.string().trim().min(2).max(80).default("gpt-4o-mini-transcribe"),
     })
     .prefault({}),
