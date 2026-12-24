@@ -3,15 +3,5 @@
   "framework": null,
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
   "buildCommand": "cd ../.. && pnpm --filter @verasjuris/worker build",
-  "regions": ["gru1"],
-  "crons": [
-    {
-      "path": "/cron/court-communications",
-      "schedule": "15 9,16 * * *"
-    },
-    {
-      "path": "/cron/inpi-rpi",
-      "schedule": "30 15 * * 2,3"
-    }
-  ]
+  "regions": ["gru1"]
 }

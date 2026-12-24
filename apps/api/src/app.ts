@@ -190,6 +190,7 @@ import { registerFinanceRoutes } from "./modules/finance/routes.js";
 import { registerCommerceRoutes } from "./modules/commerce/routes.js";
 import { registerEmailRoutes } from "./modules/email/routes.js";
 import { registerTaskRoutes } from "./modules/tasks/routes.js";
+import { registerCronRoutes } from "./cron-routes.js";
 import { todayInBrazil } from "./modules/court-communications/capture.js";
 import { registerAdminProcedureRoutes } from "./modules/admin-procedures/routes.js";
 import { registerInpiRoutes } from "./modules/inpi/routes.js";
@@ -326,6 +327,8 @@ export type BuildAppOptions = {
   djenProvider?: DjenProvider;
   /** Datajud (movimentações). Ausente = NOT_CONFIGURED. */
   datajudProvider?: DatajudProvider | null;
+  /** Segredo das rotinas agendadas. Ausente = rotinas recusadas. */
+  cronSecret?: string;
   /** RPI do INPI. Padrão: provedor público real. */
   inpiProvider?: InpiRpiProvider;
   keyManagementProvider?: KeyManagementProvider;
@@ -543,6 +546,33 @@ export async function buildApp(options: BuildAppOptions) {
   });
   registerHttpGuards(app, { webOrigin: options.webOrigin });
   registerHealthRoutes(app, options.db);
+  const djen = options.djenProvider ?? new DjenProvider();
+  const hubOptions: HubOptions = {
+    nativeProbes: {
+      djen: () => djen.probe(todayInBrazil()),
+      inpi: () => inpiProvider.probe(),
+      datajud: async () => {
+        const provider = await datajud();
+        if (!provider) throw new Error("Falta a chave pública do CNJ: cole em Gerenciar.");
+        return provider.probe();
+      },
+    },
+    ...options.integrationHub,
+  };
+  const hubContext = createHubContext(deps, hubOptions);
+  // A chave colada no Admin vale mais que a do ambiente: o CNJ troca a chave sem aviso.
+  const datajud = async () => {
+    const apiKey = await nativePlatformToken(hubContext, "datajud");
+    return apiKey ? new DatajudProvider({ apiKey }) : (options.datajudProvider ?? null);
+  };
+  const inpiProvider = options.inpiProvider ?? new InpiRpiProvider();
+  registerCronRoutes(app, {
+    db: options.db,
+    secret: options.cronSecret,
+    djen,
+    inpi: inpiProvider,
+    hub: hubContext,
+  });
   await app.register(
     async (v1) => {
       await registerAuthRoutes(v1, deps);
@@ -594,26 +624,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerAnalyticsRoutes(v1, deps);
       await registerWorkflowRoutes(v1, deps);
       await registerIntegrationRoutes(v1, deps);
-      const djen = options.djenProvider ?? new DjenProvider();
-      const hubContext = createHubContext(deps, options.integrationHub);
-      // A chave colada no Admin vale mais que a do ambiente: o CNJ troca a chave sem aviso.
-      const datajud = async () => {
-        const apiKey = await nativePlatformToken(hubContext, "datajud");
-        return apiKey ? new DatajudProvider({ apiKey }) : (options.datajudProvider ?? null);
-      };
-      const inpiProvider = options.inpiProvider ?? new InpiRpiProvider();
-      await registerIntegrationHubRoutes(v1, deps, {
-        nativeProbes: {
-          djen: () => djen.probe(todayInBrazil()),
-          inpi: () => inpiProvider.probe(),
-          datajud: async () => {
-            const provider = await datajud();
-            if (!provider) throw new Error("Falta a chave pública do CNJ: cole em Gerenciar.");
-            return provider.probe();
-          },
-        },
-        ...options.integrationHub,
-      });
+      await registerIntegrationHubRoutes(v1, deps, hubOptions);
       await registerCourtCommunicationRoutes(v1, deps, {
         djen,
         datajud,

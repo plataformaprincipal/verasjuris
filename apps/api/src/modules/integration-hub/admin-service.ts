@@ -27,6 +27,9 @@ import type { z } from "zod";
 import type { RequestMeta } from "../auth/service.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
 import {
+  actorId,
+  requireHubManager,
+  type HubActor,
   baselineStatus,
   checkCredentials,
   ensureHubCatalog,
@@ -77,14 +80,14 @@ async function present(ctx: HubContext, row: HubConnector) {
 
 async function audit(
   ctx: HubContext,
-  account: SessionAccount,
+  account: HubActor,
   meta: RequestMeta,
   action: string,
   row: HubConnector,
   after: Record<string, unknown>,
 ) {
   await recordAudit(ctx.db, {
-    actorUserId: account.user.id,
+    actorUserId: actorId(account),
     organizationId: row.ownerOrganizationId,
     action: `integration_hub.${action}`,
     resourceType: "hub_connector",
@@ -320,12 +323,12 @@ async function attestOperations(
 
 export async function transitionConnector(
   ctx: HubContext,
-  account: SessionAccount,
+  account: HubActor,
   key: string,
   input: z.output<typeof integrationTransitionSchema>,
   meta: RequestMeta,
 ) {
-  manage(account);
+  requireHubManager(account);
   const current = await loadConnector(ctx.db, key);
   const patch: Partial<typeof hubConnectors.$inferInsert> = { statusNotes: input.notes };
   switch (input.action) {
@@ -356,7 +359,7 @@ export async function transitionConnector(
       }
       patch.status = "homologated";
       patch.homologatedAt = new Date();
-      patch.homologatedByUserId = account.user.id;
+      patch.homologatedByUserId = actorId(account);
       break;
     }
     case "activate":

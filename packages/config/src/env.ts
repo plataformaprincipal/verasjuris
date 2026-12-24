@@ -67,6 +67,8 @@ export const apiEnvSchema = z.object({
   DATAJUD_API_KEY: optionalSecret,
   /** Base da API do DJEN; padrão https://comunicaapi.pje.jus.br/api/v1. */
   DJEN_BASE_URL: optionalString,
+  /** Segredo das rotinas agendadas da Vercel (Authorization: Bearer). */
+  CRON_SECRET: optionalSecret,
   /** PSP: not_configured (padrão) | asaas. */
   PAYMENT_PROVIDER: z.enum(["not_configured", "asaas"]).default("not_configured"),
   /** Assinaturas externas; se omitido e PAYMENT_PROVIDER=asaas, espelha asaas na factory. */

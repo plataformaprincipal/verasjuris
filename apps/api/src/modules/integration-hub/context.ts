@@ -7,6 +7,7 @@ import {
   type HubTransport,
 } from "@verasjuris/ai";
 import { hubConnections, hubConnectors, type AppDatabase } from "@verasjuris/database";
+import type { SessionAccount } from "@verasjuris/auth";
 import { createSecretReferenceCodec, type SecretReferenceCodec } from "@verasjuris/security";
 import {
   AppError,
@@ -15,8 +16,16 @@ import {
 } from "@verasjuris/types";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type { ApiDeps } from "../auth/routes.js";
+import { requirePlatformPermission } from "../platform-admin/authorize.js";
 
 export type HubConnector = typeof hubConnectors.$inferSelect;
+
+/** Pessoa logada ou a rotina diária do próprio sistema. */
+export type HubActor = SessionAccount | "system";
+export const actorId = (actor: HubActor) => (actor === "system" ? null : actor.user.id);
+export function requireHubManager(actor: HubActor): void {
+  if (actor !== "system") requirePlatformPermission(actor, "platform.integrations.manage");
+}
 
 export type HubContext = {
   db: AppDatabase;

@@ -4,6 +4,15 @@ import { schema } from "./schema/index.js";
 
 export type AppDatabase = PostgresJsDatabase<typeof schema>;
 
+/**
+ * O pooler da Supabase na porta 5432 segura uma conexão por cliente (sessão, limite de 15
+ * no projeto inteiro) e derruba a API quando mais de uma função está no ar. Em execução
+ * usamos o modo de transação (6543), que divide as conexões. Migrations seguem em sessão.
+ */
+export function runtimeDatabaseUrl(connectionString: string): string {
+  return connectionString.replace(/(@[^/?#]+\.pooler\.supabase\.com):5432(?=[/?#]|$)/i, "$1:6543");
+}
+
 export function createDatabase(
   connectionString: string,
   max = 10,
@@ -11,7 +20,13 @@ export function createDatabase(
   db: AppDatabase;
   close: () => Promise<void>;
 } {
-  const client = postgres(connectionString, { max, connect_timeout: 10 });
+  const client = postgres(connectionString, {
+    max,
+    connect_timeout: 10,
+    idle_timeout: 20,
+    // No modo de transação cada consulta pode cair em outra conexão.
+    prepare: !/:6543(?=[/?#]|$)/.test(connectionString),
+  });
   const db = drizzle(client, { schema });
   return {
     db,
