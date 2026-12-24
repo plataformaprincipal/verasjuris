@@ -422,6 +422,7 @@ export async function getCase(ctx: HubContext, account: SessionAccount, id: stri
       deadlines: deadlines.map((entry) => ({
         id: entry.id,
         label: entry.label,
+        actor: entry.actor,
         dueOn: entry.dueOn,
         doneAt: entry.doneAt?.toISOString() ?? null,
       })),

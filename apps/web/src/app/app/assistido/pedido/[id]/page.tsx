@@ -528,10 +528,8 @@ function Deadlines({
               <div>
                 <strong>{item.label}</strong>
                 <p className="vj-hint">{item.basis}</p>
-                <span
-                  className={`vj-state vj-state-${item.doneAt ? "success" : dueTone(item.dueOn)}`}
-                >
-                  {item.doneAt ? "Concluído" : dueText(item.dueOn)}
+                <span className={`vj-state vj-state-${item.doneAt ? "success" : dueTone(item)}`}>
+                  {item.doneAt ? "Concluído" : dueText(item)}
                 </span>
               </div>
               {locked || item.doneAt ? null : (

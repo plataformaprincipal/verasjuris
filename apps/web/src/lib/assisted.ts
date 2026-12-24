@@ -105,7 +105,7 @@ export type PartnerCase = {
   protocolDate: string | null;
   answers: Record<string, string> | null;
   documents: Array<{ id: string; title: string }>;
-  deadlines: Array<{ id: string; label: string; dueOn: string; doneAt: string | null }>;
+  deadlines: Array<Due & { id: string; label: string; doneAt: string | null }>;
 };
 
 export type PartnerProgram = {
@@ -205,11 +205,23 @@ export function daysUntil(iso: string): number {
   return Math.round((Date.parse(iso) - Date.parse(today)) / 86_400_000);
 }
 
-export function dueText(iso: string): string {
-  const left = daysUntil(iso);
-  if (left < 0) return `Venceu em ${formatDate(iso)}`;
+type Due = { dueOn: string; actor: "party" | "agency" };
+
+/** Prazo da pessoa vence; o do órgão é só uma previsão de resposta. */
+export function dueText({ dueOn, actor }: Due): string {
+  const left = daysUntil(dueOn);
+  if (actor === "agency") {
+    return left < 0
+      ? `Passou da previsão, ${formatDate(dueOn)}. Confira no site oficial`
+      : `Resposta prevista até ${formatDate(dueOn)}`;
+  }
+  if (left < 0) return `Venceu em ${formatDate(dueOn)}`;
   if (left === 0) return "Vence hoje";
-  return left === 1 ? "Vence amanhã" : `Vence em ${left} dias, ${formatDate(iso)}`;
+  return left === 1 ? "Vence amanhã" : `Vence em ${left} dias, ${formatDate(dueOn)}`;
 }
-export const dueTone = (iso: string) =>
-  daysUntil(iso) < 0 ? "error" : daysUntil(iso) <= 7 ? "warning" : "info";
+
+export function dueTone({ dueOn, actor }: Due): "error" | "warning" | "info" | "neutral" {
+  const left = daysUntil(dueOn);
+  if (actor === "agency") return left < 0 ? "warning" : "neutral";
+  return left < 0 ? "error" : left <= 7 ? "warning" : "info";
+}

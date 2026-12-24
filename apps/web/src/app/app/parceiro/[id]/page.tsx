@@ -128,9 +128,9 @@ export default function PartnerCasePage() {
               <li key={deadline.id}>
                 <span>{deadline.label}</span>
                 <span
-                  className={`vj-state vj-state-${deadline.doneAt ? "success" : dueTone(deadline.dueOn)}`}
+                  className={`vj-state vj-state-${deadline.doneAt ? "success" : dueTone(deadline)}`}
                 >
-                  {deadline.doneAt ? "Concluído" : dueText(deadline.dueOn)}
+                  {deadline.doneAt ? "Concluído" : dueText(deadline)}
                 </span>
               </li>
             ))}

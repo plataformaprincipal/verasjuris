@@ -121,8 +121,10 @@ function RequestList({ title, items }: { title: string; items: Item[] }) {
               <strong>{item.title}</strong>
               <span className="vj-hub-tile-foot">
                 {item.nextDueOn ? (
-                  <span className={`vj-state vj-state-${dueTone(item.nextDueOn)}`}>
-                    {dueText(item.nextDueOn)}
+                  <span
+                    className={`vj-state vj-state-${dueTone({ dueOn: item.nextDueOn, actor: "party" })}`}
+                  >
+                    {dueText({ dueOn: item.nextDueOn, actor: "party" })}
                   </span>
                 ) : (
                   <span className="vj-state vj-state-neutral">
