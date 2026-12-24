@@ -236,7 +236,8 @@ describe("assistente com ferramentas", () => {
         payload: `--xx\r\nContent-Disposition: form-data; name="file"; filename="p"\r\nContent-Type: application/octet-stream\r\n\r\n${text}\r\n--xx--\r\n`,
       });
     expect((await part(0, "x", stranger)).statusCode).toBeGreaterThanOrEqual(403);
-    expect((await part(0, content.slice(0, half))).statusCode).toBe(201);
+    const sentPart = await part(0, content.slice(0, half));
+    expect(sentPart.statusCode, sentPart.body).toBe(201);
     expect((await part(1, content.slice(half))).statusCode).toBe(201);
     const document = await call(
       app,

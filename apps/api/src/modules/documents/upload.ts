@@ -22,8 +22,9 @@ export type UploadedFilePayload = {
 
 /** A hospedagem recusa corpo acima de 4,5 MB, então arquivos maiores chegam em partes. */
 export const UPLOAD_PART_BYTES = 4 * 1024 * 1024;
+// O armazenamento só aceita segmentos UUID, então o número da parte vai no fim de um.
 const partKey = (organizationId: string, userId: string, uploadId: string, index: number) =>
-  `envios/${organizationId}/${userId}/${uploadId}/${index}`;
+  `${organizationId}/${userId}/${uploadId}/00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
 
 export async function saveUploadPart(
   storage: StorageProvider,
