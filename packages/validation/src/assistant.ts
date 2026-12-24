@@ -20,6 +20,11 @@ export const sendAssistantMessageSchema = z.object({
   conversationId: uuid.optional(),
   projectId: uuid.optional(),
   content: z.string().trim().min(1).max(30_000),
+  /** Especialista contratado, usado ao abrir a conversa. */
+  specialist: z
+    .string()
+    .regex(/^AI_[A-Z_]{2,40}$/)
+    .optional(),
   documentIds: z.array(uuid).max(5, "Envie até 5 arquivos por mensagem.").default([]),
   advanced: z.boolean().default(false),
   webSearch: z.boolean().default(false),

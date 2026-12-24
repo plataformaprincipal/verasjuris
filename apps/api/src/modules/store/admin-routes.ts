@@ -3,6 +3,7 @@ import {
   adminRefundSchema,
   commercialSettingsSchema,
   parseInput,
+  sendProposalSchema,
   uuidSchema,
 } from "@verasjuris/validation";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -23,6 +24,7 @@ import {
   setSales,
   type StoreAdminDeps,
 } from "./admin.js";
+import { adminProposals, answerProposal } from "./proposals.js";
 import { storeDeps } from "./routes.js";
 
 export const storeAdminDeps = (deps: ApiDeps): StoreAdminDeps => ({
@@ -81,6 +83,25 @@ export async function registerStoreAdminRoutes(app: FastifyInstance, deps: ApiDe
       await who(request),
       parseInput(skuParam, param(request, "sku")),
       parseInput(adminProductSchema, request.body),
+      meta(request),
+    ),
+  );
+  app.get(`${root}/proposals`, async (request) => adminProposals(deps.db, await who(request)));
+  app.post(`${root}/proposals/:id/send`, async (request) =>
+    answerProposal(
+      store(),
+      await who(request),
+      parseInput(uuidSchema, param(request, "id")),
+      parseInput(sendProposalSchema, request.body),
+      meta(request),
+    ),
+  );
+  app.post(`${root}/proposals/:id/decline`, async (request) =>
+    answerProposal(
+      store(),
+      await who(request),
+      parseInput(uuidSchema, param(request, "id")),
+      null,
       meta(request),
     ),
   );

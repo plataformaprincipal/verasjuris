@@ -212,7 +212,10 @@ export function Catalog({
                 // biome-ignore lint/performance/noImgElement: foto enviada pelo profissional.
                 <img src={mediaUrl(item.imageMediaId)} alt="" loading="lazy" />
               ) : null}
-              <span className="vj-meta">{item.category.name}</span>
+              <span className="vj-meta">
+                {item.category.name}
+                {item.sponsored ? <Badge tone="neutral">Patrocinado</Badge> : null}
+              </span>
               <strong>{item.title}</strong>
               <span>{item.professional.professionalName ?? "Profissional"}</span>
               <span className="vj-offer-facts">

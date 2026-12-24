@@ -6,6 +6,7 @@ import {
   crmClients,
   hubConnectors,
   notifications,
+  organizationCommercialGrants,
   platformStaff,
   seedReferenceData,
   sessions,
@@ -268,6 +269,87 @@ describe("assistente com ferramentas", () => {
     expect(file.body).toBe(content);
     // As partes são apagadas ao juntar.
     expect((await join()).statusCode).toBe(400);
+  });
+
+  it("especialista só com assinatura; usa método e ferramentas próprias", async () => {
+    const refused = await ask({ content: "Faça um simulado", specialist: "AI_ESTUDOS" });
+    expect(refused.statusCode).toBeGreaterThanOrEqual(400);
+    expect(refused.body).toContain("não está ativo");
+    await database.db.insert(organizationCommercialGrants).values({
+      organizationId: org,
+      skuCode: "AI_ESTUDOS",
+      featureKey: "module.AI_ESTUDOS",
+      limitType: "boolean",
+      limitValue: 1,
+      status: "active",
+      active: true,
+    });
+    const quiz = {
+      titulo: "Civil",
+      questoes: [
+        {
+          enunciado: "A capacidade plena começa aos:",
+          alternativas: ["16 anos", "18 anos"],
+          correta: 1,
+          explicacao: "Código Civil, art. 5º.",
+        },
+      ],
+    };
+    script = [[use("mostrar_simulado", quiz)], [say("Responda na tela.")]];
+    const reply = await ask({ content: "Faça um simulado", specialist: "AI_ESTUDOS" });
+    expect(reply.statusCode, reply.body).toBe(201);
+    const { message, conversationId } = reply.json<Json>();
+    expect(message.quizzes).toEqual([quiz]);
+    expect(sent.at(-1)!.instructions).toContain("Veras Estudos");
+    const names = sent.at(-1)!.tools.map((item: Json) => item.name);
+    expect(names).toContain("mostrar_simulado");
+    expect(names).not.toContain("estatistica_processos");
+    const overview = (await call(app, "GET", path(), undefined, owner)).json<Json>();
+    expect(overview.modules).toEqual(["AI_ESTUDOS"]);
+    expect(overview.conversations.find((i: Json) => i.id === conversationId).specialist).toBe(
+      "AI_ESTUDOS",
+    );
+    // Conversa comum não ganha a ferramenta, nem se a IA tentar.
+    script = [[use("mostrar_simulado", quiz)], [say("Não consigo.")]];
+    const plain = (await ask({ content: "Simulado" })).json<Json>();
+    expect(plain.message.quizzes).toEqual([]);
+    // Assinatura vencida: a conversa continua, sem o especialista.
+    await database.db.update(organizationCommercialGrants).set({ active: false });
+    expect((await ask({ content: "Continue", conversationId })).statusCode).toBe(201);
+    expect(sent.at(-1)!.instructions).not.toContain("Veras Estudos");
+  });
+
+  it("ferramentas dos especialistas leem o escritório de verdade", async () => {
+    await database.db.insert(organizationCommercialGrants).values(
+      (
+        [
+          ["module.AI_AGENT", "boolean", 1],
+          ["ai.credits_monthly", "credit", 1_250],
+        ] as const
+      ).map(([featureKey, limitType, limitValue]) => ({
+        organizationId: org,
+        skuCode: "AI_AGENT",
+        featureKey,
+        limitType,
+        limitValue,
+        status: "active",
+        active: true,
+      })),
+    );
+    const reads: Array<[string, Json, string]> = [
+      ["listar_intimacoes", {}, "items"],
+      ["listar_contratos", {}, "items"],
+      ["listar_funil", {}, "items"],
+      ["calcular", { conta: "10 * 3" }, "30"],
+      ["calcular_prazo", { disponibilizadoEm: "2026-11-09", dias: 5 }, "vencimento"],
+      ["painel_escritorio", { area: "legal", inicio: "2026-01-01", fim: "2026-12-31" }, "legal"],
+      ["consultar_andamentos", { numero: "0000001-02.2026.8.15.0001" }, "fora do ar"],
+    ];
+    for (const [tool, args, expected] of reads) {
+      script = [[use(tool, args)], [say("Pronto.")]];
+      expect((await ask({ content: "Veja", specialist: "AI_AGENT" })).statusCode).toBe(201);
+      expect(sent.at(-1)!.input.at(-1).output, tool).toContain(expected);
+    }
   });
 
   it("falha do fornecedor devolve o crédito", async () => {

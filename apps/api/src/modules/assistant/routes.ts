@@ -36,6 +36,7 @@ import type { AsUser } from "./tools.js";
 export const assistantDeps = (deps: ApiDeps): AssistantDeps => ({
   db: deps.db,
   studio: deps.studio ?? null,
+  ...(deps.datajud ? { datajud: deps.datajud } : {}),
   documents: {
     storage: deps.storage!,
     malwareScanner: deps.malwareScanner!,

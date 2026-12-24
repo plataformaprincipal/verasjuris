@@ -27,6 +27,8 @@ function NavLinks({ pathname }: { pathname: string }) {
           </a>
         );
       })}
+      <a href="/app/juris-one">Juris One</a>
+      <a href="/app/assinatura">Plano e créditos</a>
     </nav>
   );
 }

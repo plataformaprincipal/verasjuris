@@ -7,6 +7,7 @@ import type { AssistantCadence } from "@verasjuris/validation";
 import { and, asc, eq, lte } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { asUser } from "./routes.js";
+import { ownedModules } from "./specialists.js";
 import { nextRun, sendMessage, type AssistantDeps } from "./service.js";
 
 export async function runDueSchedules(
@@ -54,6 +55,7 @@ export async function runDueSchedules(
     try {
       const account = await findSession(db, token);
       if (!account) throw new AppError("AUTHENTICATION_ERROR", "Conta sem acesso.");
+      const agent = (await ownedModules(db, schedule.organizationId)).includes("AI_AGENT");
       const reply = await sendMessage(
         deps,
         {
@@ -65,6 +67,7 @@ export async function runDueSchedules(
         {
           content: `Rotina "${schedule.title}": ${schedule.prompt}`,
           documentIds: [],
+          ...(agent ? { specialist: "AI_AGENT" } : {}),
           advanced: false,
           webSearch: true,
           locale: "pt-BR",

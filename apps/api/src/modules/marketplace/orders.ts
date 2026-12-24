@@ -139,8 +139,41 @@ export async function requestQuote(
       resourceType: "marketplace_opportunity",
       resourceId: row!.id,
     });
-  }
+  } else await alertPros(db, row!);
   return myQuotes(db, account);
+}
+
+/** Aviso na hora de pedido aberto, para quem assina o Marketplace Profissional e atua na área. */
+async function alertPros(db: AppDatabase, request: Request) {
+  const sellers = await db
+    .selectDistinct({ userId: professionalServices.professionalProfileId })
+    .from(professionalServices)
+    .innerJoin(
+      lawyerProfiles,
+      eq(lawyerProfiles.userId, professionalServices.professionalProfileId),
+    )
+    .where(
+      and(
+        eq(professionalServices.categoryId, request.categoryId),
+        eq(professionalServices.active, true),
+        eq(lawyerProfiles.marketplaceStatus, "active"),
+        ne(professionalServices.professionalProfileId, request.requesterUserId),
+        sql`exists (select 1 from organization_members m
+          join organization_commercial_grants g on g.organization_id = m.organization_id
+          where m.user_id = ${professionalServices.professionalProfileId} and m.status = 'active'
+            and g.feature_key = 'marketplace.pro' and g.status = 'active' and g.active
+            and (g.expires_at is null or g.expires_at > now()))`,
+      ),
+    )
+    .limit(200);
+  for (const seller of sellers) {
+    await notifyUser(db, seller.userId, {
+      title: "Pedido novo na sua área",
+      message: request.title,
+      resourceType: "marketplace_opportunity",
+      resourceId: request.id,
+    });
+  }
 }
 
 const requestView = (row: Request) => ({

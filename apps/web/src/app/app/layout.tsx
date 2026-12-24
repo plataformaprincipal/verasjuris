@@ -39,6 +39,12 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
           "ia",
           has && can("ai.use", "ai.usage.read", "ai.jobs.read", "legal_analysis.read"),
         ],
+        [
+          "/app/especialistas",
+          "Especialistas",
+          "ia",
+          has && can("ai.use", "ai.usage.read", "ai.jobs.read", "legal_analysis.read"),
+        ],
         ["/app/mensagens", "Mensagens", "comunicacao", true],
         ["/app/avisos", "Avisos", "avisos", true],
         ["/app/marketplace", "Marketplace", "marketplace", true],

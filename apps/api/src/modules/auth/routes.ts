@@ -3,6 +3,7 @@ import type {
   AsaasCommerce,
   OpenAIStudio,
   AuctionBidProvider,
+  DatajudProvider,
   AuctionProvider,
   CitationEngine,
   CNISProvider,
@@ -121,6 +122,8 @@ export type ApiDeps = {
   documentMaxUploadBytes?: number;
   notifications?: NotificationProvider;
   holidays?: HolidayCalendarProvider;
+  /** Consulta processual do CNJ, com a chave atual do Admin. */
+  datajud?: () => Promise<DatajudProvider | null>;
   /** Toda IA passa pelo gateway; ausente = NOT_CONFIGURED. */
   aiGateway?: AIGateway;
   /** OCR é opcional; ausente = NOT_CONFIGURED (nunca simulado). */

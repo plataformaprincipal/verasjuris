@@ -1,4 +1,5 @@
 import type {
+  DatajudProvider,
   OpenAIStudio,
   StudioCall,
   StudioContent,
@@ -46,21 +47,26 @@ import { EntitlementService } from "../finance/entitlement-service.js";
 import { buildFile, extractText, FILE_MIME, type FileSpec } from "./files.js";
 import {
   SCREENS,
-  STUDIO_TOOLS,
+  SPECIALIST_TOOLS,
+  studioTools,
   TOOLS,
   chartArgs,
   fileArgs,
   imageArgs,
   memoryArgs,
+  quizArgs,
   readDocumentArgs,
   screenArgs,
   type AsUser,
+  type SpecialistTool,
 } from "./tools.js";
+import { ownedModules, requireSpecialist } from "./specialists.js";
 
 export type AssistantDeps = {
   db: AppDatabase;
   studio: OpenAIStudio | null;
   documents: DocumentModuleDeps;
+  datajud?: () => Promise<DatajudProvider | null>;
 };
 export type AssistantCaller = {
   account: SessionAccount;
@@ -70,6 +76,8 @@ export type AssistantCaller = {
 };
 
 const MAX_ROUNDS = 6;
+const AGENT_ROUNDS = 12;
+const SCHEDULES = { base: 10, agent: 30 };
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const MAX_TEXT = 120_000;
 const FEATURE = "assistant.chat";
@@ -78,6 +86,7 @@ const IMAGE_FEATURE = "assistant.image";
 type Extras = {
   files: Array<{ documentId: string; name: string; format: string }>;
   charts: z.output<typeof chartArgs>[];
+  quizzes: z.output<typeof quizArgs>[];
   links: Array<{ href: string; label: string }>;
   actionIds: string[];
   sources: StudioSource[];
@@ -103,6 +112,7 @@ function instructions(input: {
   project: string | null;
   permissions: readonly string[];
   webSearch: boolean;
+  specialist: { name: string; method: string } | null;
 }): string {
   const now = new Date().toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
@@ -122,6 +132,11 @@ function instructions(input: {
     "Protocolar, assinar, pagar, transferir e excluir são atos da pessoa: use abrir_tela.",
     "Ao gerar peça ou contrato, escreva o texto completo com criar_arquivo e marque com [colchetes] o que falta informar. Avise em uma frase que um advogado precisa revisar antes de usar.",
     "Para quem não é advogado, explique os caminhos e diga quando procurar um advogado. Em perigo imediato, indique 190 ou 180.",
+    ...(input.specialist
+      ? [
+          `ESPECIALISTA: nesta conversa você atua como ${input.specialist.name}. ${input.specialist.method}`,
+        ]
+      : []),
     ...(input.project ? [`INSTRUÇÕES DO PROJETO, dadas pela pessoa: ${input.project}`] : []),
     ...(input.memory ? [`O QUE A PESSOA PEDIU PARA LEMBRAR: ${input.memory}`] : []),
   ].join("\n\n");
@@ -244,13 +259,28 @@ async function runEngineTool(
   key: string,
   conversationId: string,
   extras: Extras,
+  extraTools: SpecialistTool[],
 ): Promise<{ output: unknown; attach?: StudioContent[] }> {
   const { db } = deps;
-  const spec = TOOLS[call.name];
+  const own = extraTools.includes(call.name as SpecialistTool);
+  if (own && call.name === "mostrar_simulado") {
+    const args = quizArgs.parse(call.arguments);
+    if (args.questoes.some((item) => item.correta >= item.alternativas.length)) {
+      return { output: "Em cada questão, 'correta' precisa apontar uma alternativa existente." };
+    }
+    extras.quizzes.push(args);
+    return { output: "Simulado mostrado. A pessoa responde na tela." };
+  }
+  const spec =
+    TOOLS[call.name] ??
+    (own ? SPECIALIST_TOOLS[call.name as keyof typeof SPECIALIST_TOOLS] : undefined);
   if (spec) {
     const args = spec.schema.parse(call.arguments) as never;
     const org = `/v1/organizations/${who.organizationId}`;
-    if (spec.kind === "read") return { output: await spec.run({ api: who.api, org }, args) };
+    if (spec.kind === "read") {
+      const ctx = { api: who.api, org, ...(deps.datajud ? { datajud: deps.datajud } : {}) };
+      return { output: await spec.run(ctx, args) };
+    }
     const [action] = await db
       .insert(assistantActions)
       .values({
@@ -399,6 +429,9 @@ export async function sendMessage(
       );
     }
   }
+  if (input.specialist && !input.conversationId) {
+    await requireSpecialist(db, who.organizationId, input.specialist);
+  }
   const attachments = await Promise.all(
     input.documentIds.map((id) => documentContent(deps, who, id)),
   );
@@ -413,9 +446,18 @@ export async function sendMessage(
             projectId: input.projectId ? (await ownProject(deps, who, input.projectId)).id : null,
             title: input.content.replace(/\s+/g, " ").slice(0, 70),
             locale: input.locale,
+            ...(input.specialist ? { metadata: { specialist: input.specialist } } : {}),
           })
           .returning()
       )[0]!;
+  // A conversa guarda o especialista. Se a assinatura acabou, ela continua como conversa comum.
+  const sku = conversation.metadata?.specialist as string | undefined;
+  const specialist =
+    sku && (await ownedModules(db, who.organizationId)).includes(sku)
+      ? await requireSpecialist(db, who.organizationId, sku)
+      : null;
+  const rounds = sku === "AI_AGENT" && specialist ? AGENT_ROUNDS : MAX_ROUNDS;
+  const tools = studioTools(specialist?.tools ?? []);
   const [history, memory, project] = await Promise.all([
     db.query.assistantMessages.findMany({
       where: eq(assistantMessages.conversationId, conversation.id),
@@ -436,14 +478,23 @@ export async function sendMessage(
       ? "search"
       : attachments.length
         ? "document"
-        : "chat";
+        : specialist
+          ? "agent"
+          : "chat";
   const key = `assistant:${userId}:${input.idempotencyKey}`;
   return charged(deps, who, { kind, feature: FEATURE, key }, async (reservation) => {
     if (reservation.repeated) {
       throw new AppError("CONFLICT", "Esta mensagem já foi enviada. Recarregue a conversa.");
     }
     const started = Date.now();
-    const extras: Extras = { files: [], charts: [], links: [], actionIds: [], sources: [] };
+    const extras: Extras = {
+      files: [],
+      charts: [],
+      quizzes: [],
+      links: [],
+      actionIds: [],
+      sources: [],
+    };
     const model = input.advanced ? settings.models.advanced : settings.models.economy;
     const turn: StudioInput[] = [
       ...history
@@ -473,16 +524,17 @@ export async function sendMessage(
       project: project?.instructions || null,
       permissions,
       webSearch: input.webSearch,
+      specialist,
     });
     try {
-      for (let round = 0; round < MAX_ROUNDS; round += 1) {
+      for (let round = 0; round < rounds; round += 1) {
         const reply = await studio.respond({
           model,
           instructions: system,
           input: turn,
           // Na última rodada não há ferramenta: a resposta precisa sair.
-          tools: round < MAX_ROUNDS - 1 ? STUDIO_TOOLS : [],
-          webSearch: input.webSearch && round < MAX_ROUNDS - 1,
+          tools: round < rounds - 1 ? tools : [],
+          webSearch: input.webSearch && round < rounds - 1,
           maxOutputTokens: input.advanced ? 12_000 : 8_000,
           userId,
         });
@@ -501,7 +553,15 @@ export async function sendMessage(
         for (const call of reply.calls) {
           let output: unknown;
           try {
-            const result = await runEngineTool(deps, who, call, key, conversation.id, extras);
+            const result = await runEngineTool(
+              deps,
+              who,
+              call,
+              key,
+              conversation.id,
+              extras,
+              specialist?.tools ?? [],
+            );
             output = result.output;
             if (result.attach) attach.push(...result.attach);
           } catch (error) {
@@ -541,6 +601,7 @@ export async function sendMessage(
         extras.files.length ||
         extras.actionIds.length ||
         extras.charts.length ||
+        extras.quizzes.length ||
         extras.links.length
           ? "Pronto. Confira abaixo."
           : "";
@@ -572,6 +633,7 @@ export async function sendMessage(
           metadata: {
             files: extras.files,
             charts: extras.charts,
+            quizzes: extras.quizzes,
             links: extras.links,
             actionIds: extras.actionIds,
             sources,
@@ -646,6 +708,7 @@ async function messageView(
       attachments: list<{ id: string; name: string }>("attachments"),
       files: list<Extras["files"][number]>("files"),
       charts: list<Extras["charts"][number]>("charts"),
+      quizzes: list<Extras["quizzes"][number]>("quizzes"),
       links: list<Extras["links"][number]>("links"),
       sources: list<StudioSource>("sources"),
       actions: actions.filter((item) => own.includes(item.id)).map(actionView),
@@ -685,12 +748,13 @@ const conversationView = (row: typeof assistantConversations.$inferSelect) => ({
   title: row.title ?? "Conversa",
   projectId: row.projectId,
   favorite: row.metadata?.favorite === true,
+  specialist: (row.metadata?.specialist as string | undefined) ?? null,
   updatedAt: row.updatedAt.toISOString(),
 });
 
 export async function overview(deps: AssistantDeps, who: AssistantCaller) {
   membership(who);
-  const [conversations, projects, memory, credits, settings, plan] = await Promise.all([
+  const [conversations, projects, memory, credits, settings, plan, modules] = await Promise.all([
     deps.db.query.assistantConversations.findMany({
       where: and(
         eq(assistantConversations.userId, who.account.user.id),
@@ -714,8 +778,10 @@ export async function overview(deps: AssistantDeps, who: AssistantCaller) {
       organizationId: who.organizationId,
       featureKey: "ai.credits_monthly",
     }),
+    ownedModules(deps.db, who.organizationId),
   ]);
   return {
+    modules,
     available: deps.studio !== null && settings.enabled,
     advancedAllowed: plan.allowed,
     prices: settings.credits,
@@ -952,9 +1018,13 @@ export async function createSchedule(
   input: AssistantScheduleInput,
 ) {
   membership(who);
-  const { schedules } = await activity(deps, who);
-  if (schedules.filter((item) => item.active).length >= 10) {
-    throw new AppError("CONFLICT", "Você pode ter até 10 rotinas ativas.");
+  const [{ schedules }, modules] = await Promise.all([
+    activity(deps, who),
+    ownedModules(deps.db, who.organizationId),
+  ]);
+  const limit = modules.includes("AI_AGENT") ? SCHEDULES.agent : SCHEDULES.base;
+  if (schedules.filter((item) => item.active).length >= limit) {
+    throw new AppError("CONFLICT", `Você pode ter até ${limit} rotinas ativas.`);
   }
   await deps.db.insert(assistantSchedules).values({
     organizationId: who.organizationId,

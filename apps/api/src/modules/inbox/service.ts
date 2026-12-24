@@ -28,6 +28,7 @@ import type { OpenSupportInput, SendChatMessageInput } from "@verasjuris/validat
 import { and, asc, count, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
 import { dispatchTransactionalEmail } from "../email/dispatch.js";
+import { EntitlementService } from "../finance/entitlement-service.js";
 import { attachMedia } from "../media/service.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
 
@@ -283,6 +284,19 @@ export async function deleteMessage(db: AppDatabase, account: SessionAccount, id
 
 /* ─── Atendimento ─── */
 
+async function hasPrioritySupport(db: AppDatabase, account: SessionAccount): Promise<boolean> {
+  const entitlements = new EntitlementService(db);
+  for (const item of account.memberships) {
+    if (item.membershipStatus !== "active") continue;
+    const check = await entitlements.checkFeature({
+      organizationId: item.organizationId,
+      featureKey: "support.priority",
+    });
+    if (check.allowed) return true;
+  }
+  return false;
+}
+
 export async function openSupport(
   deps: InboxDeps,
   account: SessionAccount,
@@ -303,10 +317,12 @@ export async function openSupport(
   if ((open?.value ?? 0) >= 10) {
     throw new AppError("RATE_LIMIT", "Você já tem 10 atendimentos abertos. Continue em um deles.");
   }
+  const priority = await hasPrioritySupport(db, account);
   const [thread] = await db
     .insert(chatThreads)
     .values({
       kind: "support",
+      priority: priority ? "high" : "normal",
       audience: input.audience,
       subject: input.subject,
       status: "waiting_team",
@@ -322,11 +338,25 @@ export async function openSupport(
   });
   for (const person of staff.filter((item) => /SUPER_ADMIN|SUPPORT/.test(item.roleKey))) {
     await notifyUser(db, person.userId, {
-      title: "Novo atendimento",
+      title: priority ? "Atendimento prioritário" : "Novo atendimento",
       message: input.subject,
       resourceType: "support_thread",
       resourceId: thread!.id,
     });
+    if (!priority || !deps.email) continue;
+    const contact = await db.query.users.findFirst({ where: eq(users.id, person.userId) });
+    if (!contact) continue;
+    // O assunto pode ter dado sigiloso: o e-mail só avisa e leva ao Admin.
+    await dispatchTransactionalEmail(db, deps.email, {
+      kind: "engagement_update",
+      to: contact.email,
+      subject: "Atendimento prioritário esperando resposta",
+      text: `Um assinante do Suporte Premium abriu um atendimento.\n\n${deps.webOrigin ?? ""}/admin/suporte`,
+      recipientUserId: contact.id,
+      organizationId: null,
+      idempotencyKey: `priority_support:${thread!.id}:${contact.id}`,
+      category: "operational",
+    }).catch(() => undefined);
   }
   return readThread(db, account, thread!.id);
 }

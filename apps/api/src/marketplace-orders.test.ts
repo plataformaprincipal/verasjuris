@@ -4,6 +4,7 @@ import {
   marketplaceEngagements,
   marketplaceServiceCategories,
   partnerPayoutAccounts,
+  organizationCommercialGrants,
   platformStaff,
   seedReferenceData,
 } from "@verasjuris/database";
@@ -393,5 +394,76 @@ describe("marketplace entre contas diferentes", () => {
 
   it("arquivo disfarçado é recusado", async () => {
     expect((await upload(client, Buffer.from([0, 1, 2, 3, 0, 0]), "foto.png")).status).toBe(400);
+  });
+
+  it("destaque pago: só com assinatura, fora da advocacia, no topo e com etiqueta", async () => {
+    const org = (await as(lawyer, "GET", "/auth/session")).account.memberships[0].organizationId;
+    const create = async (title: string) =>
+      (
+        await as(lawyer, "POST", `/organizations/${org}/marketplace/services`, {
+          categoryId: openCategoryId,
+          title,
+          description: "Modelo de planilha para controle.",
+          pricingModel: "quote_required",
+        })
+      ).service.id as string;
+    const old = await create("Planilha antiga");
+    await create("Planilha nova");
+    const search = async () =>
+      (await call(app, "GET", "/v1/marketplace/public/catalog?limit=20")).json<Json>().items;
+    expect((await search())[0].id).not.toBe(old);
+    const put = (id: string, on: boolean, expected?: number) =>
+      as(lawyer, "PUT", `/marketplace/seller/sponsored/${id}`, { on }, expected);
+    await put(old, true, 402);
+    await as(lawyer, "GET", "/marketplace/seller/performance", undefined, 402);
+    await database.db.insert(organizationCommercialGrants).values(
+      (
+        [
+          ["marketplace.pro", "boolean", 1],
+          ["marketplace.sponsored", "count", 1],
+          ["support.priority", "boolean", 1],
+        ] as const
+      ).map(([featureKey, limitType, limitValue]) => ({
+        organizationId: org,
+        skuCode: "ADDON_MARKETPLACE_PRO",
+        featureKey,
+        limitType,
+        limitValue,
+        status: "active",
+        active: true,
+      })),
+    );
+    await put(serviceId, true, 409);
+    await as(stranger, "PUT", `/marketplace/seller/sponsored/${old}`, { on: true }, 404);
+    await put(old, true);
+    expect((await search())[0]).toMatchObject({ id: old, sponsored: true });
+
+    // Visita do próprio anunciante não conta.
+    await as(client, "GET", `/marketplace/offers/${old}`);
+    await as(lawyer, "GET", `/marketplace/offers/${old}`);
+    const report = await as(lawyer, "GET", "/marketplace/seller/performance");
+    expect(report.items.find((i: Json) => i.id === old)).toMatchObject({ views: 1, quotes: 0 });
+
+    // Pedido aberto na área avisa quem assina.
+    await as(client, "POST", "/marketplace/quotes", {
+      categoryId: openCategoryId,
+      title: "Planilha de honorários",
+      description: "Preciso de uma planilha para controlar honorários.",
+    });
+    const notes = await database.db.query.notifications.findMany();
+    expect(notes.some((n) => n.userId === lawyer.id && n.title === "Pedido novo na sua área")).toBe(
+      true,
+    );
+
+    // Suporte Premium entra na frente e avisa a equipe por e-mail.
+    const open = { audience: "client", subject: "Dúvida de uso", body: "Como convido alguém?" };
+    expect((await as(stranger, "POST", "/inbox/support", open)).thread.priority).toBe("normal");
+    expect((await as(lawyer, "POST", "/inbox/support", open)).thread.priority).toBe("high");
+    expect(
+      email.outbox.filter((m) => m.subject.startsWith("Atendimento prioritário")),
+    ).toHaveLength(1);
+    // Assinatura vencida: some do topo.
+    await database.db.update(organizationCommercialGrants).set({ active: false });
+    expect((await search()).find((i: Json) => i.id === old).sponsored).toBe(false);
   });
 });

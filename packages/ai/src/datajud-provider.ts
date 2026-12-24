@@ -194,6 +194,82 @@ export function parseDatajudHit(hit: Raw): DatajudProcess | null {
   };
 }
 
+export type DatajudStatistics = {
+  encontrados: number;
+  /** O CNJ corta a contagem em 10 mil: o total pode ser maior. */
+  encontradosOuMais: boolean;
+  amostra: number;
+  comDecisao: number;
+  resultados: Array<{ resultado: string; quantidade: number; percentual: number }>;
+  diasAteDecisao: { mediana: number; menor: number; maior: number; processos: number } | null;
+  varas: Array<{ vara: string; processos: number }>;
+  graus: Array<{ grau: string; processos: number }>;
+};
+
+/** Movimentos de julgamento nas tabelas unificadas do CNJ. */
+const OUTCOMES: Record<number, string> = {
+  219: "Procedente",
+  220: "Improcedente",
+  221: "Procedente em parte",
+  466: "Acordo homologado",
+  454: "Extinto sem julgar o mérito",
+  456: "Extinto sem julgar o mérito",
+  459: "Extinto sem julgar o mérito",
+  463: "Desistência",
+};
+
+export function summarizeDatajud(
+  processes: DatajudProcess[],
+  total: { found: number; atLeast: boolean },
+): DatajudStatistics {
+  const tally = (values: string[]) =>
+    [...values.reduce((map, v) => map.set(v, (map.get(v) ?? 0) + 1), new Map<string, number>())]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10);
+  const outcomes: string[] = [];
+  const days: number[] = [];
+  for (const item of processes) {
+    // Vale a primeira decisão: recurso e execução vêm depois.
+    const decision = item.movements.find((m) => m.code !== null && OUTCOMES[m.code]);
+    if (!decision) continue;
+    outcomes.push(OUTCOMES[decision.code!]!);
+    if (item.filedAt && decision.occurredAt) {
+      const elapsed = (Date.parse(decision.occurredAt) - Date.parse(item.filedAt)) / 86_400_000;
+      if (elapsed >= 0) days.push(Math.round(elapsed));
+    }
+  }
+  days.sort((a, b) => a - b);
+  const middle = Math.floor(days.length / 2);
+  return {
+    encontrados: total.found,
+    encontradosOuMais: total.atLeast,
+    amostra: processes.length,
+    comDecisao: outcomes.length,
+    resultados: tally(outcomes).map(([resultado, quantidade]) => ({
+      resultado,
+      quantidade,
+      percentual: Math.round((quantidade / outcomes.length) * 1000) / 10,
+    })),
+    diasAteDecisao: days.length
+      ? {
+          mediana:
+            days.length % 2 ? days[middle]! : Math.round((days[middle - 1]! + days[middle]!) / 2),
+          menor: days[0]!,
+          maior: days.at(-1)!,
+          processos: days.length,
+        }
+      : null,
+    varas: tally(processes.flatMap((p) => p.courtBody ?? [])).map(([vara, processos]) => ({
+      vara,
+      processos,
+    })),
+    graus: tally(processes.flatMap((p) => p.degree ?? [])).map(([grau, processos]) => ({
+      grau,
+      processos,
+    })),
+  };
+}
+
 export type DatajudProviderOptions = {
   apiKey: string;
   baseUrl?: string;
@@ -252,6 +328,10 @@ export class DatajudProvider implements CourtIntegrationProvider {
   }
 
   private async search(alias: string, body: unknown, signal?: AbortSignal): Promise<Raw[]> {
+    return arr((await this.request(alias, body, signal)).hits);
+  }
+
+  private async request(alias: string, body: unknown, signal?: AbortSignal): Promise<Raw> {
     const url = `${this.baseUrl}/api_publica_${alias.toLowerCase()}/_search`;
     let attempt = 0;
     for (;;) {
@@ -274,7 +354,7 @@ export class DatajudProvider implements CourtIntegrationProvider {
               : "O Datajud bloqueou o acesso (HTTP 403).",
           );
         }
-        if (response.status === 404) return [];
+        if (response.status === 404) return {};
         if (RETRYABLE.has(response.status) && attempt < this.maxRetries) {
           attempt += 1;
           await this.sleep(800 * 2 ** attempt);
@@ -287,7 +367,7 @@ export class DatajudProvider implements CourtIntegrationProvider {
           );
         }
         const json = rec(await response.json());
-        return arr(rec(json.hits).hits);
+        return rec(json.hits);
       } catch (error) {
         if (error instanceof AppError) throw error;
         const timedOut = (error as { name?: string }).name === "AbortError";
@@ -322,15 +402,70 @@ export class DatajudProvider implements CourtIntegrationProvider {
     return hits.map(parseDatajudHit).filter((p): p is DatajudProcess => p !== null);
   }
 
+  /**
+   * Estatística de uma amostra dos processos mais recentes. O CNJ não informa partes; o resultado é
+   * lido dos códigos nacionais de movimentação (tabelas unificadas).
+   */
+  async statistics(
+    input: { tribunal: string; assunto?: string; classe?: string; vara?: string; size?: number },
+    signal?: AbortSignal,
+  ): Promise<DatajudStatistics> {
+    const alias = input.tribunal.toLowerCase();
+    if (!/^[a-z]{2,6}\d{0,2}(-[a-z]{2,3})?$/.test(alias)) {
+      throw new AppError("VALIDATION_ERROR", "Informe a sigla do tribunal, como TJPB ou TRT13.");
+    }
+    const match = (field: string, query: string) => ({
+      match: { [field]: { query, operator: "and" } },
+    });
+    const must = [
+      ...(input.assunto ? [match("assuntos.nome", input.assunto)] : []),
+      ...(input.classe ? [match("classe.nome", input.classe)] : []),
+      ...(input.vara ? [match("orgaoJulgador.nome", input.vara)] : []),
+    ];
+    if (must.length === 0) {
+      throw new AppError("VALIDATION_ERROR", "Informe o assunto, a classe ou a vara.");
+    }
+    const hits = await this.request(
+      alias,
+      {
+        size: Math.min(input.size ?? 200, 300),
+        query: { bool: { must } },
+        _source: [
+          "numeroProcesso",
+          "tribunal",
+          "grau",
+          "classe",
+          "orgaoJulgador",
+          "dataAjuizamento",
+          "movimentos.codigo",
+          "movimentos.nome",
+          "movimentos.dataHora",
+        ],
+      },
+      signal,
+    );
+    const total = rec(hits.total);
+    return summarizeDatajud(
+      arr(hits.hits)
+        .map(parseDatajudHit)
+        .filter((item): item is DatajudProcess => item !== null),
+      { found: int(total.value) ?? 0, atLeast: total.relation === "gte" },
+    );
+  }
+
   /** Prova de funcionamento: pega um processo público qualquer e o relê pelo número. */
   async probe(alias = "tjpb"): Promise<string> {
-    const [sample] = await this.search(alias, { query: { match_all: {} }, size: 1 });
-    const number = sample ? parseDatajudHit(sample)?.processNumber : undefined;
+    const [first] = await this.search(alias, { query: { match_all: {} }, size: 1 });
+    const number = first ? parseDatajudHit(first)?.processNumber : undefined;
     const [found] = number ? await this.fetchByNumber(number) : [];
     if (!found || found.movements.length === 0) {
       throw new AppError("EXTERNAL_SERVICE_ERROR", "O Datajud respondeu sem processo legível.");
     }
-    return `${found.tribunal}: processo público lido com ${found.movements.length} movimentações.`;
+    const sample = await this.statistics({ tribunal: alias, assunto: "dano moral", size: 50 }).then(
+      (item) => `Estatística: ${item.amostra} processos, ${item.comDecisao} com decisão.`,
+      () => "Estatística não respondeu.",
+    );
+    return `${found.tribunal}: processo público lido com ${found.movements.length} movimentações. ${sample}`;
   }
 
   async searchProcess(input: CourtProcessSearchInput): Promise<readonly CourtProcessRecord[]> {

@@ -1,4 +1,9 @@
-import { parseInput, storeOrderSchema, uuidSchema } from "@verasjuris/validation";
+import {
+  parseInput,
+  requestProposalSchema,
+  storeOrderSchema,
+  uuidSchema,
+} from "@verasjuris/validation";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
 import {
@@ -10,6 +15,7 @@ import {
   withdrawOrder,
   type StoreDeps,
 } from "./service.js";
+import { cancelProposal, requestProposal } from "./proposals.js";
 
 export function storeDeps(deps: ApiDeps): StoreDeps {
   return {
@@ -41,6 +47,20 @@ export async function registerStoreRoutes(app: FastifyInstance, deps: ApiDeps): 
         .status(201)
         .send(await createOrder(store, account, org(request), body, meta(request)));
     },
+  );
+  app.post(
+    `${base}/proposals`,
+    { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const account = await requireAccount(deps, request);
+      const body = parseInput(requestProposalSchema, request.body);
+      return reply
+        .status(201)
+        .send(await requestProposal(store, account, org(request), body, meta(request)));
+    },
+  );
+  app.post(`${base}/proposals/:id/cancel`, async (request) =>
+    cancelProposal(deps.db, await requireAccount(deps, request), org(request), id(request, "id")),
   );
   app.get(`${base}/orders/:id`, async (request) =>
     getOrder(store, await requireAccount(deps, request), org(request), id(request, "id")),

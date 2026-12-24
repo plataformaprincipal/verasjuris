@@ -4,7 +4,13 @@ import { Alert, Button, FormField, Input, Select } from "@verasjuris/ui";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { hubError, isApiFailure, money } from "../../lib/integration-hub";
-import { store, type MyStore, type StoreOrder, type StoreProduct } from "../../lib/store";
+import {
+  store,
+  type MyStore,
+  type Proposal,
+  type StoreOrder,
+  type StoreProduct,
+} from "../../lib/store";
 import type { Billing } from "./plan-grid";
 
 const newKey = () => `loja-${crypto.randomUUID()}`;
@@ -14,6 +20,7 @@ export function Checkout({
   data,
   product,
   billing,
+  proposal = null,
   onClose,
   onPaid,
 }: {
@@ -21,11 +28,15 @@ export function Checkout({
   data: MyStore;
   product: StoreProduct;
   billing: Billing;
+  /** Preço e período combinados; nada muda no pagamento. */
+  proposal?: Proposal | null;
   onClose: () => void;
   onPaid: () => void;
 }) {
   const recurring = product.oneTimeCents === null;
-  const [interval, setInterval_] = useState<Billing>(product.yearlyCents ? billing : "monthly");
+  const [interval, setInterval_] = useState<Billing>(
+    proposal ? (proposal.interval as Billing) : product.yearlyCents ? billing : "monthly",
+  );
   const [quantity, setQuantity] = useState(1);
   const [method, setMethod] = useState("pix");
   const [installments, setInstallments] = useState(1);
@@ -39,22 +50,25 @@ export function Checkout({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
 
-  const unit = recurring
-    ? interval === "yearly"
-      ? product.yearlyCents!
-      : product.monthlyCents!
-    : product.oneTimeCents!;
+  const unit = proposal?.amountCents
+    ? proposal.amountCents
+    : recurring
+      ? interval === "yearly"
+        ? product.yearlyCents!
+        : product.monthlyCents!
+      : product.oneTimeCents!;
   const total = unit * quantity;
   const parcels = recurring
     ? 1
     : Math.min(data.maxInstallments, Math.floor(total / Math.max(1, data.minInstallmentCents)));
-  const countable = product.type === "addon" || product.type === "ai_credit_pack";
+  const countable = !proposal && (product.type === "addon" || product.type === "ai_credit_pack");
 
   async function buy() {
     setBusy(true);
     setError(null);
     const res = await store.buy(orgId, {
       sku: product.sku,
+      ...(proposal ? { proposalId: proposal.id } : {}),
       interval: recurring ? interval : "one_time",
       quantity,
       paymentMethod: method,
@@ -85,7 +99,7 @@ export function Checkout({
           void buy();
         }}
       >
-        {recurring && product.yearlyCents ? (
+        {recurring && product.yearlyCents && !proposal ? (
           <FormField id="ck-interval" label="Cobrança">
             <Select
               id="ck-interval"

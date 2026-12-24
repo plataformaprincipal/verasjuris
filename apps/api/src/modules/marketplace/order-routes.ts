@@ -31,7 +31,14 @@ import {
 } from "../partner-money/service.js";
 import { storeDeps } from "../store/routes.js";
 import { adminMarketplace, decideDispute, hideService, saveCategory } from "./admin.js";
-import { publicOffer, saveSellerProfile, sellerProfile, toggleFavorite } from "./catalog.js";
+import {
+  publicOffer,
+  saveSellerProfile,
+  sellerPerformance,
+  sellerProfile,
+  setSponsored,
+  toggleFavorite,
+} from "./catalog.js";
 import {
   acceptQuote,
   cancelQuote,
@@ -90,6 +97,13 @@ export async function registerMarketplaceOrderRoutes(
     ),
   );
 
+  app.put("/marketplace/seller/sponsored/:id", async (request) => {
+    const { on } = parseInput(z.object({ on: z.boolean() }), request.body);
+    return setSponsored(db, await who(request), id(request), on);
+  });
+  app.get("/marketplace/seller/performance", async (request) =>
+    sellerPerformance(db, await who(request)),
+  );
   app.get("/marketplace/quotes", async (request) => myQuotes(db, await who(request)));
   app.post("/marketplace/quotes", paced, async (request, reply) => {
     const { organizationId } = parseInput(

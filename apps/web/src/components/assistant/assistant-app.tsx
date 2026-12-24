@@ -34,6 +34,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { findAiModule } from "@verasjuris/validation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   assistant,
@@ -50,8 +51,12 @@ import { useLocale } from "../locale-provider";
 import { ActionCard } from "./action-card";
 import { Chart } from "./chart";
 import { Markdown } from "./markdown";
+import { Quiz } from "./quiz";
 
 const ACCEPT = ".pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.png,.jpg,.jpeg,.webp";
+const AUDIO = [".mp3", ".m4a", ".wav", ".webm"];
+/** A gravação vai em partes: o servidor aceita até 4 MB por vez. */
+const SEGMENT_MS = 240_000;
 const IDEAS = [
   "Quais são os meus prazos desta semana?",
   "Escreva um contrato de honorários em Word",
@@ -72,11 +77,13 @@ export function AssistantApp() {
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
+  const stopRecording = useRef<(() => void) | null>(null);
   const [data, setData] = useState<AssistantOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
+  const [specialist, setSpecialist] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -107,9 +114,10 @@ export function AssistantApp() {
       const res = await assistant.messages(orgId, id);
       if (isApiFailure(res)) return setError(hubError(res));
       setActive(id);
+      setSpecialist(data?.conversations.find((item) => item.id === id)?.specialist ?? null);
       setMessages(res.items);
     },
-    [orgId],
+    [orgId, data],
   );
   const arrived = useRef(false);
   useEffect(() => {
@@ -118,6 +126,11 @@ export function AssistantApp() {
     const params = new URLSearchParams(window.location.search);
     const wanted = params.get("conversa");
     if (wanted) void open(wanted);
+    const wantedModule = params.get("especialista");
+    if (wantedModule && data.modules.includes(wantedModule)) {
+      setSpecialist(wantedModule);
+      setWeb(findAiModule(wantedModule)?.web ?? false);
+    }
     const question = params.get("pergunta");
     if (question) setText(question.slice(0, 4_000));
   }, [data, open]);
@@ -128,8 +141,10 @@ export function AssistantApp() {
   }, [count, sending]);
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
-  function fresh(project: string | null = null) {
+  function fresh(project: string | null = null, sku: string | null = null) {
     setActive(null);
+    setSpecialist(sku);
+    setWeb(sku ? (findAiModule(sku)?.web ?? false) : false);
     setMessages([]);
     setProjectId(project);
     setSide(false);
@@ -142,6 +157,10 @@ export function AssistantApp() {
     setUploading(true);
     setError(null);
     for (const file of [...list].slice(0, 5 - files.length)) {
+      if (specialist === "AI_VOZ" && AUDIO.includes(`.${extension(file)}`)) {
+        await transcribeFile(file);
+        continue;
+      }
       if (!ACCEPT.split(",").includes(`.${extension(file)}`)) {
         setError(
           `${file.name}: tipo não aceito. Use PDF, Word, Excel, PowerPoint, texto ou imagem.`,
@@ -170,6 +189,20 @@ export function AssistantApp() {
     if (fileRef.current) fileRef.current.value = "";
   }
 
+  async function transcribeFile(file: File) {
+    if (!orgId) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setError(`${file.name} passa de 4 MB. Divida o áudio ou grave por aqui.`);
+      return;
+    }
+    const type = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", webm: "audio/webm" }[
+      extension(file)
+    ]!;
+    const res = await assistant.transcribe(orgId, new Blob([file], { type }), 0, LANGUAGES[lang]);
+    if (isApiFailure(res)) setError(hubError(res));
+    else setText((now) => [now, res.text].filter(Boolean).join("\n\n"));
+  }
+
   async function send() {
     const content = text.trim();
     if (!orgId || !content || sending || uploading) return;
@@ -184,6 +217,7 @@ export function AssistantApp() {
       attachments: sentFiles,
       files: [],
       charts: [],
+      quizzes: [],
       links: [],
       sources: [],
       actions: [],
@@ -194,6 +228,7 @@ export function AssistantApp() {
     const res = await assistant.send(orgId, {
       ...(active ? { conversationId: active } : {}),
       ...(!active && projectId ? { projectId } : {}),
+      ...(!active && specialist ? { specialist } : {}),
       content,
       documentIds: sentFiles.map((file) => file.id),
       webSearch: web,
@@ -218,7 +253,8 @@ export function AssistantApp() {
   }
 
   async function record() {
-    if (recording) return recorder.current?.stop();
+    if (recording) return stopRecording.current?.();
+    if (!orgId) return;
     setError(null);
     let stream: MediaStream;
     try {
@@ -228,29 +264,52 @@ export function AssistantApp() {
       return;
     }
     const type = ["audio/webm", "audio/mp4"].find((item) => MediaRecorder.isTypeSupported(item));
-    const media = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-    const chunks: Blob[] = [];
-    const started = Date.now();
-    const limit = window.setTimeout(() => media.state === "recording" && media.stop(), 300_000);
-    media.ondataavailable = (event) => chunks.push(event.data);
-    media.onstop = async () => {
-      window.clearTimeout(limit);
-      for (const track of stream.getTracks()) track.stop();
-      setRecording(false);
-      if (!orgId) return;
-      setUploading(true);
-      const res = await assistant.transcribe(
-        orgId,
-        new Blob(chunks, { type: type ?? "audio/webm" }),
-        (Date.now() - started) / 1_000,
-        LANGUAGES[lang],
-      );
-      setUploading(false);
-      if (isApiFailure(res)) setError(hubError(res));
-      else setText((now) => [now, res.text].filter(Boolean).join(" "));
+    const until = Date.now() + (specialist === "AI_VOZ" ? 3_600_000 : 300_000);
+    // Quem para a gravação é a pessoa ou o tempo máximo; no meio, só troca de parte.
+    let finished = false;
+    let queue = Promise.resolve();
+    const finish = () => {
+      finished = true;
+      if (recorder.current?.state === "recording") recorder.current.stop();
     };
-    recorder.current = media;
-    media.start();
+    stopRecording.current = finish;
+    const next = () => {
+      const media = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      const chunks: Blob[] = [];
+      const started = Date.now();
+      const limit = window.setTimeout(
+        () => {
+          if (Date.now() >= until) finished = true;
+          if (media.state === "recording") media.stop();
+        },
+        Math.max(1_000, Math.min(SEGMENT_MS, until - started)),
+      );
+      media.ondataavailable = (event) => chunks.push(event.data);
+      media.onstop = () => {
+        window.clearTimeout(limit);
+        const seconds = (Date.now() - started) / 1_000;
+        if (finished) {
+          for (const track of stream.getTracks()) track.stop();
+          setRecording(false);
+          setUploading(true);
+        } else next();
+        // Em fila, para o texto sair na ordem da fala.
+        queue = queue.then(async () => {
+          const res = await assistant.transcribe(
+            orgId!,
+            new Blob(chunks, { type: type ?? "audio/webm" }),
+            seconds,
+            LANGUAGES[lang],
+          );
+          if (isApiFailure(res)) setError(hubError(res));
+          else setText((now) => [now, res.text].filter(Boolean).join(" "));
+        });
+        if (finished) void queue.finally(() => setUploading(false));
+      };
+      recorder.current = media;
+      media.start();
+    };
+    next();
     setRecording(true);
   }
 
@@ -323,6 +382,7 @@ export function AssistantApp() {
         (!term || item.title.toLowerCase().includes(term)),
     )
     .sort((a, b) => Number(b.favorite) - Number(a.favorite));
+  const module = specialist ? findAiModule(specialist) : undefined;
   const project = data.projects.find((item) => item.id === projectId) ?? null;
   const price = advanced
     ? data.prices.advanced
@@ -330,7 +390,9 @@ export function AssistantApp() {
       ? data.prices.search
       : files.length
         ? data.prices.document
-        : data.prices.chat;
+        : specialist
+          ? data.prices.agent
+          : data.prices.chat;
 
   return (
     <div className={`vj-chat${side ? " is-side-open" : ""}`}>
@@ -345,6 +407,27 @@ export function AssistantApp() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
+        <section aria-labelledby="especialistas">
+          <div className="vj-chat-side-head">
+            <h2 id="especialistas">Especialistas</h2>
+          </div>
+          {data.modules.length ? (
+            <ul>
+              {data.modules.map((sku) => (
+                <li key={sku}>
+                  <button
+                    type="button"
+                    aria-pressed={specialist === sku}
+                    onClick={() => fresh(projectId, specialist === sku ? null : sku)}
+                  >
+                    {findAiModule(sku)?.name ?? sku}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <a href="/app/especialistas">Ver todos</a>
+        </section>
         <section aria-labelledby="projetos">
           <div className="vj-chat-side-head">
             <h2 id="projetos">Projetos</h2>
@@ -456,6 +539,7 @@ export function AssistantApp() {
             <a href="/app/assinatura">
               {(data.credits.monthlyLeft + data.credits.extra).toLocaleString("pt-BR")} créditos
             </a>
+            {module ? ` · ${module.name}` : ""}
             {project ? ` · ${project.name}` : ""}
           </p>
           {messages.length ? (
@@ -473,13 +557,13 @@ export function AssistantApp() {
           ) : null}
           {messages.length === 0 ? (
             <div className="vj-chat-empty">
-              <h2>Como posso ajudar?</h2>
+              <h2>{module?.name ?? "Como posso ajudar?"}</h2>
               <p>
-                Converso, leio seus arquivos, pesquiso, escrevo documentos e deixo tarefas prontas
-                para você confirmar.
+                {module?.text ??
+                  "Converso, leio seus arquivos, pesquiso, escrevo documentos e deixo tarefas prontas para você confirmar."}
               </p>
               <ul>
-                {IDEAS.map((idea) => (
+                {(module?.ideas ?? IDEAS).map((idea) => (
                   <li key={idea}>
                     <button
                       type="button"
@@ -536,6 +620,9 @@ export function AssistantApp() {
               ) : null}
               {message.charts.map((chart) => (
                 <Chart key={chart.titulo} chart={chart} />
+              ))}
+              {message.quizzes.map((quiz) => (
+                <Quiz key={quiz.titulo} quiz={quiz} />
               ))}
               {message.actions.map((action) => (
                 <ActionCard
@@ -669,7 +756,7 @@ export function AssistantApp() {
               ref={fileRef}
               type="file"
               multiple
-              accept={ACCEPT}
+              accept={specialist === "AI_VOZ" ? [ACCEPT, ...AUDIO].join(",") : ACCEPT}
               className="vj-visually-hidden"
               tabIndex={-1}
               aria-label="Escolher arquivos"
