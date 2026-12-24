@@ -338,6 +338,26 @@ export const LOOKUP_INTEGRATIONS: ReadonlySet<string> = new Set([
   ...["hudoc", "corte_idh", "oit", "uncitral", "hcch", "wipo"],
 ]);
 
+/**
+ * Caminho que funciona sem cadastro nem chave, usado enquanto a ligação automática não está no
+ * ar. Quando a fonte volta ou a chave é salva, o modo automático assume sozinho.
+ */
+export const FALLBACK_MODES: Readonly<Record<string, "assisted" | "lookup">> = {
+  portal_transparencia: "lookup",
+  ceis: "lookup",
+  cnep: "lookup",
+  consumidor_gov: "lookup",
+  procons: "lookup",
+  datajud: "lookup",
+  diarios_oficiais: "lookup",
+  ibama: "lookup",
+  eur_lex: "lookup",
+  google_drive: "assisted",
+  google_calendar: "assisted",
+  onedrive: "assisted",
+  dropbox: "assisted",
+};
+
 export function integrationMode(key: string, accessMode: IntegrationAccessMode): IntegrationMode {
   if (ASSISTED_INTEGRATIONS.has(key)) return "assisted";
   if (LOOKUP_INTEGRATIONS.has(key)) return "lookup";

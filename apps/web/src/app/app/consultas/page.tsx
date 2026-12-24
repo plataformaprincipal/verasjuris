@@ -144,10 +144,13 @@ function Lookups({ orgId, canWrite }: { orgId: string; canWrite: boolean }) {
             ))}
           </Select>
         </FormField>
-        <FormField id="lk-term" label="O que pesquisar">
+        <FormField
+          id="lk-term"
+          label={!source || direct ? "O que pesquisar" : "O que pesquisar (opcional)"}
+        >
           <Input
             id="lk-term"
-            required
+            required={direct || saving}
             minLength={2}
             maxLength={300}
             value={form.term}
@@ -158,7 +161,7 @@ function Lookups({ orgId, canWrite }: { orgId: string; canWrite: boolean }) {
           <Button
             type="button"
             variant={saving ? "secondary" : "primary"}
-            disabled={!source || form.term.trim().length < 2}
+            disabled={!source || (direct && form.term.trim().length < 2)}
             onClick={() => void open()}
           >
             Pesquisar no site oficial <ExternalLink size={16} aria-hidden="true" />

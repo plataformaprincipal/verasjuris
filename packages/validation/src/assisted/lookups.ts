@@ -10,6 +10,60 @@ export type LookupSource = {
 
 export const LOOKUP_SOURCES: readonly LookupSource[] = [
   {
+    key: "portal_transparencia",
+    url: "https://portaldatransparencia.gov.br",
+    hint: "Gastos, contratos, convênios, servidores e benefícios do governo federal.",
+    checkedAt: "2026-12-24",
+  },
+  {
+    key: "ceis",
+    url: "https://portaldatransparencia.gov.br/sancoes/consulta",
+    hint: "Empresas inidôneas e suspensas. Em Filtros, escolha o cadastro CEIS e busque pelo nome ou CNPJ.",
+    checkedAt: "2026-12-24",
+  },
+  {
+    key: "cnep",
+    url: "https://portaldatransparencia.gov.br/sancoes/consulta",
+    hint: "Empresas punidas pela Lei Anticorrupção. Em Filtros, escolha o cadastro CNEP.",
+    checkedAt: "2026-12-24",
+  },
+  {
+    key: "consumidor_gov",
+    url: "https://www.consumidor.gov.br/pages/indicador/geral/abrir",
+    hint: "Índice de solução e tempo de resposta de cada empresa, e relatos de consumidores.",
+    checkedAt: "2026-12-24",
+  },
+  {
+    key: "procons",
+    url: "https://www.consumidor.gov.br/pages/principal/orgaos-gestores",
+    hint: "Endereço, telefone e site dos PROCONs e órgãos de defesa do consumidor, por estado.",
+    checkedAt: "2026-12-24",
+  },
+  {
+    key: "datajud",
+    url: "https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/justica-4-0/jus-br/",
+    hint: "Entre no Jus.br com a sua conta gov.br e busque pelo número do processo, CPF, CNPJ ou OAB.",
+    checkedAt: "2026-12-24",
+  },
+  {
+    key: "diarios_oficiais",
+    url: "https://queridodiario.org.br",
+    hint: "Diários oficiais dos municípios já coletados pelo Querido Diário.",
+    checkedAt: "2026-12-24",
+  },
+  {
+    key: "ibama",
+    url: "https://servicos.ibama.gov.br/ctf/publico/areasembargadas/ConsultaPublicaAreasEmbargadas.php",
+    hint: "Áreas embargadas e autos de infração. Pesquise por nome, CPF, CNPJ ou município.",
+    checkedAt: "2026-12-24",
+  },
+  {
+    key: "eur_lex",
+    url: "https://eur-lex.europa.eu/search.html?scope=EURLEX&type=quick&lang=pt&locale=pt&text={{termo}}",
+    hint: "Legislação e jurisprudência da União Europeia, em português quando houver.",
+    checkedAt: "2026-12-24",
+  },
+  {
     key: "lexml",
     url: "https://www.lexml.gov.br/busca/search?keyword={{termo}}",
     hint: "Leis, decretos, súmulas e doutrina de todo o país em uma busca só.",
