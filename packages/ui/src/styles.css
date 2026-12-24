@@ -208,6 +208,10 @@ a {
   line-height: 1.4;
 }
 
+.vj-field > .vj-hint {
+  margin: 0;
+}
+
 .vj-hint {
   font-size: 0.875rem;
   line-height: 1.45;
@@ -494,8 +498,14 @@ a {
 
 .vj-main {
   min-width: 0;
-  display: grid;
-  grid-template-rows: auto 1fr;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Só o conteúdo cresce: as faixas do topo nunca esticam em páginas curtas. */
+.vj-main > .vj-content {
+  flex: 1;
+  width: 100%;
 }
 
 .vj-content {
@@ -4808,5 +4818,50 @@ html[data-theme="black"] {
   }
   .vj-conn-row > .vj-conn-wide {
     grid-column: 1 / -1;
+  }
+}
+
+/* Título e ação principal nas pontas; no celular, a ação fica abaixo. */
+.vj-stack > .vj-header-actions {
+  justify-content: space-between;
+}
+
+/* Celular: o topo cabe em duas linhas. "Voltar à plataforma" continua dentro do menu. */
+@media (max-width: 640px) {
+  .vj-topbar {
+    padding-block: var(--vj-space-2);
+    gap: var(--vj-space-2) var(--vj-space-3);
+    flex-wrap: wrap;
+  }
+
+  .vj-topbar .vj-back-platform-top {
+    display: none;
+  }
+
+  .vj-topbar > .vj-header-actions:first-child {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  .vj-topbar .vj-header-actions label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .vj-topbar .vj-header-actions .vj-select {
+    width: 100%;
+  }
+
+  .vj-topbar > .vj-header-actions:last-child {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .vj-platform-strip {
+    flex-wrap: nowrap;
+  }
+
+  .vj-platform-strip a {
+    flex: none;
   }
 }

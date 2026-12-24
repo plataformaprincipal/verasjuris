@@ -45,6 +45,8 @@ export type HubConnector = {
   callable: boolean;
   selfService: boolean;
   connectionStatus: "pending" | "active" | "failed" | null;
+  down: boolean;
+  lastWorkedAt: string | null;
   creditsPerCall: number;
   priceCents: number;
   monthlyLimitOrg: number | null;
@@ -192,6 +194,8 @@ export type HubAdminConnector = {
   missing: string[];
   homologatedAt: string | null;
   statusNotes: string | null;
+  down?: boolean;
+  lastWorkedAt?: string | null;
   updatedAt: string;
 };
 

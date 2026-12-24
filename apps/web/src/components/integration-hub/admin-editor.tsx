@@ -87,6 +87,7 @@ export function AdminConnectorEditor({ connector, onBack, onSaved }: Props) {
       </section>
       {error ? <Alert tone="error" title={error} /> : null}
       {connector.nativePath ? null : <Lifecycle {...shared} />}
+      {connector.auth.type === "oauth2_refresh_token" ? <OAuthApp connector={connector} /> : null}
       {platformCredential ? <PlatformCredential {...shared} /> : null}
       {callable && connector.operations.length > 0 && !connector.nativePath ? (
         <TestPanel connector={connector} onTested={() => onSaved(connector, "")} />
@@ -183,6 +184,93 @@ function Lifecycle({ connector, busy, save }: PanelProps) {
         ) : null}
       </div>
     </section>
+  );
+}
+
+const OAUTH_CONSOLES: Record<string, { name: string; url: string }> = {
+  google_drive: { name: "Google Cloud", url: "https://console.cloud.google.com/apis/credentials" },
+  google_calendar: {
+    name: "Google Cloud",
+    url: "https://console.cloud.google.com/apis/credentials",
+  },
+  onedrive: { name: "Microsoft Entra", url: "https://entra.microsoft.com" },
+  dropbox: { name: "Dropbox", url: "https://www.dropbox.com/developers/apps" },
+};
+
+/** Cadastro único do VerasJuris no provedor. Depois dele, cada usuário só clica em Entrar. */
+function OAuthApp({ connector }: { connector: HubAdminConnector }) {
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(connector.hasPlatformCredential);
+  const provider = OAUTH_CONSOLES[connector.key];
+  if (!provider) return null;
+  return (
+    <form
+      className="vj-card vj-stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setBusy(true);
+        setError(null);
+        void hubAdmin.saveOAuthApp(connector.key, clientId, clientSecret).then((res) => {
+          setBusy(false);
+          if (isApiFailure(res)) setError(hubError(res));
+          else {
+            setSaved(true);
+            setClientSecret("");
+          }
+        });
+      }}
+    >
+      <h3 className="vj-card-title">Login com {connector.name}</h3>
+      {saved ? <Alert tone="success" title="Pronto: os usuários já podem entrar." /> : null}
+      <ol className="vj-steps">
+        <li>
+          Abra o{" "}
+          <a href={provider.url} target="_blank" rel="noopener noreferrer">
+            painel do {provider.name}
+          </a>{" "}
+          e crie um aplicativo web chamado VerasJuris.
+        </li>
+        <li>
+          Em endereço de retorno, cole{" "}
+          <code style={{ overflowWrap: "anywhere" }}>
+            {typeof window === "undefined" ? "" : window.location.origin}/app/conexoes/autorizado
+          </code>
+        </li>
+        <li>Copie o identificador e o segredo para os campos abaixo.</li>
+      </ol>
+      <FormField id="oauth-id" label="Identificador do cliente (client ID)">
+        <Input
+          id="oauth-id"
+          required
+          autoComplete="off"
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+        />
+      </FormField>
+      <FormField
+        id="oauth-secret"
+        label="Segredo do cliente"
+        hint="Guardado cifrado e nunca exibido."
+      >
+        <Input
+          id="oauth-secret"
+          type="password"
+          required
+          autoComplete="off"
+          value={clientSecret}
+          onChange={(e) => setClientSecret(e.target.value)}
+        />
+      </FormField>
+      {error ? <Alert tone="error" title={error} /> : null}
+      <div className="vj-form-actions">
+        <Button type="submit" loading={busy}>
+          Salvar
+        </Button>
+      </div>
+    </form>
   );
 }
 

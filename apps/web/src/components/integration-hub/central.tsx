@@ -41,9 +41,18 @@ export function connectorState(
     if (item.selfService || COURT_MODELS.has(item.key)) return { tone: "info", text: "Conectar" };
     return { tone: "neutral", text: "Em preparação" };
   }
-  return item.status === "operational"
-    ? { tone: "success", text: "Disponível" }
-    : { tone: "warning", text: "Fora do ar agora" };
+  if (item.status === "operational" && !item.down) return { tone: "success", text: "Disponível" };
+  if (item.lastWorkedAt) {
+    const day = new Date(item.lastWorkedAt).toLocaleDateString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      timeZone: "America/Sao_Paulo",
+    });
+    return { tone: "warning", text: `Fora do ar. Funcionou em ${day}` };
+  }
+  return item.down
+    ? { tone: "warning", text: "Fora do ar agora" }
+    : { tone: "neutral", text: "Em ativação" };
 }
 
 export function CentralCatalog({

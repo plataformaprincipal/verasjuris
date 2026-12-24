@@ -26,6 +26,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { RequestMeta } from "../auth/service.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
+import { loadAvailability } from "./availability.js";
 import {
   actorId,
   requireHubManager,
@@ -102,12 +103,13 @@ async function audit(
 export async function listConnectorsAdmin(ctx: HubContext, account: SessionAccount) {
   read(account);
   await ensureHubCatalog(ctx.db);
-  const [rows, platform] = await Promise.all([
+  const [rows, platform, availability] = await Promise.all([
     ctx.db.query.hubConnectors.findMany({ orderBy: asc(hubConnectors.name) }),
     ctx.db.query.hubConnections.findMany({
       where: isNull(hubConnections.organizationId),
       columns: { connectorId: true },
     }),
+    loadAvailability(ctx.db),
   ]);
   const withCredential = new Set(platform.map((item) => item.connectorId));
   for (const row of rows) {
@@ -118,7 +120,10 @@ export async function listConnectorsAdmin(ctx: HubContext, account: SessionAccou
   return {
     liveCalls: ctx.liveCalls,
     encryptionReady: await isEncryptionReady(ctx),
-    items: rows.map((row) => serializeAdmin(row, withCredential.has(row.id))),
+    items: rows.map((row) => ({
+      ...serializeAdmin(row, withCredential.has(row.id)),
+      ...availability(row.id),
+    })),
   };
 }
 

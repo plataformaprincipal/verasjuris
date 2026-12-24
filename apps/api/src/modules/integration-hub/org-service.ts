@@ -15,6 +15,7 @@ import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { requireOrganizationPermission } from "../auth/routes.js";
 import type { RequestMeta } from "../auth/service.js";
 import { upsertConnection } from "./admin-service.js";
+import { loadAvailability, type Availability } from "./availability.js";
 import {
   ensureHubCatalog,
   isCallable,
@@ -32,6 +33,7 @@ import { serializeExecution, withoutFiles } from "./execution.js";
 function serializeForOrganization(
   row: HubConnector,
   connection: { filledFields: string[]; status: string } | null,
+  availability: Availability,
 ) {
   const organizationCredential =
     row.credentialScope === "organization" || row.credentialScope === "either";
@@ -43,6 +45,8 @@ function serializeForOrganization(
     purpose: row.purpose,
     accessMode: row.accessMode,
     status: row.status,
+    ...availability,
+    lastWorkedAt: availability.lastWorkedAt ?? row.homologatedAt?.toISOString() ?? null,
     officialUrl: row.officialUrl,
     nativePath: row.nativePath,
     selfService: isSelfService(row),
@@ -80,7 +84,7 @@ export async function listConnectors(
 ) {
   requireOrganizationPermission(account, organizationId, "integration.read");
   await ensureHubCatalog(ctx.db);
-  const [rows, connections, balance] = await Promise.all([
+  const [rows, connections, balance, availability] = await Promise.all([
     ctx.db.query.hubConnectors.findMany({
       where: or(
         isNull(hubConnectors.ownerOrganizationId),
@@ -98,12 +102,15 @@ export async function listConnectors(
         eq(jurisWorkCreditBalances.userId, account.user.id),
       ),
     }),
+    loadAvailability(ctx.db),
   ]);
   const byConnector = new Map(connections.map((item) => [item.connectorId, item]));
   return {
     liveCalls: ctx.liveCalls,
     creditBalance: balance?.balance ?? 0,
-    items: rows.map((row) => serializeForOrganization(row, byConnector.get(row.id) ?? null)),
+    items: rows.map((row) =>
+      serializeForOrganization(row, byConnector.get(row.id) ?? null, availability(row.id)),
+    ),
   };
 }
 
