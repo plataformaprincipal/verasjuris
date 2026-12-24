@@ -203,6 +203,7 @@ import { registerCommerceRoutes } from "./modules/commerce/routes.js";
 import { registerEmailRoutes } from "./modules/email/routes.js";
 import { registerTaskRoutes } from "./modules/tasks/routes.js";
 import { registerCronRoutes } from "./cron-routes.js";
+import { checkStatistics } from "./modules/store/statistics-check.js";
 import { todayInBrazil } from "./modules/court-communications/capture.js";
 import { registerAdminProcedureRoutes } from "./modules/admin-procedures/routes.js";
 import { registerInpiRoutes } from "./modules/inpi/routes.js";
@@ -615,6 +616,7 @@ export async function buildApp(options: BuildAppOptions) {
               })
             ).detail
           : last.detail,
+        statistics: await checkStatistics(options.db, datajud),
         translations: await fillUiTranslations(
           { db: options.db, studio: options.studio ?? null },
           { deadlineAt: Date.now() + 90_000 },
