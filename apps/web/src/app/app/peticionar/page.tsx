@@ -103,8 +103,9 @@ export default function FilingPage() {
       {error ? <Alert tone="error" title={error} /> : null}
       {filings === null ? <LoadingState label="Carregando protocolos" /> : null}
       {filings && connectors.length === 0 ? (
-        <Alert tone="info" title="Nenhum tribunal liberado ainda">
-          O peticionamento abre quando o tribunal credencia o acesso e o Admin homologa a conexão.
+        <Alert tone="info" title="Conecte o seu tribunal para peticionar">
+          Use o seu acesso e o seu certificado A1. O teste é feito na hora.{" "}
+          <a href="/app/conexoes#conectar">Conectar tribunal</a>
         </Alert>
       ) : null}
       {filings && canManage && !lawyer ? (
@@ -261,6 +262,18 @@ function FilingCard({
       {pending && lawyer && price ? (
         <SendForm orgId={orgId} filing={filing} lawyer={lawyer} price={price} onSent={onChanged} />
       ) : null}
+      {pending && lawyer ? (
+        <ManualForm
+          filing={filing}
+          url={connector?.officialUrl ?? null}
+          busy={busy}
+          onFiled={(protocol) =>
+            void act(() =>
+              hub.resolveFiling(orgId, filing.id, { outcome: "filed_manually", protocol }),
+            )
+          }
+        />
+      ) : null}
       {filing.status === "draft" && canManage ? (
         <div>
           <Button
@@ -328,6 +341,63 @@ function History({ orgId, filing }: { orgId: string; filing: HubFiling }) {
           </li>
         ))}
       </ul>
+    </details>
+  );
+}
+
+/** Tribunal que não aceita o envio integrado: a pessoa protocola lá e registra aqui. */
+function ManualForm({
+  filing,
+  url,
+  busy,
+  onFiled,
+}: {
+  filing: HubFiling;
+  url: string | null;
+  busy: boolean;
+  onFiled: (protocol: string) => void;
+}) {
+  const [protocol, setProtocol] = useState("");
+  const id = `man-${filing.id}`;
+  return (
+    <details open={filing.status === "rejected"}>
+      <summary>Protocolar no site do tribunal</summary>
+      <form
+        className="vj-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onFiled(protocol);
+        }}
+      >
+        <ol className="vj-steps">
+          <li>
+            Baixe a petição e os anexos em <a href="/app/documentos">Documentos</a>.
+          </li>
+          <li>
+            Entre no site do tribunal com o seu certificado
+            {url ? (
+              <>
+                {" "}
+                (
+                <a href={url} target="_blank" rel="noopener noreferrer">
+                  página do tribunal
+                </a>
+                )
+              </>
+            ) : null}{" "}
+            e faça o protocolo.
+          </li>
+          <li>Registre o número aqui para acompanhar.</li>
+        </ol>
+        <FormField id={id} label="Número do protocolo">
+          <Input id={id} required value={protocol} onChange={(e) => setProtocol(e.target.value)} />
+        </FormField>
+        <div className="vj-form-actions">
+          <Button type="submit" variant="secondary" loading={busy}>
+            Registrar protocolo
+          </Button>
+        </div>
+      </form>
     </details>
   );
 }

@@ -501,14 +501,17 @@ export async function resolveFiling(
     );
   }
   const { name } = await loadFiling(ctx, organizationId, id);
-  const received = input.outcome === "received";
+  const received = input.outcome !== "not_received";
+  const manual = input.outcome === "filed_manually";
   const [row] = await ctx.db
     .update(hubFilings)
     .set({
       status: received ? "protocolled" : "rejected",
-      message: received
-        ? "Protocolo informado pelo advogado após conferência no tribunal."
-        : "O advogado conferiu que o tribunal não recebeu. Pode enviar de novo.",
+      message: manual
+        ? "Protocolado pelo advogado no site do tribunal."
+        : received
+          ? "Protocolo informado pelo advogado após conferência no tribunal."
+          : "O advogado conferiu que o tribunal não recebeu. Pode enviar de novo.",
       ...(received
         ? { resultReference: await sealSecret(ctx, { protocolo: input.protocol }) }
         : {}),
@@ -518,7 +521,9 @@ export async function resolveFiling(
       and(
         eq(hubFilings.id, id),
         eq(hubFilings.organizationId, organizationId),
-        eq(hubFilings.status, "uncertain"),
+        manual
+          ? inArray(hubFilings.status, ["draft", "rejected"])
+          : eq(hubFilings.status, "uncertain"),
       ),
     )
     .returning();

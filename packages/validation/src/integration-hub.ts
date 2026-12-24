@@ -414,6 +414,8 @@ export const createFilingSchema = z
 export const resolveFilingSchema = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("received"), protocol: z.string().trim().min(3).max(60) }),
   z.object({ outcome: z.literal("not_received") }),
+  /** O próprio advogado protocolou no site do tribunal. */
+  z.object({ outcome: z.literal("filed_manually"), protocol: z.string().trim().min(3).max(60) }),
 ]);
 
 export const addCourtSchema = z.object({ court: slug });

@@ -97,6 +97,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
                   label: "Peticionar",
                   icon: "documentos-juridicos" as const,
                 },
+                { href: "/app/assinar", label: "Assinar", icon: "assinar" as const },
                 { href: "/app/integracoes", label: "Integrações", icon: "integracoes" as const },
                 { href: "/app/conexoes", label: "Minhas conexões", icon: "conexoes" as const },
               ]

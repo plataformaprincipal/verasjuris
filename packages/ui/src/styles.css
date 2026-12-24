@@ -4455,9 +4455,9 @@ html[data-theme="black"] {
   .vj-admin-shell {
     grid-template-rows: auto 1fr;
   }
-  .vj-admin-nav {
-    align-content: start;
-  }
+}
+.vj-admin-nav {
+  align-content: start;
 }
 .vj-admin-brand {
   display: grid;
@@ -4863,5 +4863,32 @@ html[data-theme="black"] {
 
   .vj-platform-strip a {
     flex: none;
+  }
+}
+
+.vj-form-narrow {
+  width: 100%;
+  max-width: 40rem;
+}
+
+.vj-doc-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--vj-space-2);
+}
+
+.vj-doc-picker > .vj-button {
+  position: relative;
+  cursor: pointer;
+}
+
+.vj-doc-picker > .vj-button:focus-within {
+  outline: 2px solid var(--vj-blue);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .vj-doc-picker {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

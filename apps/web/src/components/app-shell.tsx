@@ -23,6 +23,7 @@ import {
   LogOut,
   Menu as MenuIcon,
   KeyRound,
+  Signature,
   Plug,
   ScrollText,
   Shield,
@@ -78,6 +79,7 @@ type NavItem = {
     | "procedimentos"
     | "integracoes"
     | "conexoes"
+    | "assinar"
     | "ia"
     | "configuracoes-ia"
     | "oportunidades"
@@ -117,6 +119,7 @@ const icons = {
   procedimentos: Scale,
   integracoes: Plug,
   conexoes: KeyRound,
+  assinar: Signature,
   crm: Handshake,
   leads: ContactRound,
   clientes: UsersRound,

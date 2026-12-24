@@ -155,6 +155,23 @@ describe("Minhas conexões", () => {
     expect(again.json()).toMatchObject({ ok: true });
   });
 
+  it("prova na hora todos os serviços que usam chave própria", async () => {
+    respond = () => json({ data: { documents: { data: [] } }, documents: [], envelopes: [] });
+    const services: Record<string, Record<string, string>> = {
+      escavador: { token: "chave-escavador" },
+      d4sign: { token: "chave-d4sign", crypt_key: "cript" },
+      autentique: { token: "chave-autentique" },
+      pdfco: { token: "chave-pdfco" },
+    };
+    for (const [key, credentials] of Object.entries(services)) {
+      sent = [];
+      const res = await call(app, "POST", hub(`/connections/${key}`), { credentials }, cookie);
+      expect(res.json(), `${key} ${res.body}`).toMatchObject({ ok: true });
+      expect(sent, key).toHaveLength(1);
+      await call(app, "DELETE", hub(`/connectors/${key}/credentials`), undefined, cookie);
+    }
+  });
+
   it("restringe por pessoa", async () => {
     const stranger = await call(
       app,

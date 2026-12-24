@@ -398,6 +398,23 @@ describe("Peticionamento e importação", () => {
     expect((await send(other)).json<Json>().filing.status).toBe("protocolled");
   });
 
+  it("registra o protocolo que o advogado fez no site do tribunal", async () => {
+    const id = await draft(await upload("manual.pdf", makePdf("Peticao manual")));
+    const manual = () =>
+      call(
+        app,
+        "POST",
+        hub(`/filings/${id}/resolve`),
+        { outcome: "filed_manually", protocol: "PROT-777" },
+        cookie,
+      );
+    const done = await manual();
+    expect(done.json(), done.body).toMatchObject({
+      filing: { status: "protocolled", protocol: "PROT-777", authorization: null },
+    });
+    expect((await manual()).statusCode).toBe(409);
+  });
+
   it("recusa certificado de outra pessoa", async () => {
     const id = await draft(await upload("e.pdf", makePdf("Peticao E")));
     const name = (professionalName: string) =>
