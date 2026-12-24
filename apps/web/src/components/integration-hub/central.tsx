@@ -67,7 +67,11 @@ export function CentralCatalog({
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<IntegrationMode | null>(null);
   const withMode = useMemo(
-    () => items.map((item) => ({ item, mode: integrationMode(item.key, item.accessMode) })),
+    () =>
+      items.map((item) => ({
+        item,
+        mode: item.fallbackMode ?? integrationMode(item.key, item.accessMode),
+      })),
     [items],
   );
   const visible = withMode.filter(

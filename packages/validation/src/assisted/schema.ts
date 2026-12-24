@@ -140,6 +140,14 @@ export const assistedRequirementSchema = z
 
 export const closeAssistedRequestSchema = z.object({ outcome: z.enum(ASSISTED_OUTCOMES) });
 
+/** Endereço oficial já preenchido com as respostas. Data vira AAAAMMDD, como as agendas pedem. */
+export function renderAssistedUrl(url: string, values: Record<string, string>): string {
+  return url.replace(/\{\{([a-z0-9_]+)\}\}/g, (_all, name: string) => {
+    const value = values[name]?.trim() ?? "";
+    return encodeURIComponent(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value.replace(/-/g, "") : value);
+  });
+}
+
 /** Texto pronto para copiar. Linha com campo sem resposta é omitida, sem inventar nada. */
 export function renderAssistedText(template: string, values: Record<string, string>): string {
   return template

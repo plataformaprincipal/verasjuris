@@ -67,7 +67,7 @@ describe("Assistido, consultas e parceiros", () => {
 
   it("prepara o pedido do INSS com respostas cifradas", async () => {
     const guides = await call(app, "GET", base("/guides"), undefined, client);
-    expect(guides.json<Json>().items).toHaveLength(40);
+    expect(guides.json<Json>().items).toHaveLength(44);
     const created = await call(
       app,
       "POST",
@@ -333,7 +333,7 @@ describe("Assistido, consultas e parceiros", () => {
     expect(shown.body).toContain("Aviso novo do Admin.");
     await save({ active: false });
     const paused = await call(app, "GET", base("/guides"), undefined, client);
-    expect(paused.json<Json>().items).toHaveLength(39);
+    expect(paused.json<Json>().items).toHaveLength(43);
     const restored = await call(
       app,
       "DELETE",
@@ -362,7 +362,7 @@ describe("Assistido, consultas e parceiros", () => {
     );
     expect(unsafe.statusCode).toBe(400);
     const list = await call(app, "GET", base("/lookups"), undefined, client);
-    expect(list.json<Json>().sources).toHaveLength(21);
+    expect(list.json<Json>().sources).toHaveLength(30);
     expect(list.json<Json>().items).toMatchObject([{ term: "Tema 1102" }]);
   });
 });

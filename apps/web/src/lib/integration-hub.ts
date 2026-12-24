@@ -45,6 +45,7 @@ export type HubConnector = {
   callable: boolean;
   selfService: boolean;
   connectionStatus: "pending" | "active" | "failed" | null;
+  fallbackMode: "assisted" | "lookup" | null;
   down: boolean;
   lastWorkedAt: string | null;
   creditsPerCall: number;

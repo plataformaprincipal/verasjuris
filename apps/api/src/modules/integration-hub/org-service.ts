@@ -10,7 +10,7 @@ import {
   jurisWorkCreditBalances,
 } from "@verasjuris/database";
 import { consumeNamedBucket, generateOpaqueToken, hashOpaqueToken } from "@verasjuris/security";
-import { AppError } from "@verasjuris/types";
+import { AppError, FALLBACK_MODES } from "@verasjuris/types";
 import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { requireOrganizationPermission } from "../auth/routes.js";
 import type { RequestMeta } from "../auth/service.js";
@@ -29,11 +29,20 @@ import {
 } from "./context.js";
 import { serializeExecution, withoutFiles } from "./execution.js";
 
+/** Sem chave, sem cadastro ou fora do ar: a pessoa usa o site oficial em vez de esperar. */
+function fallbackMode(row: HubConnector, connection: string | null, hasPlatformApp: boolean) {
+  const mode = FALLBACK_MODES[row.key];
+  if (!mode || row.status === "operational" || row.status === "unavailable") return null;
+  if (mode === "assisted" && (hasPlatformApp || connection === "active")) return null;
+  return mode;
+}
+
 /** Visão do usuário: sem custo interno, endereço técnico ou modelo de chamada. */
 function serializeForOrganization(
   row: HubConnector,
   connection: { filledFields: string[]; status: string } | null,
   availability: Availability,
+  hasPlatformApp: boolean,
 ) {
   const organizationCredential =
     row.credentialScope === "organization" || row.credentialScope === "either";
@@ -51,6 +60,7 @@ function serializeForOrganization(
     nativePath: row.nativePath,
     selfService: isSelfService(row),
     connectionStatus: connection?.status ?? null,
+    fallbackMode: fallbackMode(row, connection?.status ?? null, hasPlatformApp),
     limitations: row.limitations,
     custom: row.ownerOrganizationId !== null,
     callable: isCallable(row) && !row.nativePath,
@@ -84,7 +94,7 @@ export async function listConnectors(
 ) {
   requireOrganizationPermission(account, organizationId, "integration.read");
   await ensureHubCatalog(ctx.db);
-  const [rows, connections, balance, availability] = await Promise.all([
+  const [rows, connections, balance, availability, platform] = await Promise.all([
     ctx.db.query.hubConnectors.findMany({
       where: or(
         isNull(hubConnectors.ownerOrganizationId),
@@ -103,13 +113,23 @@ export async function listConnectors(
       ),
     }),
     loadAvailability(ctx.db),
+    ctx.db.query.hubConnections.findMany({
+      where: isNull(hubConnections.organizationId),
+      columns: { connectorId: true },
+    }),
   ]);
+  const withApp = new Set(platform.map((item) => item.connectorId));
   const byConnector = new Map(connections.map((item) => [item.connectorId, item]));
   return {
     liveCalls: ctx.liveCalls,
     creditBalance: balance?.balance ?? 0,
     items: rows.map((row) =>
-      serializeForOrganization(row, byConnector.get(row.id) ?? null, availability(row.id)),
+      serializeForOrganization(
+        row,
+        byConnector.get(row.id) ?? null,
+        availability(row.id),
+        withApp.has(row.id),
+      ),
     ),
   };
 }

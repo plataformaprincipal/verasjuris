@@ -89,7 +89,10 @@ export default function ConnectionsPage() {
       </EmptyState>
     );
   }
-  const found = (data?.available ?? []).filter((item) => matchesSearch(item, search));
+  // Sem o cadastro do VerasJuris no provedor, o serviço aparece como Assistido na Central.
+  const found = (data?.available ?? []).filter(
+    (item) => item.oauth?.ready !== false && matchesSearch(item, search),
+  );
 
   return (
     <div className="vj-hub">
@@ -170,13 +173,7 @@ export default function ConnectionsPage() {
                           <strong>{item.name}</strong>
                           <p>{item.purpose}</p>
                           <span className="vj-hub-tile-foot">
-                            <span
-                              className={`vj-state vj-state-${
-                                item.oauth && !item.oauth.ready ? "neutral" : "info"
-                              }`}
-                            >
-                              {item.oauth && !item.oauth.ready ? "Em preparação" : "Conectar"}
-                            </span>
+                            <span className="vj-state vj-state-info">Conectar</span>
                           </span>
                         </button>
                       ))}

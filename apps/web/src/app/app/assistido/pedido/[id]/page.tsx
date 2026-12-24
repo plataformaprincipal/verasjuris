@@ -12,11 +12,13 @@ import {
   Select,
   Textarea,
 } from "@verasjuris/ui";
+import { FALLBACK_MODES } from "@verasjuris/types";
 import {
   ASSISTED_OUTCOME_LABELS,
   ASSISTED_OUTCOMES,
   ASSISTED_STATUS_LABELS,
   renderAssistedText,
+  renderAssistedUrl,
   type AssistedGuide,
   type AssistedOutcome,
   type AssistedQuestion,
@@ -92,7 +94,9 @@ function RequestView({ id, orgId, canWrite }: { id: string; orgId: string; canWr
   const service = guide?.services.find((item) => item.key === request.serviceKey) ?? null;
   const locked = !canWrite || request.status === "closed";
   const preparing = request.status === "preparing";
-  const shared = { orgId, request, act, busy, locked };
+  // Nuvem e agenda da própria pessoa: não há protocolo, prazo nem advogado a chamar.
+  const ownTool = request.guideKey in FALLBACK_MODES;
+  const shared = { orgId, request, act, busy, locked, ownTool };
   return (
     <div className="vj-hub">
       <Breadcrumb
@@ -131,21 +135,25 @@ function RequestView({ id, orgId, canWrite }: { id: string; orgId: string; canWr
           ) : null}
           {service.documents.length > 0 ? <Checklist {...shared} service={service} /> : null}
           {service.template ? <ReadyText service={service} answers={answers} /> : null}
-          <Send service={service} />
+          <Send service={service} answers={answers} ownTool={ownTool} />
         </>
       ) : (
         <Alert tone="info" title="Roteiro em revisão">
           Seus dados, protocolo e prazos continuam aqui.
         </Alert>
       )}
-      {preparing ? <Protocol {...shared} /> : <Filed request={request} />}
-      <CallLawyer
-        orgId={orgId}
-        request={request}
-        area={guide?.area ?? null}
-        locked={locked}
-        onChanged={() => void load()}
-      />
+      {ownTool ? null : (
+        <>
+          {preparing ? <Protocol {...shared} /> : <Filed request={request} />}
+          <CallLawyer
+            orgId={orgId}
+            request={request}
+            area={guide?.area ?? null}
+            locked={locked}
+            onChanged={() => void load()}
+          />
+        </>
+      )}
       {locked ? null : (
         <Finish
           {...shared}
@@ -172,6 +180,7 @@ type Shared = {
   act: Act;
   busy: boolean;
   locked: boolean;
+  ownTool: boolean;
 };
 
 function Questions({
@@ -390,11 +399,19 @@ function ReadyText({
   );
 }
 
-function Send({ service }: { service: AssistedService }) {
+function Send({
+  service,
+  answers,
+  ownTool,
+}: {
+  service: AssistedService;
+  answers: Record<string, string>;
+  ownTool: boolean;
+}) {
   return (
     <section className="vj-card vj-stack" aria-labelledby="enviar">
       <h2 id="enviar" className="vj-card-title">
-        Enviar no site oficial
+        {ownTool ? "Fazer na sua conta" : "Enviar no site oficial"}
       </h2>
       <ol className="vj-steps">
         {service.steps.map((step) => (
@@ -404,7 +421,7 @@ function Send({ service }: { service: AssistedService }) {
       <div className="vj-form-actions">
         <a
           className="vj-button vj-button-primary"
-          href={service.url}
+          href={renderAssistedUrl(service.url, answers)}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -413,7 +430,8 @@ function Send({ service }: { service: AssistedService }) {
         </a>
       </div>
       <p className="vj-hint">
-        Quem envia é você, com o seu login. O VerasJuris não pede a sua senha.
+        {ownTool ? "Você usa o seu login." : "Quem envia é você, com o seu login."} O VerasJuris não
+        pede a sua senha.
       </p>
     </section>
   );
@@ -637,6 +655,7 @@ function Finish({
   request,
   act,
   busy,
+  ownTool,
   onDelete,
 }: Shared & { onDelete: () => Promise<void> }) {
   const [matters, setMatters] = useState<Array<{ id: string; title: string }>>([]);
@@ -672,7 +691,15 @@ function Finish({
         </FormField>
       ) : null}
       {request.status === "preparing" ? (
-        <div>
+        <div className="vj-form-actions">
+          {ownTool ? (
+            <Button
+              disabled={busy}
+              onClick={() => void act(() => assisted.close(orgId, request.id, "granted"))}
+            >
+              Concluir
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             disabled={busy}

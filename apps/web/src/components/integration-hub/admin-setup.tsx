@@ -99,10 +99,11 @@ export function AdminSetup({ items, onDone }: { items: HubAdminConnector[]; onDo
   return (
     <section className="vj-card vj-stack" aria-labelledby="falta">
       <h2 id="falta" className="vj-card-title">
-        Falta só você: {pending.length} {pending.length === 1 ? "passo" : "passos"}
+        Opcional: ligar o modo automático
       </h2>
       <p className="vj-hint">
-        São cadastros gratuitos que precisam do seu login. Cada um leva alguns minutos.
+        Tudo já funciona em modo Assistido ou Consulta. Com estes cadastros gratuitos, que pedem o
+        seu login, passa a ser automático.
       </p>
       {notice ? <Alert tone="info" title={notice} /> : null}
       {pending.map((task) => (

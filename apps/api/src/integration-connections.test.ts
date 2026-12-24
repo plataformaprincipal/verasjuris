@@ -371,6 +371,13 @@ describe("Minhas conexões", () => {
   });
 
   it("login autorizado: exige o aplicativo do VerasJuris, valida o retorno e renova a chave", async () => {
+    const modeOf = async (key: string) => {
+      const catalog = await call(app, "GET", hub("/connectors"), undefined, cookie);
+      return catalog.json<{ items: Json[] }>().items.find((i) => i.key === key)!.fallbackMode;
+    };
+    // Sem cadastro ou chave, há sempre um caminho que funciona; com cadastro, ele sai de cena.
+    expect(await modeOf("ceis")).toBe("lookup");
+    expect(await modeOf("onedrive")).toBe("assisted");
     const early = await call(app, "POST", hub("/connections/onedrive/oauth"), {}, cookie);
     expect(early.statusCode).toBe(503);
     const saved = await call(
@@ -384,6 +391,7 @@ describe("Minhas conexões", () => {
       ready: true,
       redirectUri: "https://www.exemplo.com/app/conexoes/autorizado",
     });
+    expect(await modeOf("onedrive")).toBeNull();
     const start = await call(app, "POST", hub("/connections/onedrive/oauth"), {}, cookie);
     const url = new URL(start.json<Json>().url);
     expect(url.origin).toBe("https://login.microsoftonline.com");
