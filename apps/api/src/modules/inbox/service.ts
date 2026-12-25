@@ -35,6 +35,15 @@ import { requirePlatformPermission } from "../platform-admin/authorize.js";
 export type InboxDeps = { db: AppDatabase; email?: EmailProvider; webOrigin?: string };
 type Thread = typeof chatThreads.$inferSelect;
 
+export const clock = (date: Date) =>
+  date.toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
 /** Aviso dentro da plataforma. O aviso pertence a uma organização da própria pessoa. */
 export async function notifyUser(
   db: AppDatabase,
@@ -138,6 +147,9 @@ const threadView = (row: Thread) => ({
   audience: row.audience,
   subject: row.subject,
   status: row.status,
+  urgent: row.urgent,
+  dueAt: row.dueAt?.toISOString() ?? null,
+  answered: row.firstResponseAt !== null,
   priority: row.priority,
   engagementId: row.engagementId,
   assignedToUserId: row.assignedToUserId,
@@ -297,6 +309,28 @@ async function hasPrioritySupport(db: AppDatabase, account: SessionAccount): Pro
   return false;
 }
 
+/** Minutos para a primeira resposta de quem contratou Suporte Crítico; null = não contratou. */
+export async function urgentMinutes(
+  db: AppDatabase,
+  account: SessionAccount,
+): Promise<number | null> {
+  const entitlements = new EntitlementService(db);
+  for (const { organizationId, membershipStatus } of account.memberships) {
+    if (membershipStatus !== "active") continue;
+    const plan = await entitlements.checkFeature({
+      organizationId,
+      featureKey: "support.critical",
+    });
+    if (!plan.allowed) continue;
+    const time = await entitlements.checkFeature({
+      organizationId,
+      featureKey: "support.response_minutes",
+    });
+    return time.limitValue ?? 60;
+  }
+  return null;
+}
+
 export async function openSupport(
   deps: InboxDeps,
   account: SessionAccount,
@@ -317,12 +351,19 @@ export async function openSupport(
   if ((open?.value ?? 0) >= 10) {
     throw new AppError("RATE_LIMIT", "Você já tem 10 atendimentos abertos. Continue em um deles.");
   }
-  const priority = await hasPrioritySupport(db, account);
+  const minutes = input.urgent ? await urgentMinutes(db, account) : null;
+  if (input.urgent && minutes === null) {
+    throw new AppError("PLAN_LIMIT_REACHED", "Marcar como urgente faz parte do Suporte Crítico.");
+  }
+  const priority = minutes !== null || (await hasPrioritySupport(db, account));
+  const dueAt = minutes === null ? null : new Date(Date.now() + minutes * 60_000);
   const [thread] = await db
     .insert(chatThreads)
     .values({
       kind: "support",
       priority: priority ? "high" : "normal",
+      urgent: dueAt !== null,
+      dueAt,
       audience: input.audience,
       subject: input.subject,
       status: "waiting_team",
@@ -338,7 +379,7 @@ export async function openSupport(
   });
   for (const person of staff.filter((item) => /SUPER_ADMIN|SUPPORT/.test(item.roleKey))) {
     await notifyUser(db, person.userId, {
-      title: priority ? "Atendimento prioritário" : "Novo atendimento",
+      title: dueAt ? "URGENTE" : priority ? "Atendimento prioritário" : "Novo atendimento",
       message: input.subject,
       resourceType: "support_thread",
       resourceId: thread!.id,
@@ -350,8 +391,10 @@ export async function openSupport(
     await dispatchTransactionalEmail(db, deps.email, {
       kind: "engagement_update",
       to: contact.email,
-      subject: "Atendimento prioritário esperando resposta",
-      text: `Um assinante do Suporte Premium abriu um atendimento.\n\n${deps.webOrigin ?? ""}/admin/suporte`,
+      subject: dueAt
+        ? `Urgente: responda até ${clock(dueAt)}`
+        : "Atendimento prioritário esperando resposta",
+      text: `${dueAt ? "Um cliente do Suporte Crítico abriu uma urgência." : "Um assinante do Suporte Premium abriu um atendimento."}\n\n${deps.webOrigin ?? ""}/admin/suporte`,
       recipientUserId: contact.id,
       organizationId: null,
       idempotencyKey: `priority_support:${thread!.id}:${contact.id}`,
@@ -535,6 +578,7 @@ export async function supportQueue(
       )
       .orderBy(
         sql`case ${chatThreads.status} when 'waiting_team' then 0 when 'waiting_user' then 1 else 2 end`,
+        sql`case when ${chatThreads.urgent} and ${chatThreads.firstResponseAt} is null then 0 else 1 end`,
         sql`case ${chatThreads.priority} when 'high' then 0 when 'normal' then 1 else 2 end`,
         asc(chatThreads.lastMessageAt),
       )
@@ -583,10 +627,13 @@ export async function supportReply(
   requirePlatformPermission(account, "platform.support.write");
   const thread = await supportThread(deps.db, id);
   await addMessage(deps, thread, account.user.id, input, true);
-  if (!thread.assignedToUserId) {
+  if (!thread.assignedToUserId || !thread.firstResponseAt) {
     await deps.db
       .update(chatThreads)
-      .set({ assignedToUserId: account.user.id })
+      .set({
+        assignedToUserId: thread.assignedToUserId ?? account.user.id,
+        firstResponseAt: thread.firstResponseAt ?? new Date(),
+      })
       .where(eq(chatThreads.id, id));
   }
   return supportDetail(deps.db, account, id);

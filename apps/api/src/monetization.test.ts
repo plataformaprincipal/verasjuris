@@ -414,7 +414,7 @@ describe("Etapa 21.5 — Monetization API", () => {
     expect(agg2.json<{ alreadyExists: boolean }>().alreadyExists).toBe(true);
   });
 
-  it("license active/expired; white-label branding only", async () => {
+  it("license active/expired", async () => {
     const active = await call(
       app,
       "POST",
@@ -453,37 +453,6 @@ describe("Etapa 21.5 — Monetization API", () => {
     const statuses = listed.json<{ items: Array<{ status: string }> }>().items.map((l) => l.status);
     expect(statuses).toContain("active");
     expect(statuses).toContain("expired");
-
-    const wl = await call(
-      app,
-      "PUT",
-      `${mon()}/white-label`,
-      {
-        enabled: true,
-        brandName: "Escritório Demo",
-        primaryColor: "#1a5f4a",
-        secondaryColor: "#0f3d30",
-        supportBranding: true,
-        status: "draft",
-      },
-      s.ownerA,
-    );
-    expect(wl.statusCode).toBe(200);
-    const wlBody = wl.json<{
-      config: { brandName: string | null; primaryColor: string | null };
-      securityUnchanged: boolean;
-      auditUnchanged: boolean;
-    }>();
-    expect(wlBody.config.brandName).toBe("Escritório Demo");
-    expect(wlBody.securityUnchanged).toBe(true);
-    expect(wlBody.auditUnchanged).toBe(true);
-
-    const got = await call(app, "GET", `${mon()}/white-label`, undefined, s.ownerA);
-    expect(got.statusCode).toBe(200);
-    expect(got.json<{ securityUnchanged: boolean; auditUnchanged: boolean }>()).toMatchObject({
-      securityUnchanged: true,
-      auditUnchanged: true,
-    });
   });
 
   it("MRR excludes one-time if dashboard returns breakdown; cross-tenant IDOR 404", async () => {

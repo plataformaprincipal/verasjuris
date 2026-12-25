@@ -17,9 +17,11 @@ export async function registerPublicApiRoutes(app: FastifyInstance, deps: ApiDep
   app.get("/openapi.json", async () => openApi(deps.webOrigin));
 
   const enter = async (request: FastifyRequest) => {
-    // Antes de conferir a chave: limita quem tenta adivinhar.
-    if (!deps.rateLimiter.consume(`public-api:${request.ip}`, 600, 60_000).allowed) {
-      throw new AppError("RATE_LIMIT", "Muitas consultas deste endereço. Aguarde um minuto.");
+    // Antes de conferir a chave: limita quem insiste com a mesma. O IP não serve, porque
+    // as consultas chegam pelo servidor do site.
+    const key = request.headers.authorization?.split(".")[0]?.slice(0, 80) ?? request.ip;
+    if (!deps.rateLimiter.consume(`public-api:${key}`, 600, 60_000).allowed) {
+      throw new AppError("RATE_LIMIT", "Muitas consultas com esta chave. Aguarde um minuto.");
     }
     return authenticateApiCredential(db, request);
   };

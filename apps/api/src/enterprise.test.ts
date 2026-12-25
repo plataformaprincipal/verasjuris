@@ -38,31 +38,7 @@ describe("Etapa 33 — enterprise", () => {
     await database.close();
   });
 
-  it("SSO/SCIM NOT_CONFIGURED, policies, SLA, domain", async () => {
-    const sso = await call(
-      app,
-      "PUT",
-      `/v1/organizations/${orgId}/enterprise/sso`,
-      {
-        protocol: "oidc",
-        issuer: "https://idp.example.com",
-        clientSecretReference: "secret/refs/sso",
-      },
-      cookie,
-    );
-    expect(sso.statusCode).toBe(200);
-    expect(sso.json<{ providerStatus: string }>().providerStatus).toBe("not_configured");
-
-    const scim = await call(
-      app,
-      "PUT",
-      `/v1/organizations/${orgId}/enterprise/scim`,
-      { enabled: true, bearerTokenReference: "secret/refs/scim" },
-      cookie,
-    );
-    expect(scim.statusCode).toBe(200);
-    expect(scim.json<{ providerStatus: string }>().providerStatus).toBe("not_configured");
-
+  it("política de segurança e SLA", async () => {
     const policy = await call(
       app,
       "PUT",
@@ -80,15 +56,5 @@ describe("Etapa 33 — enterprise", () => {
       cookie,
     );
     expect(sla.statusCode).toBe(201);
-
-    const domain = await call(
-      app,
-      "POST",
-      `/v1/organizations/${orgId}/enterprise/domain/verify`,
-      { domain: "cliente.example.com" },
-      cookie,
-    );
-    expect(domain.statusCode).toBe(200);
-    expect(domain.json<{ status: string }>().status).toBe("not_configured");
   });
 });

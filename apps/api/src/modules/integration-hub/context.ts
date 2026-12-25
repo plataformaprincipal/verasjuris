@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { resolveTxt } from "node:dns/promises";
 import {
   INTEGRATION_CATALOG,
   NotConfiguredKeyManagementProvider,
@@ -35,6 +36,8 @@ export type HubContext = {
   liveCalls: boolean;
   /** Consulta real de prova dos módulos próprios; devolve o que foi comprovado. */
   nativeProbes: Record<string, () => Promise<string>>;
+  /** Registros TXT do DNS, para provar de quem é um domínio. */
+  resolveTxt: (name: string) => Promise<string[][]>;
   secrets: SecretReferenceCodec;
   hash: (value: string) => string;
 };
@@ -42,6 +45,7 @@ export type HubContext = {
 export type HubOptions = {
   transport?: HubTransport;
   liveCalls?: boolean;
+  resolveTxt?: HubContext["resolveTxt"];
   nativeProbes?: Record<string, () => Promise<string>>;
 };
 
@@ -53,6 +57,7 @@ export function createHubContext(deps: ApiDeps, options: HubOptions = {}): HubCo
     deps,
     transport: options.transport ?? secureHubTransport,
     liveCalls: options.liveCalls ?? (flag === "1" || flag === "true"),
+    resolveTxt: options.resolveTxt ?? resolveTxt,
     nativeProbes: options.nativeProbes ?? {},
     secrets: createSecretReferenceCodec({
       kms: deps.keyManagementProvider ?? new NotConfiguredKeyManagementProvider(),

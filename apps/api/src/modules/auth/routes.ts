@@ -62,6 +62,7 @@ import type {
   SSOProvider,
   SCIMProvider,
 } from "@verasjuris/ai";
+import { isCustomerOrigin } from "../corporate/brand-lookup.js";
 import {
   authorizeAccess,
   findSession,
@@ -238,8 +239,14 @@ function meta(request: FastifyRequest): RequestMeta {
   };
 }
 
-function emailContext(deps: ApiDeps): AuthEmailContext {
-  return { provider: deps.email, webOrigin: deps.webOrigin };
+/** De onde a pessoa está usando o sistema: o endereço oficial ou o da empresa dela, já provado. */
+export async function requestOrigin(deps: ApiDeps, request: FastifyRequest): Promise<string> {
+  const origin = request.headers.origin;
+  return origin && (await isCustomerOrigin(deps.db, origin)) ? origin : deps.webOrigin;
+}
+
+async function emailContext(deps: ApiDeps, request: FastifyRequest): Promise<AuthEmailContext> {
+  return { provider: deps.email, webOrigin: await requestOrigin(deps, request) };
 }
 
 function cookieOptions(secure: boolean) {
@@ -302,7 +309,7 @@ export function requireOrganizationPermission(
   return membership;
 }
 
-function setSessionCookie(reply: FastifyReply, token: string, secure: boolean): void {
+export function setSessionCookie(reply: FastifyReply, token: string, secure: boolean): void {
   reply.setCookie(SESSION_COOKIE, token, cookieOptions(secure));
 }
 
@@ -330,7 +337,7 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: ApiDeps): P
       registerInput,
       meta(request),
       deps.events,
-      emailContext(deps),
+      await emailContext(deps, request),
     );
     setSessionCookie(reply, result.token, deps.secureCookies);
     return reply.status(201).send({
@@ -358,7 +365,7 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: ApiDeps): P
       body,
       meta(request),
       deps.events,
-      emailContext(deps),
+      await emailContext(deps, request),
     );
     if (result.status === "code_required") {
       const { challenge, sentTo, expiresInMinutes } = result;
@@ -404,7 +411,7 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: ApiDeps): P
       deps.db,
       body.email,
       meta(request),
-      emailContext(deps),
+      await emailContext(deps, request),
     );
     return reply.send(result);
   });
@@ -429,21 +436,32 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: ApiDeps): P
       deps.db,
       body.email,
       meta(request),
-      emailContext(deps),
+      await emailContext(deps, request),
     );
     return reply.send(result);
   });
 
   app.post("/auth/password-reset/confirm", async (request, reply) => {
     const body = parseInput(passwordResetConfirmSchema, request.body ?? {});
-    const result = await confirmPasswordReset(deps.db, body, meta(request), emailContext(deps));
+    const result = await confirmPasswordReset(
+      deps.db,
+      body,
+      meta(request),
+      await emailContext(deps, request),
+    );
     return reply.send(result);
   });
 
   app.post("/auth/password/change", async (request, reply) => {
     const account = await requireAccount(deps, request);
     const body = parseInput(changePasswordSchema, request.body ?? {});
-    const result = await changePassword(deps.db, account, body, meta(request), emailContext(deps));
+    const result = await changePassword(
+      deps.db,
+      account,
+      body,
+      meta(request),
+      await emailContext(deps, request),
+    );
     return reply.send(result);
   });
 

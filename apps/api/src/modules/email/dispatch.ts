@@ -17,6 +17,7 @@ import {
 } from "@verasjuris/database";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { emailBrand } from "../corporate/brand-lookup.js";
 import { translateUi } from "../i18n/ui.js";
 
 export function hashEmailAddress(email: string): string {
@@ -37,9 +38,49 @@ export type DispatchEmailInput = {
   metadata?: Record<string, string>;
 };
 
+type Brand = { name: string; color: string };
+
+/** Marca própria: troca o nome e as cores. Cobrança e convite do Admin continuam do VerasJuris. */
+async function withBrand(db: AppDatabase, input: DispatchEmailInput) {
+  const brand = ["order_confirmation", "payment_update", "platform_invitation"].includes(input.kind)
+    ? null
+    : await emailBrand(db, input.organizationId, extractActionUrlFromText(input.text));
+  if (!brand) return { input, brand: undefined };
+  const rename = (text: string) => text.replaceAll("VerasJuris", brand.name);
+  // O endereço muda junto quando a empresa tem domínio próprio no ar.
+  const text = brand.origin
+    ? input.text.replace(/https:\/\/(?:www\.)?verasjuris\.com(?=\/)/g, brand.origin)
+    : input.text;
+  return {
+    brand,
+    input: { ...input, subject: rename(input.subject), text: rename(text) },
+  };
+}
+
+function branded(input: DispatchEmailInput, brand: Brand): string {
+  const rename = (text: string) => text.replaceAll("VerasJuris", brand.name);
+  return renderTransactionalEmailHtml({
+    kind: input.kind,
+    subject: input.subject,
+    text: input.text,
+    actionUrl: extractActionUrlFromText(input.text),
+    brand,
+    labels: {
+      kind: kindLabel(input.kind),
+      action: rename(EMAIL_LABELS.action),
+      open: EMAIL_LABELS.open,
+      footer: rename(EMAIL_LABELS.footer),
+    },
+  });
+}
+
 /** Escreve o e-mail no idioma da conta. O que não tem tradução segue em português. */
-async function inRecipientLanguage(db: AppDatabase, input: DispatchEmailInput) {
-  const same = { subject: input.subject, text: input.text, html: input.html };
+async function inRecipientLanguage(db: AppDatabase, input: DispatchEmailInput, brand?: Brand) {
+  const same = {
+    subject: input.subject,
+    text: input.text,
+    html: input.html ?? (brand ? branded(input, brand) : undefined),
+  };
   if (input.html) return same;
   const [person] = await db
     .select({ locale: profiles.locale })
@@ -52,9 +93,9 @@ async function inRecipientLanguage(db: AppDatabase, input: DispatchEmailInput) {
   const [subject, kind, action, open, footer, ...body] = await translateUi(db, person.locale, [
     input.subject,
     kindLabel(input.kind),
-    EMAIL_LABELS.action,
+    brand ? EMAIL_LABELS.action.replace("VerasJuris", brand.name) : EMAIL_LABELS.action,
     EMAIL_LABELS.open,
-    EMAIL_LABELS.footer,
+    brand ? EMAIL_LABELS.footer.replace("VerasJuris", brand.name) : EMAIL_LABELS.footer,
     ...lines,
   ]);
   const text = body.join("\n");
@@ -67,6 +108,7 @@ async function inRecipientLanguage(db: AppDatabase, input: DispatchEmailInput) {
       text,
       actionUrl: extractActionUrlFromText(input.text),
       lang: person.locale,
+      brand,
       labels: { kind: kind!, action: action!, open: open!, footer: footer! },
     }),
   };
@@ -79,8 +121,9 @@ async function inRecipientLanguage(db: AppDatabase, input: DispatchEmailInput) {
 export async function dispatchTransactionalEmail(
   db: AppDatabase,
   provider: EmailProvider,
-  input: DispatchEmailInput,
+  original: DispatchEmailInput,
 ): Promise<{ result: SendEmailResult; dispatchId: string; replayed: boolean }> {
+  const { input, brand } = await withBrand(db, original);
   const existing = await db.query.emailDispatches.findFirst({
     where: eq(emailDispatches.idempotencyKey, input.idempotencyKey),
   });
@@ -157,7 +200,8 @@ export async function dispatchTransactionalEmail(
   const message: OutboundEmail = {
     kind: input.kind,
     to: input.to,
-    ...(await inRecipientLanguage(db, input).catch(() => ({
+    ...(brand ? { fromName: brand.name } : {}),
+    ...(await inRecipientLanguage(db, input, brand).catch(() => ({
       subject: input.subject,
       text: input.text,
       html: input.html,

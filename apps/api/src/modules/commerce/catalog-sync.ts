@@ -521,15 +521,21 @@ export async function listCommercialCatalog(
   };
 }
 
-/** Ensures catalog is seeded; used by MonetizationService.ensureDefaultPlanProducts. */
+/** Aplica uma versão nova do catálogo. Roda na rotina de cinco minutos, nunca na visita. */
+export async function refreshCommercialCatalog(db: AppDatabase): Promise<boolean> {
+  if ((await readSetting(db, "catalog"))?.value.revision === CATALOG_REVISION) return false;
+  await syncCommercialCatalog(db);
+  return true;
+}
+
+/** Garante que existe catálogo. Só um banco vazio espera a carga completa. */
 export async function ensureCommercialCatalogSeeded(
   db: AppDatabase,
 ): Promise<CatalogSyncResult | { seeded: false; legacyTouched: number }> {
   const existing = await db.query.monetizationProducts.findFirst({
     where: eq(monetizationProducts.commercialVersion, COMMERCIAL_VERSION),
   });
-  const synced = (await readSetting(db, "catalog"))?.value.revision === CATALOG_REVISION;
-  if (existing && synced) {
+  if (existing) {
     const legacy = await db
       .update(monetizationProducts)
       .set({

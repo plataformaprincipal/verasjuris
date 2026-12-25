@@ -56,6 +56,7 @@ import {
   type OnboardingRegisterInput,
 } from "@verasjuris/validation";
 import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { corporateLoginRequired } from "../corporate/login-policy.js";
 import { ensureCrmCatalog } from "../crm/catalog.js";
 import { ensureLegalAreasCatalog } from "../intake/catalog.js";
 import { ensureJudicialReferenceCatalog } from "../judicial/catalog.js";
@@ -694,6 +695,12 @@ export async function loginAccount(
     ),
   });
   if (staff) return startEmailCode(db, user, meta, email);
+  if (await corporateLoginRequired(db, user)) {
+    throw new AppError(
+      "AUTHORIZATION_ERROR",
+      "Sua empresa pede o login corporativo. Use o botão Entrar com a conta da empresa.",
+    );
+  }
   return openSession(db, user.id, meta, events, false);
 }
 
@@ -846,12 +853,13 @@ export async function verifyLoginCode(
   return openSession(db, row.userId, meta, events, true);
 }
 
-async function openSession(
+export async function openSession(
   db: AppDatabase,
   userId: string,
   meta: RequestMeta,
   events: InProcessEventBus,
   mfaVerified: boolean,
+  method = mfaVerified ? "password_email_code" : "password",
 ): Promise<Extract<LoginResult, { status: "signed_in" }>> {
   const now = new Date();
   const issued = await db.transaction(async (tx) => {
@@ -865,7 +873,7 @@ async function openSession(
       source: "api",
       requestId: meta.requestId,
       ip: meta.ip,
-      metadata: { method: mfaVerified ? "password_email_code" : "password" },
+      metadata: { method },
     });
     return session;
   });

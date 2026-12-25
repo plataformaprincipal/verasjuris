@@ -40,6 +40,8 @@ export type OutboundEmail = {
   text: string;
   /** HTML opcional; se omitido, o provedor Resend gera a partir do texto. */
   html?: string;
+  /** Nome de quem envia, no lugar de VerasJuris. */
+  fromName?: string;
   /** Presente apenas no adapter de memória (testes/dev). Nunca expor via API pública. */
   token?: string;
   metadata?: Record<string, string>;

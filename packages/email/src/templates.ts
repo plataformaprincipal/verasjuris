@@ -8,6 +8,8 @@ export type EmailTemplateRenderInput = {
   preheader?: string;
   /** Textos fixos já traduzidos; sem eles vale o português. */
   lang?: string;
+  /** Marca própria do cliente. */
+  brand?: { name: string; color: string };
   labels?: { kind: string; action: string; open: string; footer: string };
 };
 
@@ -24,6 +26,7 @@ export const EMAIL_LABELS = {
  */
 export function renderTransactionalEmailHtml(input: EmailTemplateRenderInput): string {
   const labels = input.labels ?? { ...EMAIL_LABELS, kind: kindLabel(input.kind) };
+  const color = /^#[0-9a-f]{6}$/i.test(input.brand?.color ?? "") ? input.brand!.color : null;
   const preheader = escapeHtml(input.preheader ?? input.subject);
   const bodyParagraphs = escapeHtml(input.text)
     .split(/\n{2,}/)
@@ -36,7 +39,7 @@ export function renderTransactionalEmailHtml(input: EmailTemplateRenderInput): s
     input.actionUrl && isSafeHttpUrl(input.actionUrl)
       ? `<p style="margin:24px 0 8px;">
           <a href="${escapeAttr(input.actionUrl)}"
-             style="display:inline-block;background:#0b56f0;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:4px;font-weight:600;">
+             style="display:inline-block;background:${color ?? "#0b56f0"};color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:4px;font-weight:600;">
             ${escapeHtml(labels.action)}
           </a>
         </p>
@@ -59,14 +62,14 @@ export function renderTransactionalEmailHtml(input: EmailTemplateRenderInput): s
       <td align="center">
         <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border:1px solid #d9dee5;border-radius:4px;overflow:hidden;">
           <tr>
-            <td style="background:#06295b;padding:20px 24px;color:#ffffff;">
-              <div style="font-size:20px;font-weight:700;letter-spacing:0.02em;">VerasJuris</div>
+            <td style="background:${color ?? "#06295b"};padding:20px 24px;color:#ffffff;">
+              <div style="font-size:20px;font-weight:700;letter-spacing:0.02em;">${escapeHtml(input.brand?.name ?? "VerasJuris")}</div>
               <div style="font-size:13px;opacity:0.9;margin-top:4px;">${escapeHtml(labels.kind)}</div>
             </td>
           </tr>
           <tr>
             <td style="padding:28px 24px 8px;">
-              <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#06295b;">${escapeHtml(input.subject)}</h1>
+              <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:${color ?? "#06295b"};">${escapeHtml(input.subject)}</h1>
               ${bodyParagraphs}
               ${cta}
             </td>
