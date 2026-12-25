@@ -23,10 +23,16 @@ import {
   users,
 } from "@verasjuris/database";
 import { generateOpaqueToken, hashOpaqueToken, hashPassword } from "@verasjuris/security";
-import { AppError, PLATFORM_ROLE_KEYS, type PlatformRoleKey } from "@verasjuris/types";
+import {
+  AppError,
+  PLATFORM_ROLE_KEYS,
+  PLATFORM_ROLE_NAMES,
+  type PlatformRoleKey,
+} from "@verasjuris/types";
 import { and, count, desc, eq, gte, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
 import { dispatchTransactionalEmail } from "../email/dispatch.js";
+import { protectStaff } from "../backoffice/people.js";
 import { requirePlatformPermission, requirePlatformStaffBootstrap } from "./authorize.js";
 
 const INVITE_TTL_DAYS_DEFAULT = 7;
@@ -134,7 +140,7 @@ export async function createPlatformInvite(
             to: email,
             subject: "Convite para administrar o VerasJuris",
             text:
-              `Você foi convidado para a equipe administrativa do VerasJuris, na função ${roleKey}.\n\n` +
+              `Você foi convidado para a equipe administrativa do VerasJuris, na função ${PLATFORM_ROLE_NAMES[roleKey]}.\n\n` +
               `Crie sua senha: ${deps.email.webOrigin}/admin/ativar?token=${token}\n\n` +
               `O link é só seu, funciona uma vez e vale até ${expiresAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. ` +
               "A cada login, enviaremos um código a este e-mail.",
@@ -548,6 +554,8 @@ export async function updatePlatformUserStatus(
 
   const target = await deps.db.query.users.findFirst({ where: eq(users.id, userId) });
   if (!target) throw new AppError("NOT_FOUND", "Usuário não encontrado.");
+
+  await protectStaff(deps.db, account, userId);
 
   const targetStaff = await deps.db.query.platformStaff.findMany({
     where: and(eq(platformStaff.userId, userId), eq(platformStaff.status, "active")),

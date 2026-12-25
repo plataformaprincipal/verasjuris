@@ -42,7 +42,7 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-function readTable(file: { filename: string; data: Buffer }): string[][] {
+export function readTable(file: { filename: string; data: Buffer }): string[][] {
   if (/\.xlsx$/i.test(file.filename)) return firstSheet(file.data);
   if (!/\.(csv|txt)$/i.test(file.filename)) {
     throw new AppError("VALIDATION_ERROR", "Envie uma planilha .xlsx ou .csv.");

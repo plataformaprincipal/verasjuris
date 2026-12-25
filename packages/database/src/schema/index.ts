@@ -2,6 +2,7 @@ export * from "./administrative.js";
 export * from "./ai.js";
 export * from "./auction-post-sale.js";
 export * from "./auctions.js";
+export * from "./backoffice.js";
 export * from "./business.js";
 export * from "./audit.js";
 export * from "./crm.js";
@@ -1167,6 +1168,14 @@ import {
   disasterRecoveryExercisesRelations,
 } from "./observability.js";
 import {
+  backofficeAreas,
+  backofficeLists,
+  backofficeRecords,
+  backofficeConnections,
+  backofficeMetrics,
+  backofficeOutbox,
+} from "./backoffice.js";
+import {
   serviceJobs,
   serviceSessions,
   dataImports,
@@ -2246,6 +2255,12 @@ export const schema = {
   disasterRecoveryExercises,
   serviceSlosRelations,
   disasterRecoveryExercisesRelations,
+  backofficeAreas,
+  backofficeLists,
+  backofficeRecords,
+  backofficeConnections,
+  backofficeMetrics,
+  backofficeOutbox,
   serviceJobs,
   serviceSessions,
   dataImports,
