@@ -36,13 +36,15 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
       body: hasBody ? await request.arrayBuffer() : undefined,
       cache: "no-store",
       redirect: "manual",
+      // Leitura que demora um minuto não vai responder: melhor avisar do que girar para sempre.
+      signal: hasBody ? undefined : AbortSignal.timeout(60_000),
     });
   } catch {
     return Response.json(
       {
         error: {
           code: "SERVICE_UNAVAILABLE",
-          message: "Não foi possível contatar a API VerasJuris.",
+          message: "O sistema demorou a responder. Tente de novo.",
         },
       },
       { status: 503 },
