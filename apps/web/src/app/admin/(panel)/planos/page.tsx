@@ -20,6 +20,10 @@ const GROUPS = [
   ["addon", "Adicionais"],
   ["ai_module", "Módulos de IA"],
   ["marketplace_fee", "Marketplace"],
+  ["service", "Serviços"],
+  ["api_package", "API"],
+  ["white_label", "Marca própria"],
+  ["enterprise", "Grandes empresas"],
 ] as const;
 const LIMITS: Record<string, string> = {
   seats: "Usuários",
@@ -29,6 +33,9 @@ const LIMITS: Record<string, string> = {
   "processes.monitored": "Monitoramentos",
   "storage.gb": "Armazenamento (GB)",
   "ai.credits_monthly": "Créditos de IA por mês",
+  "api.calls_monthly": "Consultas da API por mês",
+  "api.rate_minute": "Consultas por minuto",
+  "service.sessions": "Encontros incluídos",
   "marketplace.sponsored": "Anúncios em destaque",
   "ai.light_ops_monthly": "Créditos de IA por mês",
 };

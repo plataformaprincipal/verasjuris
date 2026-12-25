@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, Button, FormField, Input, Select } from "@verasjuris/ui";
+import { INTERVAL_TEXT, type StoreInterval } from "@verasjuris/validation";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { hubError, isApiFailure, money } from "../../lib/integration-hub";
@@ -33,9 +34,9 @@ export function Checkout({
   onClose: () => void;
   onPaid: () => void;
 }) {
-  const recurring = product.oneTimeCents === null;
-  const [interval, setInterval_] = useState<Billing>(
-    proposal ? (proposal.interval as Billing) : product.yearlyCents ? billing : "monthly",
+  const recurring = proposal ? proposal.interval !== "one_time" : product.oneTimeCents === null;
+  const [interval, setInterval_] = useState<StoreInterval>(
+    proposal ? (proposal.interval as StoreInterval) : product.yearlyCents ? billing : "monthly",
   );
   const [quantity, setQuantity] = useState(1);
   const [method, setMethod] = useState("pix");
@@ -61,7 +62,11 @@ export function Checkout({
   const parcels = recurring
     ? 1
     : Math.min(data.maxInstallments, Math.floor(total / Math.max(1, data.minInstallmentCents)));
-  const countable = !proposal && (product.type === "addon" || product.type === "ai_credit_pack");
+  const countable =
+    !proposal &&
+    (product.type === "addon" ||
+      product.type === "ai_credit_pack" ||
+      product.sku === "SRV_TREINAMENTO");
 
   async function buy() {
     setBusy(true);
@@ -104,7 +109,7 @@ export function Checkout({
             <Select
               id="ck-interval"
               value={interval}
-              onChange={(e) => setInterval_(e.target.value as Billing)}
+              onChange={(e) => setInterval_(e.target.value as StoreInterval)}
             >
               <option value="monthly">{money(product.monthlyCents!)} por mês</option>
               <option value="yearly">{money(product.yearlyCents)} por ano</option>
@@ -188,7 +193,7 @@ export function Checkout({
         </FormField>
         <p className="vj-plan-price">
           Total: <strong>{money(total)}</strong>
-          {recurring ? (interval === "yearly" ? " por ano" : " por mês") : ""}
+          {recurring ? ` ${INTERVAL_TEXT[interval]}` : ""}
         </p>
         <details>
           <summary>Cancelamento e reembolso</summary>
@@ -249,7 +254,7 @@ export function PayOrder({
   if (order.status === "paid") {
     return (
       <Alert tone="success" title="Pagamento confirmado">
-        {order.title} já está liberado.
+        {order.title} já está liberado. <a href="/app/servicos">Ver serviços contratados</a>
       </Alert>
     );
   }

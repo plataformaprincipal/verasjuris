@@ -1,23 +1,10 @@
-# White-label
+# Marca própria
 
-## Princípio
-
-**Limitado a branding** (ADR 191): nome, logo, cores, domínio custom (quando provider permitir), `supportBranding`. Não reescreve permissões, ledger, identidade multi-tenant nem “instância isolada” falsa.
-
-Tabela: `white_label_configs`. Status: `draft` | `pending_domain` | `active` | `suspended` | `disabled`.
-
-## Domínio custom
-
-`CustomDomainProvider` default `not_configured`. Branding pode ser salvo; attach DNS / `customDomainVerified=true` exige provider real (`CUSTOM_DOMAIN_PROVIDER_NOT_CONFIGURED`).
-
-## Entitlement
-
-Habilitação do produto white-label passa por plano/`EntitlementService` — não por flag solta no front.
-
-## Enterprise / Etapas 26–33
-
-SSO/SCIM/domínio/branding continuam em providers (`SSOProvider`, `SCIMProvider`, `CustomDomainProvider`). Sem JS custom arbitrário no white-label (ADR 234). UI: `/app/configuracoes/enterprise/*`.
-
-## Relacionado
-
-`docs/MONETIZATION.md`, `docs/ENTITLEMENTS.md`, `docs/ENTERPRISE.md`, ADR 191, ADR 234.
+- `WL_SETUP` (implantação) libera a configuração. `WL_MONTHLY` (mensalidade) coloca no ar.
+- Nome, cor, logo e e-mail de ajuda: `/app/marca`. A cor precisa ter contraste com branco.
+- Endereço próprio em três provas: TXT em `_verasjuris.DOMINIO`, domínio adicionado ao projeto do
+  site na Vercel (passo manual, avisado em Admin, Grandes clientes) e resposta do endereço.
+- No endereço do cliente some a vitrine. E-mails saem com o nome e a cor da empresa, pelo mesmo
+  endereço de envio verificado.
+- Cobrança, termos e privacidade continuam em nome do VerasJuris.
+- Mensalidade vencida tira a marca, mas o acesso continua.

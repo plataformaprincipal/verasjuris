@@ -25,7 +25,6 @@ import {
   updateAccountsPayableSchema,
   updateDelinquencyCaseSchema,
   updateSoftwareLicenseSchema,
-  upsertWhiteLabelConfigSchema,
   uuidSchema,
 } from "@verasjuris/validation";
 import { z } from "zod";

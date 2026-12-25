@@ -50,7 +50,26 @@ export function UiTranslator() {
   return null;
 }
 
-function watch(run: Run): () => void {
+/** No sistema de quem tem marca própria, o nome exibido é o da empresa. */
+export function BrandNames({ name }: { name: string }) {
+  useEffect(() => {
+    let stop = () => {};
+    // Espera o React assumir a página inteira: mexer no texto antes disso a faria remontar.
+    const timer = window.setTimeout(() => {
+      stop = watch((text) => text.replaceAll("VerasJuris", name), BRAND_KEEP);
+    }, 400);
+    return () => {
+      window.clearTimeout(timer);
+      stop();
+    };
+  }, [name]);
+  return null;
+}
+
+/** Cobrança e termos continuam com o nome de quem presta o serviço. */
+const BRAND_KEEP = `${KEEP}, [data-brand="keep"]`;
+
+function watch(run: Run, keep = KEEP): () => void {
   const texts = new Map<Text, { source: string; shown: string }>();
   const attributes = new Map<Element, Map<string, { source: string; shown: string }>>();
 
@@ -58,7 +77,7 @@ function watch(run: Run): () => void {
     const before = texts.get(node);
     // O React só reescreve o nó quando o conteúdo muda: aí o valor novo é o original.
     if (before && node.data === before.shown) return;
-    if (node.parentElement?.closest(KEEP)) return;
+    if (node.parentElement?.closest(keep)) return;
     const shown = run(node.data);
     if (shown === null || shown === node.data) {
       texts.delete(node);
@@ -81,7 +100,7 @@ function watch(run: Run): () => void {
   };
   const tree = (root: Node) => {
     if (root instanceof Text) return text(root);
-    if (!(root instanceof Element) || root.closest(KEEP)) return;
+    if (!(root instanceof Element) || root.closest(keep)) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) text(walker.currentNode as Text);
     const selector = ATTRIBUTES.map((name) => `[${name}]`).join(",");

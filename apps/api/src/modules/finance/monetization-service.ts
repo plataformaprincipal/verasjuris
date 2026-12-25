@@ -3,7 +3,6 @@ import {
   policyApiClient,
   policyLicense,
   policyMonetization,
-  policyWhiteLabel,
   type SessionAccount,
 } from "@verasjuris/auth";
 import type { CustomDomainProvider } from "@verasjuris/ai";
@@ -1309,24 +1308,5 @@ function serializeLicense(row: typeof softwareLicenses.$inferSelect) {
     subscriptionId: row.subscriptionId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-  };
-}
-
-function serializeWhiteLabel(row: typeof whiteLabelConfigs.$inferSelect) {
-  return {
-    id: row.id,
-    organizationId: row.organizationId,
-    enabled: row.enabled,
-    brandName: row.brandName,
-    logoDocumentId: row.logoDocumentId,
-    primaryColor: row.primaryColor,
-    secondaryColor: row.secondaryColor,
-    customDomain: row.customDomain,
-    customDomainVerified: row.customDomainVerified,
-    supportBranding: row.supportBranding,
-    status: row.status,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-    brandingOnly: true as const,
   };
 }

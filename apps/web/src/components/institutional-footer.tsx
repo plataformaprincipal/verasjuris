@@ -1,5 +1,6 @@
 "use client";
 
+import { useBrand } from "./brand";
 import { LanguageSwitcher, useLocale } from "./locale-provider";
 
 type FooterLink = { href: string; labelKey: string };
@@ -68,6 +69,21 @@ function Section({
 
 export function InstitutionalFooter() {
   const { t } = useLocale();
+  const { brand, ownHost } = useBrand();
+  if (brand && ownHost) {
+    return (
+      <footer className="vj-institutional-footer" role="contentinfo" data-brand="keep">
+        <nav className="vj-inline-actions" aria-label={t("footer.legal")}>
+          {brand.supportEmail ? <a href={`mailto:${brand.supportEmail}`}>Ajuda</a> : null}
+          <a href="/termos-de-uso">{t("footer.terms")}</a>
+          <a href="/politica-de-privacidade">{t("footer.privacyPolicy")}</a>
+          <a href="/acessibilidade">{t("footer.accessibility")}</a>
+          <LanguageSwitcher />
+        </nav>
+        <p className="vj-meta">{brand.name}, com tecnologia VerasJuris.</p>
+      </footer>
+    );
+  }
   return (
     <footer className="vj-institutional-footer" role="contentinfo">
       <div className="vj-institutional-footer-grid">

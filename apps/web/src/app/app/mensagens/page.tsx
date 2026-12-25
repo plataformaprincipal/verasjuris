@@ -28,7 +28,11 @@ const KINDS = [
 ] as const;
 
 export default function MessagesPage() {
-  const [data, setData] = useState<{ items: ThreadRow[]; partner: boolean } | null>(null);
+  const [data, setData] = useState<{
+    items: ThreadRow[];
+    partner: boolean;
+    urgentMinutes: number | null;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [kind, setKind] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -125,6 +129,7 @@ export default function MessagesPage() {
           {asking ? (
             <NewSupport
               partner={data.partner}
+              urgentMinutes={data.urgentMinutes}
               onCancel={() => setAsking(false)}
               onOpened={(id) => {
                 setAsking(false);
@@ -179,10 +184,13 @@ export default function MessagesPage() {
 
 function NewSupport({
   partner,
+  urgentMinutes,
   onOpened,
   onCancel,
 }: {
   partner: boolean;
+  /** Só para quem tem Suporte Crítico. */
+  urgentMinutes: number | null;
   onOpened: (id: string) => void;
   onCancel: () => void;
 }) {
@@ -198,6 +206,7 @@ function NewSupport({
         setBusy(true);
         const res = await inbox.support({
           audience: form.get("audience") ?? "client",
+          urgent: form.has("urgent"),
           subject: form.get("subject"),
           body: form.get("body"),
           mediaIds: files.map((file) => file.id),
@@ -232,6 +241,12 @@ function NewSupport({
         O que aconteceu
         <Textarea id="s-texto" name="body" required minLength={5} maxLength={8_000} rows={5} />
       </label>
+      {urgentMinutes === null ? null : (
+        <label className="vj-check">
+          <input type="checkbox" name="urgent" />
+          <span>É urgente. Primeira resposta em até {urgentMinutes} minutos.</span>
+        </label>
+      )}
       <p className="vj-meta">
         Não envie dados do seu processo aqui. Para isso, use a conversa com o seu advogado.
       </p>

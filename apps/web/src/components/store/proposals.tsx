@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, Button, FormField, Textarea } from "@verasjuris/ui";
+import { INTERVAL_TEXT, type StoreInterval } from "@verasjuris/validation";
 import { useState } from "react";
 import { hubError, isApiFailure, money } from "../../lib/integration-hub";
 import {
@@ -108,7 +109,7 @@ export function ProposalList({
                 {item.amountCents ? (
                   <p>
                     <strong>{money(item.amountCents)}</strong>{" "}
-                    {item.interval === "yearly" ? "por ano" : "por mês"}
+                    {INTERVAL_TEXT[(item.interval ?? "monthly") as StoreInterval]}
                     {item.validUntil
                       ? `, vale até ${new Date(item.validUntil).toLocaleDateString("pt-BR")}`
                       : ""}

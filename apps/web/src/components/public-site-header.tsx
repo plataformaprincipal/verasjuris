@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { fetchSessionAccount } from "../lib/crm";
 import type { Account } from "../lib/types";
+import { useBrand } from "./brand";
 import { BrandMark } from "./brand-mark";
 import { LanguageSwitcher, useLocale } from "./locale-provider";
 import { PublicMainNav } from "./public-main-nav";
@@ -16,6 +17,7 @@ export function PublicSiteHeader() {
   const pathname = usePathname() ?? "/";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
+  const { ownHost } = useBrand();
   const panelId = useId();
   const authenticated = Boolean(account);
 
@@ -57,6 +59,16 @@ export function PublicSiteHeader() {
     window.location.assign("/");
   }
 
+  if (ownHost) {
+    return (
+      <header className="vj-public-header">
+        <a href={authenticated ? "/app" : "/entrar"} aria-label="Início">
+          <BrandMark />
+        </a>
+        <LanguageSwitcher />
+      </header>
+    );
+  }
   return (
     <>
       <header className="vj-public-header vj-public-header-rich">

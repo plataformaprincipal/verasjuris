@@ -231,6 +231,7 @@ export async function adminProposals(db: AppDatabase, account: SessionAccount) {
   return {
     items: rows.map((row) => ({
       ...view(row.proposal, names.get(row.proposal.skuCode) ?? row.proposal.skuCode),
+      organizationId: row.proposal.organizationId,
       organization: row.organization,
       email: row.email,
     })),

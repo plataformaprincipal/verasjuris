@@ -200,54 +200,6 @@ export async function fetchOperationQueues(
   return request(orgPath(orgId, "/operation/queues"));
 }
 
-export async function fetchEnterpriseOverview(
-  orgId: string,
-): Promise<EnterpriseOverview | AiApiFailure> {
-  return request(orgPath(orgId, "/enterprise"));
-}
-
-export async function fetchEnterpriseSso(
-  orgId: string,
-): Promise<{ status: ProviderStatus; config?: unknown } | AiApiFailure> {
-  return request(orgPath(orgId, "/enterprise/sso"));
-}
-
-export async function fetchEnterpriseScim(
-  orgId: string,
-): Promise<{ status: ProviderStatus; config?: unknown } | AiApiFailure> {
-  return request(orgPath(orgId, "/enterprise/scim"));
-}
-
-export async function fetchEnterpriseDomains(
-  orgId: string,
-): Promise<{ domains: EnterpriseOverview["domains"] } | AiApiFailure> {
-  return request(orgPath(orgId, "/enterprise/domains"));
-}
-
-export async function fetchEnterpriseBranding(
-  orgId: string,
-): Promise<{ status: string; branding?: unknown } | AiApiFailure> {
-  return request(orgPath(orgId, "/enterprise/branding"));
-}
-
-export async function fetchEnterprisePolicies(
-  orgId: string,
-): Promise<{ policies: unknown[] } | AiApiFailure> {
-  return request(orgPath(orgId, "/enterprise/policies"));
-}
-
-export async function fetchEnterpriseApi(
-  orgId: string,
-): Promise<{ credentials: unknown[] } | AiApiFailure> {
-  return request(orgPath(orgId, "/enterprise/api"));
-}
-
-export async function fetchEnterpriseSlas(
-  orgId: string,
-): Promise<{ slas: EnterpriseOverview["slas"] } | AiApiFailure> {
-  return request(orgPath(orgId, "/enterprise/slas"));
-}
-
 export async function fetchIntegrations(
   orgId: string,
 ): Promise<{ integrations: IntegrationRow[] } | AiApiFailure> {

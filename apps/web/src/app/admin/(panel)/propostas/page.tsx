@@ -11,7 +11,13 @@ import {
   Select,
   Textarea,
 } from "@verasjuris/ui";
-import { PROPOSAL_LIMITS } from "@verasjuris/validation";
+import {
+  INTERVAL_TEXT,
+  PROPOSAL_LIMITS,
+  proposalIntervalsFor,
+  proposalLimitsFor,
+  type StoreInterval,
+} from "@verasjuris/validation";
 import { useEffect, useState } from "react";
 import { hubError, isApiFailure, money } from "../../../../lib/integration-hub";
 import { financeAdmin, PROPOSAL_STATUS, type AdminProposal } from "../../../../lib/store";
@@ -53,7 +59,7 @@ export default function AdminProposalsPage() {
             <p>
               <span className={`vj-state vj-state-${status.tone}`}>{status.text}</span>
               {item.amountCents
-                ? ` ${money(item.amountCents)} ${item.interval === "yearly" ? "por ano" : "por mês"}`
+                ? ` ${money(item.amountCents)} ${INTERVAL_TEXT[(item.interval ?? "monthly") as StoreInterval]}`
                 : ""}
             </p>
             <p className="vj-preline">{item.need}</p>
@@ -80,7 +86,6 @@ function ProposalForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = (name: string) => `${item.id}-${name}`;
-  const plan = item.sku.startsWith("PLAN_");
   async function run(action: () => ReturnType<typeof financeAdmin.sendProposal>) {
     setBusy(true);
     const res = await action();
@@ -125,25 +130,26 @@ function ProposalForm({
         />
       </FormField>
       <FormField id={id("periodo")} label="Cobrança">
-        <Select id={id("periodo")} name="interval" defaultValue={item.interval ?? "monthly"}>
-          <option value="monthly">Por mês</option>
-          <option value="yearly">Por ano</option>
+        <Select id={id("periodo")} name="interval" defaultValue={item.interval ?? undefined}>
+          {proposalIntervalsFor(item.sku).map((interval) => (
+            <option key={interval} value={interval}>
+              {INTERVAL_TEXT[interval].charAt(0).toUpperCase() + INTERVAL_TEXT[interval].slice(1)}
+            </option>
+          ))}
         </Select>
       </FormField>
-      {plan
-        ? Object.entries(PROPOSAL_LIMITS).map(([key, label]) => (
-            <FormField key={key} id={id(key)} label={label}>
-              <Input
-                id={id(key)}
-                name={key}
-                type="number"
-                min={0}
-                required
-                defaultValue={item.limits[key] ?? ""}
-              />
-            </FormField>
-          ))
-        : null}
+      {proposalLimitsFor(item.sku).map((key) => (
+        <FormField key={key} id={id(key)} label={PROPOSAL_LIMITS[key]}>
+          <Input
+            id={id(key)}
+            name={key}
+            type="number"
+            min={0}
+            required
+            defaultValue={item.limits[key] ?? ""}
+          />
+        </FormField>
+      ))}
       <FormField id={id("condicoes")} label="O que está incluído">
         <Textarea
           id={id("condicoes")}

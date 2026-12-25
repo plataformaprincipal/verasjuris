@@ -8,6 +8,9 @@ export type Thread = {
   subject: string;
   status: string;
   priority: string;
+  urgent: boolean;
+  dueAt: string | null;
+  answered: boolean;
   engagementId: string | null;
   assignedToUserId: string | null;
   lastMessageAt: string;
@@ -37,7 +40,10 @@ export type SupportRow = Thread & {
 };
 
 export const inbox = {
-  list: () => api<{ items: ThreadRow[]; unread: number; partner: boolean }>("/inbox"),
+  list: () =>
+    api<{ items: ThreadRow[]; unread: number; partner: boolean; urgentMinutes: number | null }>(
+      "/inbox",
+    ),
   read: (id: string) => api<Conversation>(`/inbox/threads/${id}`),
   send: (id: string, body: string, mediaIds: string[]) =>
     api<Conversation>(`/inbox/threads/${id}/messages`, "POST", { body, mediaIds }),

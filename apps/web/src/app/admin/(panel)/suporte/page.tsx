@@ -5,7 +5,7 @@ import { SUPPORT_PRIORITY, SUPPORT_STATUS } from "@verasjuris/validation";
 import { useCallback, useEffect, useState } from "react";
 import { ThreadView } from "../../../../components/inbox/thread";
 import { supportAdmin, type SupportRow } from "../../../../lib/inbox";
-import { hubError, isApiFailure } from "../../../../lib/integration-hub";
+import { dateTime, hubError, isApiFailure } from "../../../../lib/integration-hub";
 
 export default function AdminSupportPage() {
   const [data, setData] = useState<{
@@ -23,6 +23,7 @@ export default function AdminSupportPage() {
       setData(res);
     }
   }, [filter]);
+  useEffect(() => setOpen(new URLSearchParams(window.location.search).get("conversa")), []);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 250);
     return () => window.clearTimeout(timer);
@@ -93,7 +94,11 @@ export default function AdminSupportPage() {
                     >
                       <span>
                         <strong>{item.person}</strong>{" "}
-                        {item.priority === "high" ? <Badge tone="error">Alta</Badge> : null}
+                        {item.urgent && !item.answered ? (
+                          <Badge tone="error">Urgente até {dateTime(item.dueAt)}</Badge>
+                        ) : item.priority === "high" ? (
+                          <Badge tone="error">Alta</Badge>
+                        ) : null}
                       </span>
                       <span>{item.subject}</span>
                       <span className="vj-meta">

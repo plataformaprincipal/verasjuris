@@ -811,7 +811,10 @@ describe("serviços, API e recursos corporativos", () => {
       await pulse();
       await pulse();
       expect(alerts()).toBe(2);
-      await admin("POST", `/support/${thread.id}/messages`, { body: "Estamos vendo.", mediaIds: [] });
+      await admin("POST", `/support/${thread.id}/messages`, {
+        body: "Estamos vendo.",
+        mediaIds: [],
+      });
       await database.db
         .update(chatThreads)
         .set({ dueAt: past(-1) })
