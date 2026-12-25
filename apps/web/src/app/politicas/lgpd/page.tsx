@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { LivePolicy } from "../../../components/legal/live-policy";
 import { PolicyPage } from "../../../components/legal/policy-page";
-import { COMPANY, privacyChannel } from "../../../lib/legal/company";
+import { getCompany } from "../../../lib/site";
 
 export const metadata: Metadata = {
   title: "LGPD e direitos do titular — VerasJuris",
   description: "Como exercer seus direitos previstos na Lei Geral de Proteção de Dados.",
 };
 
-export default function LgpdPage() {
+export default async function LgpdPage() {
+  const company = await getCompany();
   return (
     <LivePolicy slug="lgpd">
       <PolicyPage
@@ -23,10 +24,10 @@ export default function LgpdPage() {
         </p>
         <h2>2. Como exercer</h2>
         <p>
-          Envie o pedido para {privacyChannel()}, a partir do e-mail cadastrado. Podemos pedir
+          Envie o pedido para {company.privacyEmail}, a partir do e-mail cadastrado. Podemos pedir
           confirmação de identidade. Respondemos em até 15 dias.
         </p>
-        {COMPANY.dpoName ? <p>Encarregado de dados: {COMPANY.dpoName}.</p> : null}
+        {company.dpoName ? <p>Encarregado de dados: {company.dpoName}.</p> : null}
         <h2>3. Dados de clientes de advogados</h2>
         <p>
           Quando um escritório usa o VerasJuris para tratar dados de seus clientes, o escritório é o

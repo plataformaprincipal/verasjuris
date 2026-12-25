@@ -10,6 +10,7 @@ import {
   PageHeader,
 } from "@verasjuris/ui";
 import { useEffect, useState } from "react";
+import { PostsPanel } from "../../../../components/backoffice/posts";
 import { MediaList } from "../../../../components/media/media";
 import { api, dateTime, hubError, isApiFailure } from "../../../../lib/integration-hub";
 import type { Media } from "../../../../lib/media";
@@ -60,7 +61,10 @@ export default function AdminSocialPage() {
   }
   return (
     <div className="vj-stack">
-      <PageHeader title="Rede social" description="Denúncias. Toda decisão fica registrada." />
+      <PageHeader
+        title="Rede social"
+        description="Denúncias e publicações. Toda decisão fica registrada."
+      />
       <dl className="vj-figures">
         <div>
           <dt>Publicações</dt>
@@ -138,6 +142,7 @@ export default function AdminSocialPage() {
           )}
         </article>
       ))}
+      <PostsPanel />
     </div>
   );
 }

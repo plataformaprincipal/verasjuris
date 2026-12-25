@@ -3,7 +3,9 @@ import { IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
 import type { ReactNode } from "react";
 import { BrandProvider } from "../components/brand";
 import { PlatformChrome } from "../components/platform-chrome";
+import { SiteProvider } from "../components/site-tracking";
 import { hostBrand } from "../lib/brand";
+import { getSite } from "../lib/site";
 import "@verasjuris/ui/styles.css";
 
 const sans = Source_Sans_3({
@@ -66,12 +68,16 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const brand = await hostBrand();
+  // No endereço de um cliente, nem redes nem medição do VerasJuris.
+  const site = brand ? null : await getSite();
   return (
     <html lang="pt-BR">
       <body className={`${sans.variable} ${mono.variable}`}>
         <BrandProvider brand={brand} ownHost>
           <div className="vj-stripe" />
-          <PlatformChrome>{children}</PlatformChrome>
+          <SiteProvider social={site?.social ?? null} tracking={site?.tracking ?? null}>
+            <PlatformChrome>{children}</PlatformChrome>
+          </SiteProvider>
         </BrandProvider>
       </body>
     </html>

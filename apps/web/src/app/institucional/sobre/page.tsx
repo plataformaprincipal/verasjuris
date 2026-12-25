@@ -1,14 +1,15 @@
 import { ButtonLink } from "@verasjuris/ui";
 import type { Metadata } from "next";
 import { PublicPageShell } from "../../../components/public-page-shell";
-import { COMPANY } from "../../../lib/legal/company";
+import { getCompany } from "../../../lib/site";
 
 export const metadata: Metadata = {
   title: "Sobre",
   description: "O que é o VerasJuris e quem responde por ele.",
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const company = await getCompany();
   return (
     <PublicPageShell>
       <div className="vj-stack">
@@ -30,7 +31,7 @@ export default function AboutPage() {
           </p>
           <h2>Quem responde</h2>
           <p>
-            {COMPANY.legalName}, CNPJ {COMPANY.cnpj}, {COMPANY.forum}.
+            {company.legalName}, CNPJ {company.cnpj}, {company.forum}.
           </p>
         </div>
         <div>

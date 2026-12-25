@@ -243,6 +243,9 @@ import { registerServiceRoutes } from "./modules/services/routes.js";
 import { registerImportRoutes } from "./modules/imports/routes.js";
 import { registerApiAccessRoutes } from "./modules/api-access/routes.js";
 import { deliverWebhooks } from "./modules/api-access/webhooks.js";
+import { syncConnections } from "./modules/backoffice/connections.js";
+import { flushOutbox } from "./modules/backoffice/outbox.js";
+import { registerBackofficeRoutes } from "./modules/backoffice/routes.js";
 import { registerCorporateRoutes } from "./modules/corporate/routes.js";
 import { isCustomerOrigin } from "./modules/corporate/brand-lookup.js";
 import { advancePendingDomains } from "./modules/corporate/brand.js";
@@ -622,6 +625,10 @@ export async function buildApp(options: BuildAppOptions) {
         webhooks: () => deliverWebhooks(hubContext, { deadlineAt }),
         environments: () => checkEnvironments(hubContext),
         domains: () => advancePendingDomains(hubContext),
+        company: async () => ({
+          connections: await syncConnections(hubContext, deadlineAt - 40_000),
+          notices: await flushOutbox(hubContext, deadlineAt),
+        }),
       };
       const names = Object.keys(parts) as Array<keyof typeof parts>;
       const results = await Promise.allSettled(names.map((name) => parts[name]()));
@@ -743,6 +750,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerImportRoutes(v1, deps);
       await registerApiAccessRoutes(v1, deps, hubContext);
       await registerCorporateRoutes(v1, deps, hubContext);
+      await registerBackofficeRoutes(v1, deps, hubContext);
     },
     { prefix: "/v1" },
   );

@@ -47,6 +47,9 @@ export const PLATFORM_PERMISSIONS = [
   "platform.commercial.homologate",
   "platform.payments.approve",
   "platform.security.admin",
+  "platform.backoffice.read",
+  "platform.backoffice.write",
+  "platform.backoffice.manage",
 ] as const;
 
 export type PlatformPermissionKey = (typeof PLATFORM_PERMISSIONS)[number];
@@ -74,6 +77,10 @@ export const PLATFORM_PERMISSION_DESCRIPTIONS: Record<PlatformPermissionKey, str
   "platform.commercial.homologate": "Registrar evidências de homologação por SKU.",
   "platform.payments.approve": "Aprovar ou revogar liberação comercial live (não altera env).",
   "platform.security.admin": "Configurações de segurança administrativa.",
+  "platform.backoffice.read": "Ver as áreas internas liberadas para a função.",
+  "platform.backoffice.write": "Criar e editar registros nas áreas internas liberadas.",
+  "platform.backoffice.manage":
+    "Criar áreas e listas, organizar o menu, editar o site e conectar outros sistemas.",
 };
 
 const ALL = [...PLATFORM_PERMISSIONS] as PlatformPermissionKey[];
@@ -82,6 +89,8 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<PlatformRoleKey, readonly Platfor
   {
     SUPER_ADMIN: ALL,
     ADMIN_OPERACIONAL: [
+      "platform.backoffice.read",
+      "platform.backoffice.write",
       "platform.dashboard.read",
       "platform.users.read",
       "platform.users.write",
@@ -97,6 +106,8 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<PlatformRoleKey, readonly Platfor
       "platform.audit.read",
     ],
     ADMIN_FINANCEIRO: [
+      "platform.backoffice.read",
+      "platform.backoffice.write",
       "platform.dashboard.read",
       "platform.finance.read",
       "platform.finance.refund",
@@ -107,6 +118,8 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<PlatformRoleKey, readonly Platfor
       "platform.integrations.read",
     ],
     SUPORTE: [
+      "platform.backoffice.read",
+      "platform.backoffice.write",
       "platform.dashboard.read",
       "platform.users.read",
       "platform.orgs.read",
@@ -115,6 +128,8 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<PlatformRoleKey, readonly Platfor
       "platform.integrations.read",
     ],
     MODERADOR: [
+      "platform.backoffice.read",
+      "platform.backoffice.write",
       "platform.dashboard.read",
       "platform.marketplace.moderate",
       "platform.social.moderate",
@@ -122,6 +137,8 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<PlatformRoleKey, readonly Platfor
       "platform.audit.read",
     ],
     ADMIN_COMERCIAL: [
+      "platform.backoffice.read",
+      "platform.backoffice.write",
       "platform.dashboard.read",
       "platform.commercial.read",
       "platform.commercial.homologate",
@@ -131,6 +148,7 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<PlatformRoleKey, readonly Platfor
       "platform.integrations.read",
     ],
     AUDITOR: [
+      "platform.backoffice.read",
       "platform.dashboard.read",
       "platform.users.read",
       "platform.orgs.read",

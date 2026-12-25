@@ -1,6 +1,7 @@
 "use client";
 
 import { useBrand } from "./brand";
+import { SiteFooterLinks } from "./site-tracking";
 import { LanguageSwitcher, useLocale } from "./locale-provider";
 
 type FooterLink = { href: string; labelKey: string };
@@ -96,6 +97,7 @@ export function InstitutionalFooter() {
           <LanguageSwitcher />
         </section>
       </div>
+      <SiteFooterLinks />
       <p className="vj-meta">{t("footer.disclaimer", undefined, { draft: t("common.draft") })}</p>
     </footer>
   );
