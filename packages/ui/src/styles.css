@@ -6887,7 +6887,7 @@ details > summary + .vj-table-cards {
 .vj-list-table td {
   min-width: 7rem;
   max-width: 20rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .vj-board {
   display: grid;
@@ -7097,4 +7097,11 @@ details > summary + .vj-table-cards {
 }
 .vj-consent p {
   margin: 0;
+}
+/* Acima da barra de baixo e sem texto sob o botão de acessibilidade. */
+@media (max-width: 960px) {
+  .vj-consent {
+    inset-block-end: 5rem;
+    padding-inline-end: 5rem;
+  }
 }

@@ -54,7 +54,7 @@ export function ConfirmButton({
               {label}
             </Button>
             <Button variant="ghost" onClick={close}>
-              Cancelar
+              Voltar
             </Button>
           </div>
         </form>
