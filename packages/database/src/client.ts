@@ -38,6 +38,7 @@ function watchedSocket(silenceMs: number) {
       const destroy = socket.destroy.bind(socket);
       socket.destroy = (error?: Error) => {
         clearInterval(timer);
+        socket.on("error", () => {});
         return destroy(error);
       };
       socket.once("error", reject);

@@ -32,14 +32,15 @@ function fakePooler() {
     let started = false;
     let waiting = 0;
     socket.on("error", () => {});
-    socket.on("data", (chunk) => {
+    socket.on("data", (chunk: Buffer) => {
       if (!started) {
         started = true;
         socket.write(Buffer.concat([message("R", "\0\0\0\0"), ready]));
         return;
       }
       for (let at = 0; at + 5 <= chunk.length; at += 1 + chunk.readInt32BE(at + 1)) {
-        if (String.fromCharCode(chunk[at]!) !== "Q" || state.mute) continue;
+        // Q é a consulta simples; S fecha a consulta com preparo.
+        if (!["Q", "S"].includes(String.fromCharCode(chunk[at]!)) || state.mute) continue;
         if (waiting > 0) state.overlaps += 1;
         waiting += 1;
         const text = chunk.toString("utf8", at + 5);
