@@ -3,12 +3,13 @@
 import { Button } from "@verasjuris/ui";
 import { PLATFORM_ROLE_NAMES, type PlatformRoleKey } from "@verasjuris/types";
 import { SECTIONS, type SectionKey } from "@verasjuris/validation";
-import { LayoutDashboard, Menu as MenuIcon, SlidersHorizontal, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu as MenuIcon, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { backoffice, type Menu } from "../lib/backoffice";
 import { hubError, isApiFailure } from "../lib/integration-hub";
+import { logout } from "../lib/logout";
 import { AreaView } from "./backoffice/area-view";
 import { areaHref, ICONS, MenuContext } from "./backoffice/menu";
 import { BrandMark } from "./brand-mark";
@@ -115,6 +116,9 @@ export function AdminShell({ children, roles }: { children: ReactNode; roles?: s
                 </p>
               ) : null}
               <Link href="/app">Voltar ao app</Link>
+              <Button variant="secondary" onClick={() => void logout()}>
+                <LogOut size={18} aria-hidden="true" /> Sair
+              </Button>
             </div>
           </div>
         </aside>
