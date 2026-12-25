@@ -18,9 +18,7 @@ export function Opportunities() {
   }, []);
   if (!items) {
     return error ? (
-      <Alert tone="info" title={error}>
-        <a href="?aba=vender">Ver meu perfil de profissional</a>
-      </Alert>
+      <Alert tone="info" title={error} />
     ) : (
       <LoadingState label="Carregando pedidos" />
     );
@@ -28,7 +26,7 @@ export function Opportunities() {
   return (
     <div className="vj-stack">
       {error ? <Alert tone="error" title={error} /> : null}
-      {items.length ? null : <p className="vj-meta">Nenhum pedido aberto agora.</p>}
+      {items.length ? null : <p className="vj-meta">Nenhuma aceita agora.</p>}
       {items.map((item) => (
         <article key={item.id} className="vj-card vj-stack">
           <h2 className="vj-card-title">{item.title}</h2>
@@ -36,7 +34,6 @@ export function Opportunities() {
             {[
               item.category,
               [item.city, item.state].filter(Boolean).join(", "),
-              item.direct ? "pedido feito a você" : "",
               item.budgetCents ? `até ${money(item.budgetCents)}` : "",
             ]
               .filter(Boolean)
@@ -45,7 +42,7 @@ export function Opportunities() {
           <p className="vj-prewrap">{item.description}</p>
           {item.mine ? (
             <p>
-              Seu orçamento: <strong>{money(item.mine.amountCents)}</strong>
+              Sua proposta: <strong>{money(item.mine.amountCents)}</strong>
             </p>
           ) : null}
           {answering === item.id ? (
@@ -89,7 +86,7 @@ export function Opportunities() {
               </label>
               <div className="vj-inline-actions">
                 <Button type="submit" loading={busy}>
-                  Enviar orçamento
+                  Enviar proposta
                 </Button>
                 <Button variant="ghost" onClick={() => setAnswering(null)}>
                   Cancelar
@@ -102,7 +99,7 @@ export function Opportunities() {
                 variant={item.mine ? "secondary" : "primary"}
                 onClick={() => setAnswering(item.id)}
               >
-                {item.mine ? "Mudar orçamento" : "Enviar orçamento"}
+                {item.mine ? "Mudar proposta" : "Enviar proposta"}
               </Button>
             </div>
           )}

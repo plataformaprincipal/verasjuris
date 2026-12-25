@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
-import { OfferView } from "../../../components/market/offer";
-import { PublicPageShell } from "../../../components/public-page-shell";
+import { permanentRedirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Oferta" };
-
-export default async function OfferPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  return (
-    <PublicPageShell wide>
-      <OfferView id={id} />
-    </PublicPageShell>
-  );
+/** Links antigos de anúncios individuais: o marketplace agora é centralizado. */
+export default function OldOfferPage() {
+  permanentRedirect("/marketplace-juridico");
 }

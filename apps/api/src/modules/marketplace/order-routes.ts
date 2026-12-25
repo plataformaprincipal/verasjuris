@@ -1,5 +1,10 @@
 import {
   adminCategorySchema,
+  assignRoutingSchema,
+  declineRoutingSchema,
+  marketplacePartnerReviewSchema,
+  marketplacePartnerSchema,
+  marketplaceRoutingSettingsSchema,
   adminRefundSchema,
   couponSchema,
   orderActionSchema,
@@ -51,6 +56,16 @@ import {
   requestQuote,
   sendQuote,
 } from "./orders.js";
+import {
+  acceptRouting,
+  assignRequest,
+  declineRouting,
+  partnerDesk,
+  reviewMarketplacePartner,
+  routingDesk,
+  savePartner,
+  saveRoutingSettings,
+} from "./routing.js";
 import { marketplaceDeps } from "./routes.js";
 
 export async function registerMarketplaceOrderRoutes(
@@ -65,6 +80,7 @@ export async function registerMarketplaceOrderRoutes(
     kms: deps.keyManagementProvider ?? new NotConfiguredKeyManagementProvider(),
     appEncryptionKey: deps.appEncryptionKey,
   });
+  const team = { db, email: deps.email, webOrigin: deps.webOrigin };
   const paced = { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } };
 
   app.get("/marketplace/offers/:id", async (request) => {
@@ -113,7 +129,7 @@ export async function registerMarketplaceOrderRoutes(
     const input = parseInput(requestQuoteSchema, request.body);
     return reply
       .status(201)
-      .send(await requestQuote(db, await who(request), organizationId, input, meta(request)));
+      .send(await requestQuote(team, await who(request), organizationId, input, meta(request)));
   });
   app.post("/marketplace/quotes/:id/cancel", async (request) =>
     cancelQuote(db, await who(request), id(request)),
@@ -160,6 +176,28 @@ export async function registerMarketplaceOrderRoutes(
     ),
   );
 
+  app.get("/marketplace/desk", async (request) => partnerDesk(db, await who(request)));
+  app.put("/marketplace/desk", paced, async (request) =>
+    savePartner(
+      team,
+      await who(request),
+      parseInput(marketplacePartnerSchema, request.body),
+      meta(request),
+    ),
+  );
+  app.post("/marketplace/desk/offers/:id/accept", async (request) =>
+    acceptRouting(db, await who(request), id(request), meta(request)),
+  );
+  app.post("/marketplace/desk/offers/:id/decline", async (request) =>
+    declineRouting(
+      team,
+      await who(request),
+      id(request),
+      parseInput(declineRoutingSchema, request.body).reason,
+      meta(request),
+    ),
+  );
+
   app.get("/partner/money", async (request) => partnerSummary(db, await who(request)));
   app.put("/partner/money/account", paced, async (request) =>
     savePayoutAccount(
@@ -172,6 +210,33 @@ export async function registerMarketplaceOrderRoutes(
   );
 
   const root = "/platform/marketplace";
+  app.get(`${root}/routing`, async (request) => routingDesk(db, await who(request)));
+  app.put(`${root}/routing/settings`, async (request) =>
+    saveRoutingSettings(
+      db,
+      await who(request),
+      parseInput(marketplaceRoutingSettingsSchema, request.body),
+      meta(request),
+    ),
+  );
+  app.post(`${root}/routing/partners/:id/review`, async (request) =>
+    reviewMarketplacePartner(
+      team,
+      await who(request),
+      id(request),
+      parseInput(marketplacePartnerReviewSchema, request.body),
+      meta(request),
+    ),
+  );
+  app.post(`${root}/routing/requests/:id/assign`, async (request) =>
+    assignRequest(
+      team,
+      await who(request),
+      id(request),
+      parseInput(assignRoutingSchema, request.body).partnerUserId,
+      meta(request),
+    ),
+  );
   app.get(root, async (request) => adminMarketplace(db, await who(request)));
   app.post(`${root}/services/:id/visibility`, async (request) => {
     const { reason } = parseInput(

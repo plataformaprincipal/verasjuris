@@ -7,6 +7,7 @@ import type { MemoryEmailProvider } from "@verasjuris/email";
 import { CSRF_HEADER, SESSION_COOKIE } from "@verasjuris/security";
 import type { FastifyInstance } from "fastify";
 import { expect } from "vitest";
+import { writeSetting } from "./modules/platform-admin/settings.js";
 
 /** Atende política BOA/EXCELENTE (≥8, maiúscula, minúscula, número e especial). */
 export const testPassword = "Veras@Local12";
@@ -73,3 +74,15 @@ export async function approveSellers(db: AppDatabase): Promise<void> {
     .update(lawyerProfiles)
     .set({ oabVerificationStatus: "verified", marketplaceStatus: "active" });
 }
+
+/** Regras do marketplace no teste. Fora daqui o padrão é centralizado e sem advogado. */
+export const setMarketplace = (
+  db: AppDatabase,
+  value: { mode?: "central" | "catalog"; legal?: boolean },
+) =>
+  writeSetting(
+    db,
+    "marketplace_routing",
+    { ...value, ...(value.legal ? { legalReviewer: "Dra. Teste, OAB/PB 1" } : {}) },
+    null,
+  );

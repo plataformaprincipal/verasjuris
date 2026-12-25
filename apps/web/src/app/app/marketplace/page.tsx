@@ -1,23 +1,21 @@
 "use client";
 
 import { Alert, Badge, Breadcrumb, Button, LoadingState, PageHeader } from "@verasjuris/ui";
-import { ORDER_STAGE } from "@verasjuris/validation";
+import { NEEDS, ORDER_STAGE } from "@verasjuris/validation";
 import { useCallback, useEffect, useState } from "react";
-import { Catalog } from "../../../components/market/catalog";
 import { Money } from "../../../components/market/money";
-import { Opportunities } from "../../../components/market/opportunities";
+import { Needs } from "../../../components/market/needs";
+import { PartnerDesk } from "../../../components/market/desk";
 import { QuoteForm } from "../../../components/market/quote-form";
-import { SellerPanel } from "../../../components/market/seller";
 import { hubError, isApiFailure, money } from "../../../lib/integration-hub";
 import { market, type MyQuote, type OrderRow } from "../../../lib/market";
 import { useOrgContext } from "../../../lib/use-org-context";
 
 const TABS = [
-  ["ofertas", "Ofertas"],
-  ["orcamentos", "Meus orçamentos"],
-  ["pedidos", "Pedidos"],
-  ["vender", "Meus anúncios"],
-  ["oportunidades", "Pedidos de clientes"],
+  ["ajuda", "O que você precisa"],
+  ["orcamentos", "Minhas solicitações"],
+  ["pedidos", "Contratados"],
+  ["atender", "Atender"],
   ["ganhos", "Meus ganhos"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -25,12 +23,21 @@ type Tab = (typeof TABS)[number][0];
 export default function MarketplacePage() {
   const { orgId } = useOrgContext();
   const [tab, setTab] = useState<Tab | null>(null);
+  const [need, setNeed] = useState<string | null>(null);
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("aba");
-    setTab(TABS.find(([key]) => key === wanted)?.[0] ?? "ofertas");
+    const query = new URLSearchParams(window.location.search);
+    const wanted = query.get("aba") ?? "";
+    setNeed(query.get("necessidade"));
+    // Links antigos de quem vendia levam à central do parceiro.
+    setTab(
+      ["vender", "oportunidades"].includes(wanted)
+        ? "atender"
+        : (TABS.find(([key]) => key === wanted)?.[0] ?? "ajuda"),
+    );
   }, []);
   function choose(next: Tab) {
     setTab(next);
+    setNeed(null);
     window.history.replaceState(null, "", `?aba=${next}`);
   }
   if (!tab || !orgId) return <LoadingState label="Carregando marketplace" />;
@@ -39,7 +46,7 @@ export default function MarketplacePage() {
       <Breadcrumb items={[{ label: "Painel", href: "/app" }, { label: "Marketplace" }]} />
       <PageHeader
         title="Marketplace"
-        description="Contrate ou ofereça serviços, com pagamento protegido pela plataforma."
+        description="Conte o que precisa. A plataforma encaminha e você acompanha até a entrega."
       />
       <nav className="vj-market-tabs" aria-label="Seções do marketplace">
         {TABS.map(([key, label]) => (
@@ -53,24 +60,79 @@ export default function MarketplacePage() {
             {label}
           </button>
         ))}
-        <a href="/app/carrinho">Carrinho</a>
       </nav>
-      {tab === "ofertas" ? (
-        <Catalog signedIn />
+      {tab === "ajuda" ? (
+        <NeedView need={need} onAsk={() => choose("orcamentos")} orgId={orgId} />
       ) : tab === "orcamentos" ? (
         <Quotes orgId={orgId} />
       ) : tab === "pedidos" ? (
         <Orders />
-      ) : tab === "vender" ? (
-        <SellerPanel orgId={orgId} />
-      ) : tab === "oportunidades" ? (
-        <Opportunities />
+      ) : tab === "atender" ? (
+        <PartnerDesk />
       ) : (
         <Money />
       )}
     </div>
   );
 }
+
+function NeedView({
+  need,
+  orgId,
+  onAsk,
+}: {
+  need: string | null;
+  orgId: string;
+  onAsk: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const found = NEEDS.find((item) => item.key === need);
+  if (!found) return <Needs base="/app/marketplace?aba=ajuda&necessidade=" />;
+  return (
+    <section className="vj-stack">
+      <h2 className="vj-section-title">{found.name}</h2>
+      <p>{found.text}</p>
+      <ul className="vj-bento vj-bento-tight">
+        {found.actions.map((action) => (
+          <li key={action.label} className="vj-tile">
+            <a className="vj-tile-link" href={action.href}>
+              <strong>{action.label}</strong>
+              <span>Você faz agora, na plataforma</span>
+            </a>
+          </li>
+        ))}
+        <li className="vj-tile">
+          <button type="button" className="vj-tile-link" onClick={() => setAsking(true)}>
+            <strong>Pedir um serviço</strong>
+            <span>Nós encaminhamos a um profissional conferido</span>
+          </button>
+        </li>
+      </ul>
+      {asking ? (
+        <div className="vj-card">
+          <QuoteForm
+            orgId={orgId}
+            title={found.key === "outros" ? undefined : found.name}
+            onDone={onAsk}
+            onCancel={() => setAsking(false)}
+          />
+        </div>
+      ) : null}
+      <p>
+        <a href="/app/marketplace?aba=ajuda">Ver todos os assuntos</a>
+      </p>
+    </section>
+  );
+}
+
+/** O que o cliente lê em cada fase do encaminhamento. */
+const ROUTING: Record<string, string> = {
+  searching: "Procurando um profissional.",
+  offered: "Enviada a um profissional. Se ele não responder no prazo, passa ao próximo.",
+  accepted: "Um profissional aceitou e está preparando a proposta.",
+  no_partner: "Ainda sem profissional disponível. Nossa equipe foi avisada. Nada foi cobrado.",
+  legal_hold: "Esperando a liberação do encaminhamento a advogados. Nada foi cobrado.",
+};
 
 function Quotes({ orgId }: { orgId: string }) {
   const [items, setItems] = useState<MyQuote[] | null>(null);
@@ -98,24 +160,23 @@ function Quotes({ orgId }: { orgId: string }) {
         </div>
       ) : (
         <div>
-          <Button onClick={() => setAdding(true)}>Pedir orçamentos</Button>
+          <Button onClick={() => setAdding(true)}>Nova solicitação</Button>
         </div>
       )}
-      {!items && !error ? <LoadingState label="Carregando orçamentos" /> : null}
-      {items?.length === 0 ? <p className="vj-meta">Você ainda não pediu orçamentos.</p> : null}
+      {!items && !error ? <LoadingState label="Carregando solicitações" /> : null}
+      {items?.length === 0 ? <p className="vj-meta">Você ainda não fez solicitações.</p> : null}
       {items?.map((quote) => {
         const open = ["open", "receiving_proposals"].includes(quote.status);
         return (
           <article key={quote.id} className="vj-card vj-stack">
             <h2 className="vj-card-title">{quote.title}</h2>
+            <p className="vj-meta">Protocolo {quote.protocol}</p>
             <p className="vj-prewrap">{quote.description}</p>
             <p className="vj-meta">
               {open
                 ? quote.proposals.length
-                  ? "Escolha um orçamento."
-                  : quote.direct
-                    ? "Esperando o profissional responder."
-                    : "Esperando profissionais responderem."
+                  ? "Leia a proposta e decida."
+                  : (ROUTING[quote.routing ?? ""] ?? "Esperando resposta.")
                 : quote.status === "cancelled"
                   ? "Cancelado."
                   : "Contratado."}
@@ -124,6 +185,7 @@ function Quotes({ orgId }: { orgId: string }) {
               <div key={item.id} className="vj-chat-action">
                 <p>
                   <strong>{money(item.amountCents)}</strong>, {item.professional}
+                  {item.registration ? ` (${item.registration})` : ""}
                   {item.deliverBy
                     ? `, até ${new Date(item.deliverBy).toLocaleDateString("pt-BR")}`
                     : ""}
@@ -133,7 +195,7 @@ function Quotes({ orgId }: { orgId: string }) {
                   <div>
                     <Button
                       onClick={async () => {
-                        if (!window.confirm("Aceitar este orçamento? O próximo passo é pagar."))
+                        if (!window.confirm("Aceitar esta proposta? O próximo passo é pagar."))
                           return;
                         const res = await market.accept(item.id);
                         if (isApiFailure(res)) setError(hubError(res));
@@ -153,13 +215,13 @@ function Quotes({ orgId }: { orgId: string }) {
                 <Button
                   variant="ghost"
                   onClick={async () => {
-                    if (!window.confirm("Cancelar este pedido de orçamento?")) return;
+                    if (!window.confirm("Cancelar esta solicitação?")) return;
                     const res = await market.cancelQuote(quote.id);
                     if (isApiFailure(res)) setError(hubError(res));
                     else setItems(res.items);
                   }}
                 >
-                  Cancelar pedido
+                  Cancelar solicitação
                 </Button>
               </div>
             ) : null}

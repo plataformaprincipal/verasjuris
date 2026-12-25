@@ -34,6 +34,8 @@ import { notifyUser, openOrderThread } from "../inbox/service.js";
 import { attachMedia } from "../media/service.js";
 import { syncEarning } from "../partner-money/service.js";
 import { commercialSettings } from "../platform-admin/settings.js";
+import type { TeamDeps } from "../corporate/team.js";
+import { credentials, requireLegalRouting, routeRequest, routingSettings } from "./routing.js";
 import { initiateMarketplaceProviderPayment, type MarketplaceModuleDeps } from "./service.js";
 
 type Engagement = typeof marketplaceEngagements.$inferSelect;
@@ -69,12 +71,17 @@ async function nameOf(db: AppDatabase, ids: string[]) {
 /* ─── Orçamentos ─── */
 
 export async function requestQuote(
-  db: AppDatabase,
+  deps: TeamDeps,
   account: SessionAccount,
   organizationId: string | undefined,
   input: RequestQuoteInput,
   meta: RequestMeta,
 ) {
+  const { db } = deps;
+  const { mode } = await routingSettings(db);
+  if (mode === "central" && input.serviceId) {
+    throw new AppError("CONFLICT", "Conte o que precisa. A plataforma encontra o profissional.");
+  }
   const [open] = await db
     .select({ value: count() })
     .from(marketplaceRequests)
@@ -106,6 +113,17 @@ export async function requestQuote(
       { path: "categoryId", message: "Obrigatório." },
     ]);
   }
+  if (mode === "central") {
+    const category = await db.query.marketplaceServiceCategories.findFirst({
+      where: and(
+        eq(marketplaceServiceCategories.id, categoryId),
+        eq(marketplaceServiceCategories.active, true),
+      ),
+    });
+    if (!category) throw new AppError("NOT_FOUND", "Este serviço não está disponível.");
+    // Não coletar relato sigiloso que ninguém poderia receber.
+    if (category.regulated) await requireLegalRouting(db);
+  }
   const [row] = await db
     .insert(marketplaceRequests)
     .values({
@@ -113,13 +131,17 @@ export async function requestQuote(
       requesterUserId: account.user.id,
       categoryId,
       title: input.title,
-      description: input.description,
+      description: [
+        input.description,
+        ...input.answers.map((item) => `${item.question}\n${item.answer}`),
+      ].join("\n\n"),
       locationCity: input.city ?? null,
       locationState: input.state ?? null,
       budgetMaxCents: input.budgetCents ?? null,
       status: "open",
       serviceId: service?.id ?? null,
       targetProfessionalId: service?.professionalProfileId ?? null,
+      routingStatus: mode === "central" ? "searching" : null,
     })
     .returning();
   await recordAudit(db, {
@@ -132,7 +154,8 @@ export async function requestQuote(
     requestId: meta.requestId,
     ip: meta.ip,
   });
-  if (row!.targetProfessionalId) {
+  if (mode === "central") await routeRequest(deps, row!.id);
+  else if (row!.targetProfessionalId) {
     await notifyUser(db, row!.targetProfessionalId, {
       title: "Novo pedido de orçamento",
       message: input.title,
@@ -176,8 +199,14 @@ async function alertPros(db: AppDatabase, request: Request) {
   }
 }
 
+/** Número que o cliente informa ao atendimento. */
+export const requestProtocol = (row: Pick<Request, "id" | "createdAt">): string =>
+  `VJ-${row.createdAt.getUTCFullYear()}-${row.id.slice(0, 8).toUpperCase()}`;
+
 const requestView = (row: Request) => ({
   id: row.id,
+  protocol: requestProtocol(row),
+  routing: row.routingStatus,
   title: row.title,
   description: row.description,
   city: row.locationCity,
@@ -210,7 +239,7 @@ export async function myQuotes(db: AppDatabase, account: SessionAccount) {
         orderBy: marketplaceProposals.amountCents,
       })
     : [];
-  const names = await nameOf(
+  const people = await credentials(
     db,
     proposals.map((item) => item.professionalProfileId),
   );
@@ -222,7 +251,8 @@ export async function myQuotes(db: AppDatabase, account: SessionAccount) {
         .map((item) => ({
           id: item.id,
           professionalUserId: item.professionalProfileId,
-          professional: names.get(item.professionalProfileId) ?? "Profissional",
+          professional: people.get(item.professionalProfileId)?.name ?? "Profissional",
+          registration: people.get(item.professionalProfileId)?.registration ?? null,
           amountCents: item.amountCents,
           message: item.message,
           deliverBy: item.estimatedDeliveryAt?.toISOString() ?? null,
@@ -289,7 +319,11 @@ export async function opportunities(db: AppDatabase, account: SessionAccount) {
         ne(marketplaceRequests.requesterUserId, me),
         or(
           eq(marketplaceRequests.targetProfessionalId, me),
-          isNull(marketplaceRequests.targetProfessionalId),
+          // Modelo antigo: aberto a todos. No centralizado, só o que foi encaminhado e aceito.
+          and(
+            isNull(marketplaceRequests.targetProfessionalId),
+            isNull(marketplaceRequests.routingStatus),
+          ),
         ),
       ),
     )
@@ -325,7 +359,8 @@ export async function sendQuote(
     !request ||
     request.requesterUserId === account.user.id ||
     !["open", "receiving_proposals"].includes(request.status) ||
-    (request.targetProfessionalId && request.targetProfessionalId !== account.user.id)
+    (request.targetProfessionalId ?? (request.routingStatus ? null : account.user.id)) !==
+      account.user.id
   ) {
     throw new AppError("NOT_FOUND", "Este pedido não está mais aberto.");
   }

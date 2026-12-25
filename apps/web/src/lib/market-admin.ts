@@ -1,3 +1,5 @@
+import type { MarketplaceRoutingSettings } from "@verasjuris/validation";
+import type { DeskPartner } from "./market";
 import { api } from "./integration-hub";
 
 export type MarketAdmin = {
@@ -37,7 +39,30 @@ export type MarketAdmin = {
     description: string | null;
     parentId: string | null;
     regulated: boolean;
+    questions: string[];
     active: boolean;
+  }>;
+};
+export type RoutingDesk = {
+  settings: MarketplaceRoutingSettings;
+  partners: Array<DeskPartner & { userId: string; open: number; received: number; late: number }>;
+  requests: Array<{
+    id: string;
+    title: string;
+    category: string;
+    categoryId: string;
+    state: string | null;
+    status: string;
+    routingStatus: string;
+    createdAt: string;
+    history: Array<{
+      partner: string;
+      status: string;
+      manual: boolean;
+      reason: string | null;
+      at: string;
+      expiresAt: string;
+    }>;
   }>;
 };
 export type AdminMoney = {
@@ -93,8 +118,13 @@ export type Coupon = {
 const root = "/platform/marketplace";
 export const marketAdmin = {
   all: () => api<MarketAdmin>(root),
-  hide: (id: string, reason: string | null) =>
-    api<MarketAdmin>(`${root}/services/${id}/visibility`, "POST", { reason }),
+  routing: () => api<RoutingDesk>(`${root}/routing`),
+  saveRules: (body: MarketplaceRoutingSettings) =>
+    api<RoutingDesk>(`${root}/routing/settings`, "PUT", body),
+  review: (id: string, action: string, notes: string) =>
+    api<RoutingDesk>(`${root}/routing/partners/${id}/review`, "POST", { action, notes }),
+  assign: (id: string, partnerUserId: string | null) =>
+    api<RoutingDesk>(`${root}/routing/requests/${id}/assign`, "POST", { partnerUserId }),
   category: (id: string | null, body: Record<string, unknown>) =>
     api<MarketAdmin>(`${root}/categories${id ? `/${id}` : ""}`, id ? "PUT" : "POST", body),
   decide: (id: string, body: Record<string, unknown>) =>

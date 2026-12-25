@@ -15,7 +15,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { bootstrapEtapa6, createDocumentWithFile, type Etapa6Setup } from "./etapa6.fixtures.js";
-import { call, registerVerified } from "./test-helpers.js";
+import { call, registerVerified, setMarketplace } from "./test-helpers.js";
 
 async function upsertLawyerOnline(
   app: FastifyInstance,
@@ -82,6 +82,7 @@ describe("Etapa 16 — Advogado Online API", () => {
   beforeAll(async () => {
     database = await started;
     await seedReferenceData(database.db);
+    await setMarketplace(database.db, { mode: "catalog", legal: true });
     storageRoot = await mkdtemp(path.join(tmpdir(), "vj-online-lawyer-"));
     app = await buildApp({
       db: database.db,

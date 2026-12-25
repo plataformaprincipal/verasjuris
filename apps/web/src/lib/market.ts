@@ -2,65 +2,11 @@ import type { OrderActionInput } from "@verasjuris/validation";
 import { api } from "./integration-hub";
 import type { Media } from "./media";
 
-export type CatalogItem = {
-  id: string;
-  title: string;
-  description: string | null;
-  kind: "service" | "product";
-  deliveryMode: string;
-  pricingModel: string;
-  priceHidden: boolean;
-  basePriceCents: number | null;
-  minPriceCents: number | null;
-  city: string | null;
-  state: string | null;
-  imageMediaId: string | null;
-  sponsored: boolean;
-  category: { id: string; name: string };
-  professional: {
-    professionalName: string | null;
-    oabUf: string | null;
-    oabVerificationStatus: string | null;
-    averageRating: number | null;
-    reviewCount: number;
-  };
-};
-export type Offer = {
-  id: string;
-  title: string;
-  description: string | null;
-  kind: "service" | "product";
-  deliveryMode: string;
-  city: string | null;
-  state: string | null;
-  estimatedDuration: string | null;
-  imageMediaId: string | null;
-  priceHidden: boolean;
-  pricingModel: string;
-  priceCents: number | null;
-  canBuyNow: boolean;
-  category: { id: string; name: string; regulated: boolean };
-  professional: {
-    userId: string;
-    name: string | null;
-    headline: string | null;
-    description: string | null;
-    oab: string | null;
-    verified: boolean;
-  };
-  reviews: Array<{
-    id: string;
-    rating: number;
-    comment: string | null;
-    author: string;
-    createdAt: string;
-  }>;
-  averageRating: number | null;
-  favorite: boolean;
-  policy: string;
-};
 export type Quote = {
   id: string;
+  protocol: string;
+  /** Situação do encaminhamento interno. */
+  routing: string | null;
   title: string;
   description: string;
   city: string | null;
@@ -75,6 +21,7 @@ export type MyQuote = Quote & {
     id: string;
     professionalUserId: string;
     professional: string;
+    registration: string | null;
     amountCents: number;
     message: string | null;
     deliverBy: string | null;
@@ -152,33 +99,6 @@ export type Order = {
   can: Record<"pay" | "deliver" | "accept" | "revise" | "cancel" | "dispute" | "review", boolean>;
   policy: string;
 };
-export type SellerService = {
-  id: string;
-  categoryId: string;
-  title: string;
-  description: string | null;
-  kind: string;
-  deliveryMode: string;
-  pricingModel: string;
-  basePriceCents: number | null;
-  estimatedDuration: string | null;
-  city: string | null;
-  state: string | null;
-  imageMediaId: string | null;
-  hasFile: boolean;
-  active: boolean;
-  hiddenReason: string | null;
-  sponsored: boolean;
-};
-export type Seller = {
-  status: string;
-  verified: boolean;
-  pro: boolean;
-  sponsoredSlots: number;
-  headline: string;
-  description: string;
-  services: SellerService[];
-};
 export type PartnerMoney = {
   heldCents: number;
   availableCents: number;
@@ -205,27 +125,55 @@ export type PartnerMoney = {
   }>;
   account: { holderName: string; pixKeyType: string; lastDigits: string } | null;
 };
-export type CartView = {
-  cart: { totalCents: number; checkoutReady: boolean };
-  items: Array<{
-    id: string;
-    quantity: number;
-    lineTotalCents: number | null;
-    service: { id: string; title: string } | null;
-  }>;
+export type Category = {
+  id: string;
+  name: string;
+  description: string | null;
+  parentId?: string | null;
+  regulated: boolean;
+  questions: string[];
 };
-export type Category = { id: string; name: string; parentId?: string | null; regulated?: boolean };
+export type DeskPartner = {
+  kind: "legal" | "service";
+  name: string;
+  profession: string;
+  registration: string | null;
+  presentation: string;
+  categoryIds: string[];
+  states: string[];
+  remote: boolean;
+  available: boolean;
+  capacity: number;
+  status: "pending" | "approved" | "rejected" | "suspended";
+  reviewNotes: string | null;
+};
+export type Desk = {
+  partner: DeskPartner | null;
+  lawyerApproved: boolean;
+  legalOpen: boolean;
+  offers: Array<{
+    id: string;
+    title: string;
+    category: string;
+    description: string;
+    city: string | null;
+    state: string | null;
+    expiresAt: string;
+  }>;
+  record: { received: number; accepted: number; late: number };
+};
 
 const root = "/marketplace";
 export const market = {
-  categories: () => api<{ items: Category[] }>(`${root}/public/categories`),
-  search: (query: URLSearchParams, signedIn: boolean) =>
-    api<{ items: CatalogItem[]; total: number }>(
-      `${root}/${signedIn ? "" : "public/"}catalog?${query}`,
+  categories: () => api<{ items: Category[]; legalOpen: boolean }>(`${root}/public/categories`),
+  desk: () => api<Desk>(`${root}/desk`),
+  saveDesk: (body: Record<string, unknown>) => api<Desk>(`${root}/desk`, "PUT", body),
+  answerOffer: (id: string, accept: boolean, reason = "") =>
+    api<Desk>(
+      `${root}/desk/offers/${id}/${accept ? "accept" : "decline"}`,
+      "POST",
+      accept ? {} : { reason },
     ),
-  offer: (id: string) => api<Offer>(`${root}/offers/${id}`),
-  favorite: (id: string, on: boolean) =>
-    api<{ favorite: boolean }>(`${root}/favorites/${id}`, on ? "PUT" : "DELETE"),
   quotes: () => api<{ items: MyQuote[] }>(`${root}/quotes`),
   requestQuote: (org: string, body: Record<string, unknown>) =>
     api<{ items: MyQuote[] }>(`${root}/quotes?organizationId=${org}`, "POST", body),
@@ -240,45 +188,10 @@ export const market = {
     api<Order>(`${root}/orders/${id}/pay`, "POST", body),
   act: (id: string, body: OrderActionInput) =>
     api<Order>(`${root}/orders/${id}/actions`, "POST", body),
-  seller: () => api<Seller>(`${root}/seller`),
-  sponsor: (id: string, on: boolean) =>
-    api<Seller>(`${root}/seller/sponsored/${id}`, "PUT", { on }),
-  performance: () =>
-    api<{
-      days: number;
-      items: Array<{ id: string; title: string; views: number; favorites: number; quotes: number }>;
-    }>(`${root}/seller/performance`),
-  saveSeller: (body: Record<string, unknown>) => api<Seller>(`${root}/seller`, "PUT", body),
-  saveService: (org: string, body: Record<string, unknown>, id?: string) =>
-    api<{ service: { id: string } }>(
-      `/organizations/${org}${root}/services${id ? `/${id}` : ""}`,
-      id ? "PATCH" : "POST",
-      body,
-    ),
   money: () => api<PartnerMoney>("/partner/money"),
   saveAccount: (body: Record<string, unknown>) =>
     api<PartnerMoney>("/partner/money/account", "PUT", body),
-  cart: (org: string) => api<CartView>(`/organizations/${org}${root}/cart`),
-  addToCart: (org: string, id: string) =>
-    api<CartView>(`/organizations/${org}${root}/cart/items`, "POST", {
-      professionalServiceId: id,
-      quantity: 1,
-    }),
-  dropFromCart: (org: string, itemId: string) =>
-    api(`/organizations/${org}${root}/cart/items/${itemId}`, "DELETE"),
-  checkout: (org: string, body: Record<string, unknown>) =>
-    api<{ items: Array<{ engagementId: string | null; status: string; errorMessage?: string }> }>(
-      `/organizations/${org}${root}/cart/checkout`,
-      "POST",
-      body,
-    ),
 };
 
-export const DELIVERY: Record<string, string> = {
-  remote: "On-line",
-  in_person: "Presencial",
-  hybrid: "On-line e presencial",
-  other: "A combinar",
-};
 export const STATES =
   "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");

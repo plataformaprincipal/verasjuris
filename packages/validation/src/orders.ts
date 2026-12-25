@@ -19,6 +19,16 @@ export const requestQuoteSchema = z.object({
     .regex(/^[A-Z]{2}$/, "Use a sigla do estado.")
     .optional(),
   budgetCents: z.number().int().min(100).optional(),
+  /** Respostas ao questionário do serviço. */
+  answers: z
+    .array(
+      z.object({
+        question: z.string().trim().max(200),
+        answer: z.string().trim().min(1).max(500),
+      }),
+    )
+    .max(12)
+    .default([]),
 });
 export type RequestQuoteInput = z.infer<typeof requestQuoteSchema>;
 
@@ -84,6 +94,7 @@ export const adminCategorySchema = z.object({
   description: z.string().trim().max(300).optional(),
   parentId: uuid.nullable().optional(),
   regulated: z.boolean().default(true),
+  questions: z.array(z.string().trim().min(3).max(200)).max(12).optional(),
   active: z.boolean().default(true),
 });
 export type AdminCategoryInput = z.infer<typeof adminCategorySchema>;

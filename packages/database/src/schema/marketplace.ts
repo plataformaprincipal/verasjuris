@@ -126,6 +126,8 @@ export const marketplaceServiceCategories = pgTable(
     active: boolean("active").notNull().default(true),
     /** Serviço de advocacia: sem cupom e sem preço na vitrine (Provimento OAB 205/2021). */
     regulated: boolean("regulated").notNull().default(true),
+    /** Perguntas que o cliente responde ao pedir este serviço. */
+    questions: jsonb("questions").$type<string[]>().notNull().default([]),
     isSystem: boolean("is_system").notNull().default(false),
     ...timestamps,
   },
@@ -219,6 +221,8 @@ export const marketplaceRequests = pgTable(
     /** Pedido de orçamento feito a um profissional; vazio vai para todos. */
     targetProfessionalId: uuid("target_professional_id"),
     serviceId: uuid("service_id"),
+    /** searching | offered | accepted | no_partner | legal_hold; nulo = modelo antigo, aberto a todos. */
+    routingStatus: text("routing_status"),
     ...timestamps,
   },
   (table) => [
@@ -226,6 +230,74 @@ export const marketplaceRequests = pgTable(
     index("marketplace_requests_org_idx").on(table.organizationId),
     index("marketplace_requests_status_idx").on(table.status),
     index("marketplace_requests_category_idx").on(table.categoryId),
+  ],
+);
+
+/** Cadastro interno de quem atende. É privado: nunca vira vitrine nem perfil social. */
+export const marketplacePartners = pgTable(
+  "marketplace_partners",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"legal" | "service">().notNull(),
+    name: text("name").notNull(),
+    profession: text("profession").notNull(),
+    /** Inscrição no conselho da profissão, quando existe. */
+    registration: text("registration"),
+    presentation: text("presentation").notNull().default(""),
+    categoryIds: jsonb("category_ids").$type<string[]>().notNull().default([]),
+    states: jsonb("states").$type<string[]>().notNull().default([]),
+    remote: boolean("remote").notNull().default(true),
+    available: boolean("available").notNull().default(true),
+    /** Quantos atendimentos aceita ao mesmo tempo. */
+    capacity: integer("capacity").notNull().default(5),
+    status: text("status")
+      .$type<"pending" | "approved" | "rejected" | "suspended">()
+      .notNull()
+      .default("pending"),
+    reviewNotes: text("review_notes"),
+    reviewedByUserId: uuid("reviewed_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (table) => [index("marketplace_partners_status_idx").on(table.status, table.available)],
+);
+
+/** Cada encaminhamento de uma solicitação, com a resposta. É o histórico da distribuição. */
+export const marketplaceRoutings = pgTable(
+  "marketplace_routings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => marketplaceRequests.id, { onDelete: "cascade" }),
+    partnerUserId: uuid("partner_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** offered | accepted | declined | expired | released */
+    status: text("status")
+      .$type<"offered" | "accepted" | "declined" | "expired" | "released">()
+      .notNull()
+      .default("offered"),
+    /** Encaminhado à mão pela equipe; nulo = pelo sistema. */
+    assignedByUserId: uuid("assigned_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    reason: text("reason"),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    respondedAt: timestamp("responded_at", { withTimezone: true, mode: "date" }),
+    ...timestamps,
+  },
+  (table) => [
+    index("marketplace_routings_request_idx").on(table.requestId, table.createdAt),
+    index("marketplace_routings_partner_idx").on(table.partnerUserId, table.status),
+    index("marketplace_routings_due_idx").on(table.status, table.expiresAt),
+    /** Só um parceiro por vez com a solicitação na mão. */
+    uniqueIndex("marketplace_routings_current_unique")
+      .on(table.requestId)
+      .where(sql`${table.status} in ('offered', 'accepted')`),
   ],
 );
 

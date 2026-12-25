@@ -31,6 +31,7 @@ import type { MemoryRateLimiter } from "@verasjuris/security";
 import { AppError } from "@verasjuris/types";
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { authorize, escapeLike, iso } from "../ai/shared.js";
+import { routingSettings } from "./routing.js";
 import type { RequestMeta } from "../auth/service.js";
 import { requireDocumentInOrg } from "../documents/service.js";
 import { MarketplaceRankingService, type ProfessionalSearchFilters } from "./ranking.js";
@@ -223,6 +224,7 @@ function serializeCategory(row: typeof marketplaceServiceCategories.$inferSelect
     sortOrder: row.sortOrder,
     active: row.active,
     regulated: row.regulated,
+    questions: row.questions,
     isSystem: row.isSystem,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
@@ -446,7 +448,11 @@ export async function listMarketplaceCategories(db: AppDatabase) {
     where: eq(marketplaceServiceCategories.active, true),
     orderBy: asc(marketplaceServiceCategories.sortOrder),
   });
-  return { items: items.map(serializeCategory) };
+  return {
+    items: items.map(serializeCategory),
+    /** Falso: serviço de advocacia aparece como indisponível, sem coletar o pedido. */
+    legalOpen: (await routingSettings(db)).legal,
+  };
 }
 
 export async function getMarketplacePaymentStatus(

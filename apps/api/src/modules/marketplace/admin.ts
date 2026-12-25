@@ -142,6 +142,7 @@ export async function adminMarketplace(db: AppDatabase, account: SessionAccount)
       description: row.description,
       parentId: row.parentId,
       regulated: row.regulated,
+      questions: row.questions,
       active: row.active,
     })),
   };
@@ -201,6 +202,7 @@ export async function saveCategory(
     description: input.description || null,
     parentId: input.parentId ?? null,
     regulated: input.regulated,
+    ...(input.questions ? { questions: input.questions } : {}),
     active: input.active,
     updatedAt: new Date(),
   };

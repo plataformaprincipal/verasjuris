@@ -169,10 +169,10 @@ export const TOOLS: Tool[] = [
     slug: "marketplace-juridico",
     group: "marketplace",
     name: "Marketplace",
-    text: "Contrate ou ofereça serviços.",
+    text: "Conte o que precisa e acompanhe até a entrega.",
     points: [
-      "Orçamento, pagamento, entrega e avaliação",
-      "OAB conferida pela administração",
+      "Encaminhamento, proposta, pagamento, entrega e avaliação",
+      "Registro profissional conferido pela equipe",
       "O valor só é repassado depois da entrega",
     ],
     href: "/app/marketplace",

@@ -1,35 +1,44 @@
 "use client";
 
-import { Alert, Button, Input, Select, Textarea } from "@verasjuris/ui";
+import { Alert, Button, Input, LoadingState, Select, Textarea } from "@verasjuris/ui";
 import { useEffect, useState } from "react";
 import { hubError, isApiFailure } from "../../lib/integration-hub";
 import { market, STATES, type Category, type MyQuote } from "../../lib/market";
 
-export const cents = (value: FormDataEntryValue | null) => {
-  const text = String(value ?? "").trim();
-  if (!text) return undefined;
-  const number = Number(text.replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(number) ? Math.round(number * 100) : undefined;
-};
+/** "1.250,50" → 125050. */
+export function cents(value: FormDataEntryValue | null): number | undefined {
+  const text = String(value ?? "")
+    .replace(/[^\d,]/g, "")
+    .replace(",", ".");
+  return text ? Math.round(Number(text) * 100) : undefined;
+}
 
+/** Pedido ao marketplace centralizado: serviço, questionário e relato. */
 export function QuoteForm({
-  offer,
   orgId,
+  title,
   onDone,
   onCancel,
 }: {
-  offer?: { id: string; title: string };
   orgId: string;
+  title?: string;
   onDone: (items: MyQuote[]) => void;
   onCancel: () => void;
 }) {
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [data, setData] = useState<{ items: Category[]; legalOpen: boolean } | null>(null);
+  const [categoryId, setCategoryId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!offer)
-      void market.categories().then((res) => !isApiFailure(res) && setCategories(res.items));
-  }, [offer]);
+    void market
+      .categories()
+      .then((res) => (isApiFailure(res) ? setError(hubError(res)) : setData(res)));
+  }, []);
+  if (!data) {
+    return error ? <Alert tone="error" title={error} /> : <LoadingState label="Carregando" />;
+  }
+  const available = data.items.filter((item) => data.legalOpen || !item.regulated);
+  const chosen = available.find((item) => item.id === categoryId);
   return (
     <form
       className="vj-stack"
@@ -39,33 +48,45 @@ export function QuoteForm({
         const text = (key: string) => String(form.get(key) ?? "").trim() || undefined;
         setBusy(true);
         const res = await market.requestQuote(orgId, {
-          ...(offer ? { serviceId: offer.id } : { categoryId: text("categoryId") }),
+          categoryId,
           title: text("title"),
           description: text("description"),
           city: text("city"),
           state: text("state"),
           budgetCents: cents(form.get("budget")),
+          answers: (chosen?.questions ?? []).flatMap((question, index) => {
+            const answer = text(`q${index}`);
+            return answer ? [{ question, answer }] : [];
+          }),
         });
         setBusy(false);
         if (isApiFailure(res)) setError(hubError(res));
         else onDone(res.items);
       }}
     >
-      {offer ? null : (
-        <label className="vj-stack" htmlFor="q-area">
-          Área
-          <Select id="q-area" name="categoryId" required defaultValue="">
-            <option value="" disabled>
-              Escolha
-            </option>
-            {categories.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-        </label>
+      {data.legalOpen ? null : (
+        <Alert tone="info" title="Encaminhamento a advogados ainda não disponível">
+          Por enquanto, a plataforma encaminha os serviços da lista abaixo.
+        </Alert>
       )}
+      <label className="vj-stack" htmlFor="q-area">
+        Serviço
+        <Select
+          id="q-area"
+          required
+          value={categoryId}
+          onChange={(event) => setCategoryId(event.target.value)}
+        >
+          <option value="" disabled>
+            Escolha
+          </option>
+          {available.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </Select>
+      </label>
       <label className="vj-stack" htmlFor="q-titulo">
         Título
         <Input
@@ -74,7 +95,7 @@ export function QuoteForm({
           required
           minLength={5}
           maxLength={160}
-          defaultValue={offer?.title}
+          defaultValue={title}
         />
       </label>
       <label className="vj-stack" htmlFor="q-texto">
@@ -89,6 +110,16 @@ export function QuoteForm({
           placeholder="Conte a situação sem nomes, CPF ou número de processo."
         />
       </label>
+      {chosen?.questions.map((question, index) => (
+        <label
+          key={`${chosen.id}-${question}`}
+          className="vj-stack"
+          htmlFor={`q-${chosen.id}-${index}`}
+        >
+          {question}
+          <Input id={`q-${chosen.id}-${index}`} name={`q${index}`} maxLength={500} />
+        </label>
+      ))}
       <div className="vj-filters">
         <label htmlFor="q-cidade">
           Cidade (opcional)
@@ -108,10 +139,13 @@ export function QuoteForm({
           <Input id="q-valor" name="budget" inputMode="decimal" />
         </label>
       </div>
+      <p className="vj-meta">
+        O relato vai a um profissional por vez. Seu nome só aparece depois da contratação.
+      </p>
       {error ? <Alert tone="error" title={error} /> : null}
       <div className="vj-inline-actions">
         <Button type="submit" loading={busy}>
-          Enviar pedido
+          Enviar solicitação
         </Button>
         <Button variant="ghost" onClick={onCancel}>
           Cancelar

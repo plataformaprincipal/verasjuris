@@ -829,6 +829,7 @@ export * from "./social.js";
 export * from "./juris-credits.js";
 export * from "./platform-admin.js";
 export * from "./backoffice.js";
+export * from "./marketplace-routing.js";
 export * from "./juris-one-public.js";
 export * from "./professional-verification.js";
 export * from "./diligence.js";

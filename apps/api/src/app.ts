@@ -195,6 +195,7 @@ import { pruneStories } from "./modules/social/extras.js";
 import { mediaDeps, registerMediaRoutes } from "./modules/media/routes.js";
 import { registerInboxRoutes } from "./modules/inbox/routes.js";
 import { registerMarketplaceOrderRoutes } from "./modules/marketplace/order-routes.js";
+import { advanceRoutings } from "./modules/marketplace/routing.js";
 import { autoAcceptDeliveries } from "./modules/marketplace/orders.js";
 import { syncOpenEarnings } from "./modules/partner-money/service.js";
 import { registerAiAdminRoutes } from "./modules/ai/admin-routes.js";
@@ -650,6 +651,11 @@ export async function buildApp(options: BuildAppOptions) {
           deadlineAt: Date.now() + 90_000,
         }),
         stories: await pruneStories(mediaDeps(deps)),
+        routing: await advanceRoutings({
+          db: options.db,
+          email: deps.email,
+          webOrigin: deps.webOrigin,
+        }),
         accepted: await autoAcceptDeliveries(options.db),
         earnings: await syncOpenEarnings(options.db),
         finance: await scheduledFinanceCheck(storeAdminDeps(deps)),
