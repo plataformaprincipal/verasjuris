@@ -54,28 +54,24 @@ const LOOKUPS: Record<
     }),
     read: (data) => {
       const company = record(data.company);
-      const address = record(data.address);
-      const name = asText(company.name) || asText(data.alias) || asText(data.razao_social);
-      return name
+      // A fonte já entregou estes campos na raiz e dentro de `company`: aceita os dois.
+      const pick = (key: string) => data[key] ?? company[key];
+      const label = (key: string) => record(pick(key)).label;
+      const address = record(pick("address"));
+      const title = asText(company.legalName) || asText(pick("tradeName"));
+      const opened = asText(pick("incorporationDate")).slice(0, 10);
+      return title
         ? [
             {
-              title: name,
+              title,
               href: null,
               fields: [
-                field("Nome fantasia", data.alias ?? data.nome_fantasia),
-                field(
-                  "Situação",
-                  record(data.status).text ?? data.descricao_situacao_cadastral ?? data.status,
-                ),
-                field("Aberta em", data.founded ?? data.data_inicio_atividade),
-                field("Atividade", record(data.mainActivity).text ?? data.cnae_fiscal_descricao),
-                field("Porte", record(company.size).text ?? data.porte),
-                field(
-                  "Cidade",
-                  [address.city ?? data.municipio, address.state ?? data.uf]
-                    .filter(Boolean)
-                    .join(", "),
-                ),
+                field("Nome fantasia", pick("tradeName")),
+                field("Situação", label("status")),
+                field("Aberta em", opened.split("-").reverse().join("/")),
+                field("Atividade", label("primaryActivity")),
+                field("Porte", label("size")),
+                field("Cidade", [address.city, address.state].filter(Boolean).join(", ")),
               ].filter((item) => item.value),
             },
           ]
@@ -171,11 +167,16 @@ export async function registerPublicDemoRoutes(
         `${lookup.source} não respondeu agora. Tente de novo em instantes.`,
       );
     }
-    return {
-      source: lookup.source,
-      remaining,
-      items: outcome.status === "succeeded" ? lookup.read(record(outcome.data)) : [],
-    };
+    const items = outcome.status === "succeeded" ? lookup.read(record(outcome.data)) : [];
+    if (lookup.connector === "receita_cnpj" && outcome.status === "succeeded" && !items.length) {
+      // Veio uma empresa que não soubemos ler: é defeito nosso, não "nada encontrado".
+      request.log.error({ connector: lookup.connector }, "Resposta da consulta mudou de formato");
+      throw new AppError(
+        "AI_PROVIDER_UNAVAILABLE",
+        "A consulta de CNPJ está com problema. Tente mais tarde.",
+      );
+    }
+    return { source: lookup.source, remaining, items };
   });
 
   app.get("/public/demo/prazo", async (request) => {
