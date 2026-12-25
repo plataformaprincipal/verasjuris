@@ -630,41 +630,121 @@ export const judicialProcessTimelineEvents = pgTable(
   ],
 );
 
-/** Seed mínimo de desenvolvimento — NÃO é catálogo oficial CNJ. */
-export const SEED_COURTS = [
+type SeedCourt = {
+  /** Mesma sigla usada pelo Datajud, sem hífen. */
+  code: string;
+  name: string;
+  acronym: string;
+  branch: (typeof courtBranchEnum.enumValues)[number];
+  jurisdictionLevel: (typeof courtJurisdictionLevelEnum.enumValues)[number];
+  stateCode: string | null;
+};
+
+const STATES: Array<[code: string, name: string]> = [
+  ["AC", "do Acre"],
+  ["AL", "de Alagoas"],
+  ["AM", "do Amazonas"],
+  ["AP", "do Amapá"],
+  ["BA", "da Bahia"],
+  ["CE", "do Ceará"],
+  ["ES", "do Espírito Santo"],
+  ["GO", "de Goiás"],
+  ["MA", "do Maranhão"],
+  ["MG", "de Minas Gerais"],
+  ["MS", "de Mato Grosso do Sul"],
+  ["MT", "de Mato Grosso"],
+  ["PA", "do Pará"],
+  ["PB", "da Paraíba"],
+  ["PE", "de Pernambuco"],
+  ["PI", "do Piauí"],
+  ["PR", "do Paraná"],
+  ["RJ", "do Rio de Janeiro"],
+  ["RN", "do Rio Grande do Norte"],
+  ["RO", "de Rondônia"],
+  ["RR", "de Roraima"],
+  ["RS", "do Rio Grande do Sul"],
+  ["SC", "de Santa Catarina"],
+  ["SE", "de Sergipe"],
+  ["SP", "de São Paulo"],
+  ["TO", "do Tocantins"],
+];
+/** Estado-sede de cada TRT, da 1ª à 24ª Região. */
+const LABOR_SEATS = "RJ SP MG RS BA PE CE PA PR DF AM SC PB RO SP MA ES GO AL SE RN PI MT MS".split(
+  " ",
+);
+const superior = (
+  code: string,
+  name: string,
+  branch: SeedCourt["branch"],
+  jurisdictionLevel: SeedCourt["jurisdictionLevel"] = "superior",
+): SeedCourt => ({ code, name, acronym: code, branch, jurisdictionLevel, stateCode: null });
+
+/** Todos os tribunais do país. */
+export const SEED_COURTS: SeedCourt[] = [
+  superior("STF", "Supremo Tribunal Federal", "constitutional", "supreme"),
+  superior("STJ", "Superior Tribunal de Justiça", "ordinary"),
+  superior("TST", "Tribunal Superior do Trabalho", "labor"),
+  superior("TSE", "Tribunal Superior Eleitoral", "electoral"),
+  superior("STM", "Superior Tribunal Militar", "military"),
+  ...STATES.map(
+    ([uf, name]): SeedCourt => ({
+      code: `TJ${uf}`,
+      name: `Tribunal de Justiça do Estado ${name}`,
+      acronym: `TJ${uf}`,
+      branch: "ordinary",
+      jurisdictionLevel: "state",
+      stateCode: uf,
+    }),
+  ),
   {
-    code: "STF",
-    name: "Supremo Tribunal Federal",
-    acronym: "STF",
-    branch: "constitutional" as const,
-    jurisdictionLevel: "supreme" as const,
-    stateCode: null,
+    code: "TJDFT",
+    name: "Tribunal de Justiça do Distrito Federal e dos Territórios",
+    acronym: "TJDFT",
+    branch: "ordinary",
+    jurisdictionLevel: "state",
+    stateCode: "DF",
   },
-  {
-    code: "STJ",
-    name: "Superior Tribunal de Justiça",
-    acronym: "STJ",
-    branch: "ordinary" as const,
-    jurisdictionLevel: "superior" as const,
-    stateCode: null,
-  },
-  {
-    code: "TJSP",
-    name: "Tribunal de Justiça do Estado de São Paulo",
-    acronym: "TJSP",
-    branch: "ordinary" as const,
-    jurisdictionLevel: "state" as const,
-    stateCode: "SP",
-  },
-  {
-    code: "TRT2",
-    name: "Tribunal Regional do Trabalho da 2ª Região",
-    acronym: "TRT-2",
-    branch: "labor" as const,
-    jurisdictionLevel: "labor_regional" as const,
-    stateCode: "SP",
-  },
-] as const;
+  ...[1, 2, 3, 4, 5, 6].map(
+    (region): SeedCourt => ({
+      code: `TRF${region}`,
+      name: `Tribunal Regional Federal da ${region}ª Região`,
+      acronym: `TRF-${region}`,
+      branch: "ordinary",
+      jurisdictionLevel: "federal_regional",
+      stateCode: null,
+    }),
+  ),
+  ...LABOR_SEATS.map(
+    (uf, index): SeedCourt => ({
+      code: `TRT${index + 1}`,
+      name: `Tribunal Regional do Trabalho da ${index + 1}ª Região`,
+      acronym: `TRT-${index + 1}`,
+      branch: "labor",
+      jurisdictionLevel: "labor_regional",
+      stateCode: uf,
+    }),
+  ),
+  ...[...STATES, ["DF", "do Distrito Federal"] as [string, string]].map(
+    ([uf, name]): SeedCourt => ({
+      code: `TRE${uf}`,
+      name: `Tribunal Regional Eleitoral ${name}`,
+      acronym: `TRE-${uf}`,
+      branch: "electoral",
+      jurisdictionLevel: "electoral_regional",
+      stateCode: uf,
+    }),
+  ),
+  ...(["MG", "RS", "SP"] as const).map(
+    (uf): SeedCourt => ({
+      code: `TJM${uf}`,
+      name: `Tribunal de Justiça Militar ${STATES.find(([code]) => code === uf)![1]}`,
+      acronym: `TJM${uf}`,
+      branch: "military",
+      jurisdictionLevel: "military",
+      stateCode: uf,
+    }),
+  ),
+];
 
 export const SEED_PROCEDURAL_CLASSES = [
   { code: "1116", name: "Procedimento Comum Cível" },

@@ -6602,3 +6602,128 @@ details.vj-hub-group > summary {
   min-height: 2.75rem;
   cursor: pointer;
 }
+
+/* Serviços, API e marca própria */
+.vj-progress-steps {
+  display: grid;
+  gap: var(--vj-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: etapa;
+}
+.vj-progress-steps > li {
+  display: flex;
+  align-items: center;
+  gap: var(--vj-space-3);
+  color: var(--vj-gray);
+  counter-increment: etapa;
+}
+.vj-progress-steps > li::before {
+  content: counter(etapa);
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 1px solid var(--vj-border-strong);
+  border-radius: 50%;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.vj-progress-steps > li[data-state="current"] {
+  color: var(--vj-ink);
+  font-weight: var(--vj-weight-semibold);
+}
+.vj-progress-steps > li[data-state="current"]::before {
+  border: 2px solid var(--vj-blue);
+  color: var(--vj-blue);
+}
+.vj-progress-steps > li[data-state="done"]::before {
+  content: "\2713";
+  border-color: var(--vj-success);
+  color: var(--vj-success);
+}
+.vj-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vj-space-2) var(--vj-space-4);
+  padding: var(--vj-space-3) var(--vj-space-4);
+  border: 1px solid var(--vj-border);
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-canvas);
+}
+.vj-copy > div {
+  display: grid;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.vj-copy code {
+  overflow-wrap: anywhere;
+}
+.vj-pre {
+  margin: 0;
+  padding: var(--vj-space-4);
+  overflow-x: auto;
+  border: 1px solid var(--vj-border);
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-canvas);
+  font-size: 0.875rem;
+}
+.vj-color {
+  inline-size: 5rem;
+  block-size: 2.75rem;
+  padding: var(--vj-space-1);
+}
+.vj-own-brand {
+  display: inline-block;
+  max-width: 13rem;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+/* Fundo branco também no menu escuro: a logo do cliente pode ser de qualquer cor. */
+.vj-logo-plate {
+  display: inline-block;
+  padding: var(--vj-space-2);
+  border-radius: var(--vj-radius-md);
+  background: #fff;
+}
+.vj-logo-plate img {
+  display: block;
+  max-width: 11rem;
+  max-height: 2.5rem;
+  object-fit: contain;
+}
+.vj-brand-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vj-space-4);
+  max-width: 40rem;
+  margin: 0;
+}
+.vj-brand-preview figcaption {
+  flex: 1 1 100%;
+}
+.vj-brand-preview > div {
+  flex: 1 1 14rem;
+  padding: var(--vj-space-4);
+  border-radius: var(--vj-radius-md);
+  background: var(--marca, var(--vj-gray));
+  color: #fff;
+  font-size: 1.25rem;
+}
+.vj-brand-preview-button {
+  padding: var(--vj-space-3) var(--vj-space-5);
+  border-radius: var(--vj-radius-md);
+  background: var(--marca, var(--vj-gray));
+  color: #fff;
+  font-weight: var(--vj-weight-semibold);
+}
+details > summary + .vj-stack,
+details > summary + form,
+details > summary + .vj-table-cards {
+  margin-block-start: var(--vj-space-3);
+}

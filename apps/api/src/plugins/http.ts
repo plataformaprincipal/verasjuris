@@ -1,4 +1,4 @@
-import { CSRF_HEADER } from "@verasjuris/security";
+import { CSRF_HEADER, SESSION_COOKIE } from "@verasjuris/security";
 import { AppError, type ErrorCode, type ErrorResponseBody } from "@verasjuris/types";
 import type { FastifyInstance } from "fastify";
 
@@ -27,7 +27,16 @@ function originAllowed(value: string | undefined, webOrigin: string): boolean {
   }
 }
 
-export function registerHttpGuards(app: FastifyInstance, options: { webOrigin: string }): void {
+export function registerHttpGuards(
+  app: FastifyInstance,
+  options: {
+    webOrigin: string;
+    /** Endereço de cliente com marca própria, já provado. */
+    customerOrigin: (origin: string) => Promise<boolean>;
+  },
+): void {
+  const allowed = async (value: string | undefined) =>
+    originAllowed(value, options.webOrigin) || (await options.customerOrigin(value!));
   app.addHook("onRequest", async (request, reply) => {
     reply.header("x-request-id", request.id);
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) return;
@@ -35,6 +44,8 @@ export function registerHttpGuards(app: FastifyInstance, options: { webOrigin: s
     // Webhooks de provedores externos não enviam CSRF browser header.
     const path = request.url.split("?")[0] ?? "";
     if (path.includes("/webhooks/")) return;
+    // Sincronização por chave: sem cookie não há sessão que outro site possa usar.
+    if (/^\/v1\/scim\//.test(path) && !request.cookies?.[SESSION_COOKIE]) return;
 
     const header = request.headers[CSRF_HEADER];
     const value = Array.isArray(header) ? header[0] : header;
@@ -49,7 +60,7 @@ export function registerHttpGuards(app: FastifyInstance, options: { webOrigin: s
     const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
     const refererHeader = request.headers.referer;
     const referer = Array.isArray(refererHeader) ? refererHeader[0] : refererHeader;
-    if (!originAllowed(origin, options.webOrigin) || !originAllowed(referer, options.webOrigin)) {
+    if (!(await allowed(origin)) || !(await allowed(referer))) {
       throw new AppError(
         "AUTHORIZATION_ERROR",
         "A origem da requisição não é permitida. Nenhuma alteração foi confirmada.",

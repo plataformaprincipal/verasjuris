@@ -69,7 +69,7 @@ export class ResendEmailProvider implements EmailProvider {
       });
 
     const body = JSON.stringify({
-      from: this.fromEmail,
+      from: message.fromName ? withName(this.fromEmail, message.fromName) : this.fromEmail,
       to: [to],
       subject: message.subject.slice(0, 200),
       text: message.text,
@@ -153,6 +153,12 @@ export class ResendEmailProvider implements EmailProvider {
       ? lastError
       : new AppError("EXTERNAL_SERVICE_ERROR", "Falha ao enviar e-mail pelo provedor configurado.");
   }
+}
+
+/** Troca só o nome exibido; o endereço continua o verificado. */
+function withName(from: string, name: string): string {
+  const address = from.match(/<([^>]+)>/)?.[1] ?? from;
+  return `"${name.replace(/["\\<>\r\n]/g, "").slice(0, 60)}" <${address}>`;
 }
 
 function sleep(ms: number): Promise<void> {

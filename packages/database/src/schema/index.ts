@@ -2,6 +2,7 @@ export * from "./administrative.js";
 export * from "./ai.js";
 export * from "./auction-post-sale.js";
 export * from "./auctions.js";
+export * from "./business.js";
 export * from "./audit.js";
 export * from "./crm.js";
 export * from "./document-intelligence.js";
@@ -1166,6 +1167,18 @@ import {
   disasterRecoveryExercisesRelations,
 } from "./observability.js";
 import {
+  serviceJobs,
+  serviceSessions,
+  dataImports,
+  apiUsageDaily,
+  apiWebhookDeliveries,
+  organizationDomains,
+  externalIdentities,
+  ssoLoginStates,
+  scimTokens,
+  dedicatedEnvironments,
+} from "./business.js";
+import {
   enterpriseSsoConfigs,
   organizationSecurityPolicies,
   enterpriseSlas,
@@ -2233,6 +2246,16 @@ export const schema = {
   disasterRecoveryExercises,
   serviceSlosRelations,
   disasterRecoveryExercisesRelations,
+  serviceJobs,
+  serviceSessions,
+  dataImports,
+  apiUsageDaily,
+  apiWebhookDeliveries,
+  organizationDomains,
+  externalIdentities,
+  ssoLoginStates,
+  scimTokens,
+  dedicatedEnvironments,
   enterpriseSsoConfigs,
   organizationSecurityPolicies,
   enterpriseSlas,

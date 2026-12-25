@@ -56,6 +56,9 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
     "x-request-id",
     "retry-after",
     "cache-control",
+    "location",
+    "x-quota-limit",
+    "x-quota-used",
   ]) {
     const value = upstream.headers.get(name);
     if (value) responseHeaders.set(name, value);

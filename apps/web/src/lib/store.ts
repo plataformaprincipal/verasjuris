@@ -68,7 +68,11 @@ export type Proposal = {
   validUntil: string | null;
   createdAt: string;
 };
-export type AdminProposal = Proposal & { organization: string; email: string | null };
+export type AdminProposal = Proposal & {
+  organizationId: string;
+  organization: string;
+  email: string | null;
+};
 export const PROPOSAL_STATUS: Record<
   string,
   { tone: "success" | "warning" | "info" | "neutral"; text: string }
@@ -129,6 +133,16 @@ export function limitText({ key, value }: StoreLimit): string | null {
     case "ai.credits_monthly":
     case "ai.light_ops_monthly":
       return `${n} créditos de IA por mês`;
+    case "api.calls_monthly":
+      return `${n} consultas por mês`;
+    case "api.rate_minute":
+      return `Até ${n} consultas por minuto`;
+    case "api.webhooks":
+      return "Avisos automáticos para o seu sistema";
+    case "support.response_minutes":
+      return `Primeira resposta em urgência em até ${n} minutos`;
+    case "service.sessions":
+      return value === 1 ? "1 encontro on-line" : `${n} encontros on-line`;
     case "module.AI_ESTUDOS":
       return "Tutor com simulados";
     default:

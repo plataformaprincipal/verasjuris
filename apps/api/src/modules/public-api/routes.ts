@@ -1,133 +1,59 @@
-import type { AppDatabase } from "@verasjuris/database";
-import {
-  crmClients,
-  deadlines,
-  documents,
-  legalMatters,
-  publicApiWebhookEndpoints,
-} from "@verasjuris/database";
-import { createPublicApiWebhookEndpointSchema, parseInput } from "@verasjuris/validation";
-import { eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import { AppError } from "@verasjuris/types";
+import { parseInput, uuidSchema } from "@verasjuris/validation";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import type { ApiDeps } from "../auth/routes.js";
-import { authenticateApiCredential, requireApiScope } from "./auth.js";
-import { PUBLIC_OPENAPI } from "./openapi.js";
+import { apiPlan, authenticateApiCredential, chargeApiCall, requireApiScope } from "./auth.js";
+import { getResource, listResource, openApi, RESOURCES } from "./resources.js";
 
-async function orgScopedList<T>(
-  db: AppDatabase,
-  organizationId: string,
-  query: () => Promise<T[]>,
-): Promise<{ organizationId: string; items: T[] }> {
-  void db;
-  return { organizationId, items: await query() };
-}
+const listQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().max(300).optional(),
+  updatedSince: z.iso.datetime({ offset: true }).optional(),
+});
 
 export async function registerPublicApiRoutes(app: FastifyInstance, deps: ApiDeps): Promise<void> {
-  app.get("/openapi.json", async (_request, reply) => reply.send(PUBLIC_OPENAPI));
+  const { db } = deps;
+  app.get("/openapi.json", async () => openApi(deps.webOrigin));
 
-  const withAuth = async (
-    request: Parameters<typeof authenticateApiCredential>[1],
-    scope: string,
-  ) => {
-    const limit = deps.rateLimiter.consume(`public-api:${request.ip ?? "unknown"}`, 120, 60_000);
-    if (!limit.allowed) {
-      const { AppError } = await import("@verasjuris/types");
-      throw new AppError("RATE_LIMIT", "Limite de taxa da API pública excedido.");
+  const enter = async (request: FastifyRequest) => {
+    // Antes de conferir a chave: limita quem insiste com a mesma. O IP não serve, porque
+    // as consultas chegam pelo servidor do site.
+    const key = request.headers.authorization?.split(".")[0]?.slice(0, 80) ?? request.ip;
+    if (!deps.rateLimiter.consume(`public-api:${key}`, 600, 60_000).allowed) {
+      throw new AppError("RATE_LIMIT", "Muitas consultas com esta chave. Aguarde um minuto.");
     }
-    const ctx = await authenticateApiCredential(deps.db, request);
-    requireApiScope(ctx, scope);
+    return authenticateApiCredential(db, request);
+  };
+  const charged = async (request: FastifyRequest, reply: FastifyReply, name: string) => {
+    const ctx = await enter(request);
+    requireApiScope(ctx, RESOURCES[name]!.scope);
+    const { limit, used } = await chargeApiCall(
+      db,
+      ctx,
+      (perMinute) =>
+        deps.rateLimiter.consume(`public-api-org:${ctx.organizationId}`, perMinute, 60_000).allowed,
+    );
+    reply.header("cache-control", "private, no-store").header("x-quota-used", used);
+    if (limit !== null) reply.header("x-quota-limit", limit);
     return ctx;
   };
 
-  app.get("/clients", async (request, reply) => {
-    const ctx = await withAuth(request, "clients.read");
-    return reply.send(
-      await orgScopedList(deps.db, ctx.organizationId, () =>
-        deps.db.query.crmClients.findMany({
-          where: eq(crmClients.organizationId, ctx.organizationId),
-          limit: 100,
-        }),
-      ),
-    );
-  });
-
-  app.get("/matters", async (request, reply) => {
-    const ctx = await withAuth(request, "matters.read");
-    return reply.send(
-      await orgScopedList(deps.db, ctx.organizationId, () =>
-        deps.db.query.legalMatters.findMany({
-          where: eq(legalMatters.organizationId, ctx.organizationId),
-          limit: 100,
-        }),
-      ),
-    );
-  });
-
-  app.get("/documents", async (request, reply) => {
-    const ctx = await withAuth(request, "documents.read");
-    return reply.send(
-      await orgScopedList(deps.db, ctx.organizationId, () =>
-        deps.db.query.documents.findMany({
-          where: eq(documents.organizationId, ctx.organizationId),
-          limit: 100,
-        }),
-      ),
-    );
-  });
-
-  app.get("/deadlines", async (request, reply) => {
-    const ctx = await withAuth(request, "deadlines.read");
-    return reply.send(
-      await orgScopedList(deps.db, ctx.organizationId, () =>
-        deps.db.query.deadlines.findMany({
-          where: eq(deadlines.organizationId, ctx.organizationId),
-          limit: 100,
-        }),
-      ),
-    );
-  });
-
-  app.get("/analytics/summary", async (request, reply) => {
-    const ctx = await withAuth(request, "analytics.read");
-    return reply.send({
-      organizationId: ctx.organizationId,
-      summary: { status: "ok", note: "Read-model analytics; detalhes no módulo analytics." },
+  for (const name of Object.keys(RESOURCES)) {
+    app.get(`/${name}`, async (request, reply) => {
+      const query = parseInput(listQuery, request.query);
+      const ctx = await charged(request, reply, name);
+      return listResource(db, ctx.organizationId, name, query);
     });
-  });
-
-  app.get("/marketplace/listings", async (request, reply) => {
-    const ctx = await withAuth(request, "marketplace.read");
-    return reply.send({ organizationId: ctx.organizationId, items: [] });
-  });
-
-  app.get("/billing/summary", async (request, reply) => {
-    const ctx = await withAuth(request, "billing.read");
-    return reply.send({ organizationId: ctx.organizationId, summary: { status: "ok" } });
-  });
-
-  app.get("/webhooks", async (request, reply) => {
-    const ctx = await withAuth(request, "webhooks.manage");
-    const items = await deps.db.query.publicApiWebhookEndpoints.findMany({
-      where: eq(publicApiWebhookEndpoints.organizationId, ctx.organizationId),
+    app.get(`/${name}/:id`, async (request, reply) => {
+      const id = parseInput(uuidSchema, (request.params as { id: string }).id);
+      const ctx = await charged(request, reply, name);
+      return getResource(db, ctx.organizationId, name, id);
     });
-    return reply.send({ organizationId: ctx.organizationId, items });
-  });
+  }
 
-  app.post("/webhooks", async (request, reply) => {
-    const ctx = await withAuth(request, "webhooks.manage");
-    const body = parseInput(createPublicApiWebhookEndpointSchema, request.body ?? {});
-    const [row] = await deps.db
-      .insert(publicApiWebhookEndpoints)
-      .values({
-        organizationId: ctx.organizationId,
-        apiClientId: ctx.apiClientId,
-        url: body.url,
-        secretReference: body.secretReference,
-        events: body.events,
-        active: body.active,
-        retryPolicy: { maxAttempts: body.retryMaxAttempts },
-      })
-      .returning();
-    return reply.status(201).send({ endpoint: row });
+  app.get("/usage", async (request) => {
+    const { limit, used, perMinute } = await apiPlan(db, (await enter(request)).organizationId);
+    return { limit, used, perMinute };
   });
 }

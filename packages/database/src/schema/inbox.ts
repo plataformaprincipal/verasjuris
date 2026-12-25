@@ -54,6 +54,11 @@ export const chatThreads = pgTable(
     engagementId: uuid("engagement_id").references(() => marketplaceEngagements.id, {
       onDelete: "cascade",
     }),
+    /** Urgência de quem contratou Suporte Crítico, com hora para a primeira resposta. */
+    urgent: boolean("urgent").notNull().default(false),
+    dueAt: moment("due_at"),
+    firstResponseAt: moment("first_response_at"),
+    alertsSent: integer("alerts_sent").notNull().default(0),
     pairKey: text("pair_key"),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, {
       onDelete: "set null",

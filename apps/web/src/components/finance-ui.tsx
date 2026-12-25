@@ -34,7 +34,6 @@ import {
   REFUND_STATUS_LABELS,
   REFUND_TYPE_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
-  WHITE_LABEL_STATUS_LABELS,
   displayPayoutStatus,
   formatDateTime,
   formatMoneyCents,
@@ -75,7 +74,6 @@ import {
   type TreasuryAccountsPayable,
   type TreasuryForecast,
   type TreasuryReceivable,
-  type WhiteLabelConfig,
 } from "../lib/finance";
 
 export const FINANCE_APP_TABS = [
@@ -164,12 +162,6 @@ export const MONETIZATION_APP_TABS = [
     label: "Licenças",
     monetization: "read" as const,
     also: "license.manage" as const,
-  },
-  {
-    href: "/app/financeiro/monetizacao/white-label",
-    label: "White-label",
-    monetization: "read" as const,
-    also: "white_label.manage" as const,
   },
 ];
 
@@ -1814,38 +1806,5 @@ export function LicensesTable({ items }: { items: SoftwareLicense[] }) {
         </tbody>
       </table>
     </div>
-  );
-}
-
-export function WhiteLabelPanel({ config }: { config: WhiteLabelConfig | null }) {
-  if (!config) {
-    return <EmptyState title="Sem marca própria">Ainda não há logo e cores próprias.</EmptyState>;
-  }
-  return (
-    <section className="vj-stack" aria-labelledby="wl-title">
-      <h2 id="wl-title" className="vj-subtitle">
-        {config.brandName ?? "White-label"}
-      </h2>
-      <StatusTextBadge status={config.status} labels={WHITE_LABEL_STATUS_LABELS} />
-      <dl className="vj-stack">
-        <div>
-          <dt className="vj-meta">Domínio</dt>
-          <dd>
-            {config.customDomain ?? "—"}
-            {config.customDomainVerified ? " (verificado)" : ""}
-          </dd>
-        </div>
-        <div>
-          <dt className="vj-meta">Cores</dt>
-          <dd>
-            {config.primaryColor ?? "—"} / {config.secondaryColor ?? "—"}
-          </dd>
-        </div>
-        <div>
-          <dt className="vj-meta">Escopo</dt>
-          <dd>Somente branding — segurança e auditoria inalteradas.</dd>
-        </div>
-      </dl>
-    </section>
   );
 }

@@ -1051,23 +1051,6 @@ export type SoftwareLicense = {
   updatedAt: string;
 };
 
-export type WhiteLabelConfig = {
-  id: string;
-  organizationId: string;
-  enabled: boolean;
-  brandName?: string | null;
-  logoDocumentId?: string | null;
-  primaryColor?: string | null;
-  secondaryColor?: string | null;
-  customDomain?: string | null;
-  customDomainVerified?: boolean | null;
-  supportBranding?: boolean | null;
-  status: string;
-  brandingOnly?: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
-
 export type TechnologyFeeRule = {
   id: string;
   key?: string;
@@ -1281,14 +1264,6 @@ export const LICENSE_STATUS_LABELS: Record<string, string> = {
   expired: "Expirada",
   suspended: "Suspensa",
   cancelled: "Cancelada",
-};
-
-export const WHITE_LABEL_STATUS_LABELS: Record<string, string> = {
-  draft: "Rascunho",
-  pending_domain: "Domínio pendente",
-  active: "Ativo",
-  suspended: "Suspenso",
-  disabled: "Desativado",
 };
 
 export const API_CLIENT_STATUS_LABELS: Record<string, string> = {
@@ -1582,11 +1557,5 @@ export async function fetchSoftwareLicenses(
 ) {
   return request<{ items: SoftwareLicense[]; total?: number }>(
     orgPath(orgId, `/monetization/licenses${qs(query)}`),
-  );
-}
-
-export async function fetchWhiteLabel(orgId: string) {
-  return request<{ config: WhiteLabelConfig | null } | WhiteLabelConfig | null>(
-    orgPath(orgId, "/monetization/white-label"),
   );
 }

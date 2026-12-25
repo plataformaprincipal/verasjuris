@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
 import type { ReactNode } from "react";
+import { BrandProvider } from "../components/brand";
 import { PlatformChrome } from "../components/platform-chrome";
+import { hostBrand } from "../lib/brand";
 import "@verasjuris/ui/styles.css";
 
 const sans = Source_Sans_3({
@@ -18,7 +20,7 @@ const mono = IBM_Plex_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
+const official: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://www.verasjuris.com"),
   title: { default: "VerasJuris", template: "%s · VerasJuris" },
   description:
@@ -41,6 +43,17 @@ export const metadata: Metadata = {
   },
 };
 
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await hostBrand();
+  if (!brand) return official;
+  return {
+    title: { default: brand.name, template: `%s · ${brand.name}` },
+    applicationName: brand.name,
+    robots: { index: false, follow: false },
+    ...(brand.logoUrl ? { icons: { icon: brand.logoUrl } } : {}),
+  };
+}
+
 export const viewport: Viewport = {
   themeColor: "#06295B",
   width: "device-width",
@@ -51,12 +64,15 @@ export const viewport: Viewport = {
 /** Evita falhas de prerender SSG (React dispatcher null) no monorepo Next 16. */
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const brand = await hostBrand();
   return (
     <html lang="pt-BR">
       <body className={`${sans.variable} ${mono.variable}`}>
-        <div className="vj-stripe" />
-        <PlatformChrome>{children}</PlatformChrome>
+        <BrandProvider brand={brand} ownHost>
+          <div className="vj-stripe" />
+          <PlatformChrome>{children}</PlatformChrome>
+        </BrandProvider>
       </body>
     </html>
   );

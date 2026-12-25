@@ -3,7 +3,7 @@
 import { CSRF_HEADER } from "@verasjuris/security/constants";
 import { Button, FormField, Input } from "@verasjuris/ui";
 import { useRouter } from "next/navigation";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { translateApiFailure, translateFieldError } from "../lib/i18n/api-errors";
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "../lib/legal";
 import { resolveAuthenticatedHome } from "../lib/persona-home";
@@ -229,6 +229,90 @@ export function LoginForm({ redirectTo }: { redirectTo?: string | null } = {}) {
       <Button type="submit" loading={pending} loadingLabel={t("auth.entering")}>
         {t("auth.login")}
       </Button>
+      <a href={`/entrar/sso${redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`}>
+        Entrar com a conta da empresa
+      </a>
+    </form>
+  );
+}
+
+const SSO_RETURN = "vj_sso_redirect";
+
+/** Vai ao provedor da empresa e termina a entrada quando a pessoa volta. */
+export function CorporateLogin() {
+  const router = useRouter();
+  const [state, setState] = useState<"form" | "busy">("form");
+  const [error, setError] = useState<string | null>(null);
+  const finished = useRef(false);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const code = query.get("code");
+    const stateParam = query.get("state");
+    if (finished.current || !(query.has("error") || (code && stateParam))) return;
+    finished.current = true;
+    // O código vale uma vez: não fica no endereço nem no histórico.
+    window.history.replaceState(null, "", "/entrar/sso");
+    if (!code || !stateParam) {
+      setError("A empresa não liberou este acesso. Fale com a equipe de TI.");
+      return;
+    }
+    setState("busy");
+    void submit("/api/v1/auth/sso/finish", { code, state: stateParam }).then(
+      ({ response, data }) => {
+        if (!response.ok || !data.account) {
+          setState("form");
+          setError(data.error?.message ?? "Não foi possível entrar. Tente de novo.");
+          return;
+        }
+        let back: string | null = null;
+        try {
+          back = sessionStorage.getItem(SSO_RETURN);
+          sessionStorage.removeItem(SSO_RETURN);
+        } catch {
+          // Sem armazenamento, vai para o painel.
+        }
+        router.push(resolveAuthenticatedHome(data.account, back));
+        router.refresh();
+      },
+    );
+  }, [router]);
+
+  async function start(formData: FormData) {
+    setState("busy");
+    setError(null);
+    const { response, data } = await submit("/api/v1/auth/sso/start", {
+      email: String(formData.get("email") ?? "").trim(),
+    });
+    const { url } = data as { url?: string | null };
+    if (response.ok && url) {
+      try {
+        const back = new URLSearchParams(window.location.search).get("redirect");
+        if (back) sessionStorage.setItem(SSO_RETURN, back);
+      } catch {
+        // Só perde a página de volta.
+      }
+      window.location.assign(url);
+      return;
+    }
+    setState("form");
+    setError(
+      response.ok
+        ? "Este e-mail não usa login corporativo. Entre com a sua senha."
+        : (data.error?.message ?? "Não foi possível continuar. Tente de novo."),
+    );
+  }
+
+  return (
+    <form className="vj-stack" action={start}>
+      {error ? <AuthAlert>{error}</AuthAlert> : null}
+      <FormField id="sso-email" label="E-mail da empresa">
+        <Input id="sso-email" name="email" type="email" autoComplete="email" required />
+      </FormField>
+      <Button type="submit" loading={state === "busy"} loadingLabel="Entrando">
+        Continuar
+      </Button>
+      <a href="/entrar">Entrar com senha</a>
     </form>
   );
 }

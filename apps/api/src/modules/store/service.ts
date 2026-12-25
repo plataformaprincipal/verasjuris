@@ -17,6 +17,7 @@ import {
   payments,
   profiles,
   refunds,
+  serviceJobs,
   users,
   type AppDatabase,
 } from "@verasjuris/database";
@@ -47,8 +48,19 @@ export type StoreDeps = {
   webOrigin: string;
 };
 
-const RECURRING = new Set(["plan", "addon", "ai_module", "marketplace_fee"]);
-const SELLABLE = new Set([...RECURRING, "ai_credit_pack"]);
+const SELLABLE = new Set([
+  "plan",
+  "addon",
+  "ai_module",
+  "marketplace_fee",
+  "ai_credit_pack",
+  "service",
+  "api_package",
+  "white_label",
+  "enterprise",
+]);
+/** Só um por organização: contratar outro troca o atual. */
+const EXCLUSIVE = new Set(["plan", "api_package"]);
 
 /** Data de hoje no fuso de Brasília, que é o que vale para vencimento. */
 const brazilDate = (offsetDays = 0) =>
@@ -86,7 +98,7 @@ export const activePrice = (product: Pick<Product, "prices">, interval: string) 
 function productView(product: Product, open: boolean) {
   const meta = product.metadataJson;
   const homologated = product.homologationStatus === "homologated";
-  const free = activePrice(product, "monthly") === 0;
+  const free = activePrice(product, "monthly") === 0 && meta.requiresProposal !== true;
   return {
     sku: product.key,
     name: product.name,
@@ -261,7 +273,7 @@ export function bonusDays(
   if (!current?.currentPeriodEnd || next.amountCents <= 0) return 0;
   const left = (current.currentPeriodEnd.getTime() - now.getTime()) / 86_400_000;
   if (left <= 0) return 0;
-  const days = (interval: string) => (interval === "yearly" ? 365 : 30);
+  const days = (interval: string) => ({ yearly: 365, quarterly: 91 })[interval] ?? 30;
   const value = (left * current.amountCents) / days(current.interval);
   return Math.min(730, Math.floor(value / (next.amountCents / days(next.interval))));
 }
@@ -346,16 +358,14 @@ export async function createOrder(
     throw new AppError("CONFLICT", "Este item não está à venda no momento. Nada foi cobrado.");
   }
   const type = product.commercialType ?? "";
-  const recurring = RECURRING.has(type);
-  if (recurring === (input.interval === "one_time")) {
-    throw new AppError("VALIDATION_ERROR", "Período inválido para este item.");
-  }
+  const recurring = input.interval !== "one_time";
   if (proposal && proposal.interval !== input.interval) {
     throw new AppError("VALIDATION_ERROR", "O período não é o da proposta.");
   }
   const unit = proposal ? proposal.amountCents : activePrice(product, input.interval);
   if (!unit) throw new AppError("VALIDATION_ERROR", "Este item não tem preço para o período.");
-  const countable = !proposal && (type === "addon" || type === "ai_credit_pack");
+  const countable =
+    !proposal && (["addon", "ai_credit_pack"].includes(type) || input.sku === "SRV_TREINAMENTO");
   const quantity = countable ? input.quantity : 1;
   const totalCents = unit * quantity;
   if (input.paymentMethod === "boleto" && !settings.boletoEnabled) {
@@ -374,9 +384,9 @@ export async function createOrder(
   const live = recurring ? await liveSubscriptions(db, organizationId) : [];
   const current =
     live.find((item) =>
-      type === "plan" ? item.commercialType === "plan" : item.skuCode === input.sku,
+      EXCLUSIVE.has(type) ? item.commercialType === type : item.skuCode === input.sku,
     ) ?? null;
-  if (current && type !== "plan" && !current.cancelAtPeriodEnd) {
+  if (current && !EXCLUSIVE.has(type) && !current.cancelAtPeriodEnd && !proposal) {
     throw new AppError("CONFLICT", "Este item já está ativo na sua assinatura.");
   }
   if (
@@ -478,7 +488,7 @@ export async function createOrder(
     if (subscription) {
       const created = await asaas.subscribe({
         ...request,
-        interval: input.interval as "monthly" | "yearly",
+        interval: input.interval as "monthly" | "quarterly" | "yearly",
         nextDueDate: brazilDate(1),
       });
       await db
@@ -634,6 +644,18 @@ export async function withdrawOrder(
     throw new AppError(
       "CONFLICT",
       `O prazo de ${WITHDRAWAL_DAYS} dias para desistir desta compra já passou. Fale com o atendimento.`,
+    );
+  }
+  const delivered = await deps.db.query.serviceJobs.findFirst({
+    where: and(
+      eq(serviceJobs.orderId, order.id),
+      inArray(serviceJobs.status, ["delivered", "accepted"]),
+    ),
+  });
+  if (delivered) {
+    throw new AppError(
+      "CONFLICT",
+      "Este serviço já foi entregue. Fale com o atendimento para resolver o que faltou.",
     );
   }
   await refundOrder(

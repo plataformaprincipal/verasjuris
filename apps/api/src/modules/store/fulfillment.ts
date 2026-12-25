@@ -16,10 +16,12 @@ import {
   paymentDisputes,
   paymentIntents,
   payments,
+  serviceJobs,
   type AppDatabase,
 } from "@verasjuris/database";
-import { RENEWAL_GRACE_DAYS } from "@verasjuris/validation";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { RENEWAL_GRACE_DAYS, SERVICE_TEMPLATES } from "@verasjuris/validation";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { openJob } from "../services/open-job.js";
 
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 type Subscription = typeof commerceSubscriptions.$inferSelect;
@@ -30,7 +32,7 @@ export const addDays = (date: Date, days: number) => new Date(date.getTime() + d
 
 /** Soma um mês ou um ano sem pular fevereiro: 31/01 vira 28/02. */
 export function nextPeriod(from: Date, interval: string): Date {
-  const months = interval === "yearly" ? 12 : 1;
+  const months = { yearly: 12, quarterly: 3 }[interval] ?? 1;
   const next = new Date(from);
   next.setUTCDate(1);
   next.setUTCMonth(next.getUTCMonth() + months);
@@ -170,10 +172,21 @@ export async function fulfillOrder(
                 : ("count" as const),
         })),
       ];
+      if (SERVICE_TEMPLATES[item.skuCode]) {
+        await openJob(tx, order, item, {
+          first: order.metadataJson.renewal !== true,
+          sessions:
+            agreed["service.sessions"] ??
+            features.find((feature) => feature.featureKey === "service.sessions")?.limitValue ??
+            null,
+        });
+      }
       const expiresAt = current?.currentPeriodEnd
         ? addDays(current.currentPeriodEnd, RENEWAL_GRACE_DAYS)
         : null;
       for (const feature of features) {
+        // O número de encontros fica no serviço, não é um limite da organização.
+        if (feature.featureKey === "service.sessions") continue;
         await tx
           .insert(organizationCommercialGrants)
           .values({
@@ -279,6 +292,10 @@ export async function revokeOrder(
       .update(organizationCommercialGrants)
       .set({ status: "revoked", active: false, updatedAt: now })
       .where(eq(organizationCommercialGrants.sourceOrderId, order.id));
+    await tx
+      .update(serviceJobs)
+      .set({ status: "cancelled", updatedAt: now })
+      .where(and(eq(serviceJobs.orderId, order.id), ne(serviceJobs.status, "accepted")));
     if (order.subscriptionId) await endSubscription(tx, order.subscriptionId, now);
     await tx
       .update(commerceOrders)

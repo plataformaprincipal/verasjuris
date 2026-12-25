@@ -135,7 +135,7 @@ export async function financeOverview(deps: StoreAdminDeps, account: SessionAcco
       payments: Number(month[0]?.count ?? 0),
     },
     recurringCents: active.reduce(
-      (sum, item) => sum + (item.interval === "yearly" ? item.amountCents / 12 : item.amountCents),
+      (sum, item) => sum + item.amountCents / ({ yearly: 12, quarterly: 3 }[item.interval] ?? 1),
       0,
     ),
     activeSubscriptions: active.length,

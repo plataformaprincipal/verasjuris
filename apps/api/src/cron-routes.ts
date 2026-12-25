@@ -26,6 +26,7 @@ export function registerCronRoutes(
     djen: DjenProvider;
     inpi: InpiRpiProvider;
     hub: HubContext;
+    pulse: () => Promise<Record<string, unknown>>;
     platformCheck: () => Promise<Record<string, unknown>>;
   },
 ): void {
@@ -57,6 +58,14 @@ export function registerCronRoutes(
     authorize(request);
     const result = await processRpiEdition(deps.db, deps.inpi);
     if (result.status === "error") request.log.error({ message: result.message }, "RPI falhou");
+    return result;
+  });
+
+  /** A cada cinco minutos: urgências, avisos da API, ambientes e domínios de clientes. */
+  app.get("/cron/pulse", async (request) => {
+    authorize(request);
+    const result = await deps.pulse();
+    request.log.info(result, "Rotina de cinco minutos");
     return result;
   });
 

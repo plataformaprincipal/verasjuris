@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AppShell, type NavGroup, type NavIcon } from "../../components/app-shell";
+import { BrandProvider } from "../../components/brand";
 import { BrandMark } from "../../components/brand-mark";
 import { LocalizedSessionUnavailable } from "../../components/i18n-states";
+import { hostBrand, organizationBrand } from "../../lib/brand";
 import { activeOrganizationId, getSession } from "../../lib/session";
 
 export const dynamic = "force-dynamic";
@@ -173,6 +175,10 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       entries: [
         ["/app/conta", "Minha conta", "conta", true],
         ["/app/assinatura", "Plano e créditos", "assinatura", can("finance.payment.read")],
+        ["/app/servicos", "Serviços contratados", "tarefas", has],
+        ["/app/api", "API", "integracoes", can("integration.read")],
+        ["/app/marca", "Marca própria", "areas", can("enterprise.read")],
+        ["/app/login-corporativo", "Login corporativo", "conexoes", can("enterprise.read")],
         ["/app/parceiro", "Ser parceiro", "parceiro", true],
         ["/app/perfis", "Perfis profissionais", "perfis", showProfiles],
         [
@@ -201,7 +207,10 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
         .map(([href, label, icon]) => ({ href, label, icon })),
     }))
     .filter((group) => group.items.length);
-  return (
+  // No endereço da empresa a marca já vem da página; aqui é para quem entra pelo site oficial.
+  const own = await hostBrand();
+  const brand = own ?? (activeId ? await organizationBrand(activeId) : null);
+  const shell = (
     <AppShell
       brand={<BrandMark variant="negative" />}
       userName={session.account.user.displayName}
@@ -213,5 +222,10 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
     >
       {children}
     </AppShell>
+  );
+  return (
+    <BrandProvider brand={brand} ownHost={own !== null}>
+      {shell}
+    </BrandProvider>
   );
 }

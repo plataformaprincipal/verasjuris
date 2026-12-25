@@ -365,7 +365,13 @@ describe("loja da plataforma", () => {
     const sent = await admin("POST", `/proposals/${id}/send`, {
       amountCents: 300_000,
       interval: "monthly",
-      limits: { seats: 30, "processes.active": 900, "ai.credits_monthly": 9_000 },
+      limits: {
+        seats: 30,
+        "processes.active": 900,
+        "processes.monitored": 900,
+        "storage.gb": 200,
+        "ai.credits_monthly": 9_000,
+      },
       conditions: "Trinta usuários e implantação em 15 dias.",
       validDays: 10,
     });

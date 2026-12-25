@@ -10,6 +10,7 @@ import {
 } from "@verasjuris/ui";
 import { useEffect, useState } from "react";
 import { ModuleGrid } from "../../components/store/module-grid";
+import { Offers } from "../../components/store/offers";
 import { BillingToggle, PlanGrid, type Billing } from "../../components/store/plan-grid";
 import { hubError, isApiFailure, money } from "../../lib/integration-hub";
 import { store, type PublicStore } from "../../lib/store";
@@ -104,6 +105,14 @@ export default function PublicPlansPage() {
                 </ul>
               </section>
             ) : null}
+            <Offers
+              products={data.products}
+              action={(item) => (
+                <ButtonLink href={`/app/assinatura?plano=${item.sku}`} variant="secondary">
+                  {item.proposal ? "Pedir proposta" : "Contratar"}
+                </ButtonLink>
+              )}
+            />
             {credits.length > 0 ? (
               <section className="vj-hub-group" aria-labelledby="creditos">
                 <h2 id="creditos">Créditos avulsos de IA</h2>

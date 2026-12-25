@@ -9,9 +9,11 @@ import {
   LoadingState,
   PageHeader,
 } from "@verasjuris/ui";
+import { INTERVAL_TEXT, type StoreInterval } from "@verasjuris/validation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Checkout, PayOrder } from "../../../components/store/checkout";
 import { ModuleGrid } from "../../../components/store/module-grid";
+import { Offers, OFFER_TYPES } from "../../../components/store/offers";
 import { ProposalList, ProposalRequest } from "../../../components/store/proposals";
 import { BillingToggle, PlanGrid, type Billing } from "../../../components/store/plan-grid";
 import { hubError, isApiFailure, money } from "../../../lib/integration-hub";
@@ -92,13 +94,17 @@ export default function SubscriptionPage() {
   }
   const current = data.subscriptions.find((item) => item.type === "plan") ?? null;
   const plans = data.products.filter((item) => item.type === "plan" && !item.proposal);
-  const proposals = data.products.filter((item) => item.proposal);
+  const proposals = data.products.filter((item) => item.type === "plan" && item.proposal);
   const modules = data.products.filter((item) => item.type === "ai_module");
   const owned = new Set(
     data.subscriptions.filter((item) => !item.cancelAtPeriodEnd).map((item) => item.sku),
   );
   const extras = data.products.filter(
-    (item) => item.type !== "plan" && item.type !== "ai_module" && item.available,
+    (item) =>
+      item.type !== "plan" &&
+      item.type !== "ai_module" &&
+      !OFFER_TYPES.has(item.type) &&
+      item.available,
   );
   const buy = (product: StoreProduct) =>
     product.free ? null : (
@@ -115,7 +121,7 @@ export default function SubscriptionPage() {
     );
 
   return (
-    <div className="vj-hub">
+    <div className="vj-hub" data-brand="keep">
       <Breadcrumb items={[{ label: "Painel", href: "/app" }, { label: "Assinatura" }]} />
       <PageHeader
         title="Assinatura"
@@ -213,7 +219,7 @@ export default function SubscriptionPage() {
                       <p className="vj-meta">
                         {item.cancelAtPeriodEnd
                           ? `Cancelada. Acesso até ${day(item.periodEnd)}`
-                          : `${money(item.amountCents)} ${item.interval === "yearly" ? "por ano" : "por mês"}, ${METHOD_LABEL[item.paymentMethod] ?? ""}. Pago até ${day(item.periodEnd)}`}
+                          : `${money(item.amountCents)} ${INTERVAL_TEXT[(item.interval ?? "monthly") as StoreInterval]}, ${METHOD_LABEL[item.paymentMethod] ?? ""}. Pago até ${day(item.periodEnd)}`}
                         {item.status === "past_due" ? ". Renovação em aberto" : ""}
                       </p>
                     </div>
@@ -322,6 +328,23 @@ export default function SubscriptionPage() {
               </div>
             </section>
           ) : null}
+
+          <Offers
+            products={data.products.filter((item) => item.available)}
+            action={(item) =>
+              owned.has(item.sku) ? (
+                <span className="vj-state vj-state-success">Contratado</span>
+              ) : item.proposal ? (
+                <Button variant="secondary" onClick={() => setAsking(item)}>
+                  Pedir proposta
+                </Button>
+              ) : (
+                <Button variant="secondary" disabled={!item.canBuy} onClick={() => setBuying(item)}>
+                  Contratar
+                </Button>
+              )
+            }
+          />
 
           <section className="vj-card vj-stack" aria-labelledby="historico">
             <h2 id="historico" className="vj-card-title">

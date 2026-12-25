@@ -23,8 +23,10 @@ import {
   supportQueue,
   supportReply,
   supportUpdate,
+  urgentMinutes,
   type InboxDeps,
 } from "./service.js";
+import { urgentReport } from "./urgent.js";
 
 export async function registerInboxRoutes(app: FastifyInstance, deps: ApiDeps): Promise<void> {
   const { db } = deps;
@@ -44,12 +46,16 @@ export async function registerInboxRoutes(app: FastifyInstance, deps: ApiDeps): 
       request.query,
     );
     const account = await who(request);
-    const [threads, partner] = await Promise.all([
+    const [threads, partner, urgent] = await Promise.all([
       listThreads(db, account, tipo),
       isPartner(db, account.user.id),
+      urgentMinutes(db, account),
     ]);
-    return { ...threads, partner };
+    return { ...threads, partner, urgentMinutes: urgent };
   });
+  app.get("/organizations/:id/critical-support", async (request) =>
+    urgentReport(db, await who(request), id(request)),
+  );
   app.get("/inbox/threads/:id", async (request) => {
     const { after } = parseInput(z.object({ after: z.iso.datetime().optional() }), request.query);
     return readThread(db, await who(request), id(request), after ? new Date(after) : undefined);

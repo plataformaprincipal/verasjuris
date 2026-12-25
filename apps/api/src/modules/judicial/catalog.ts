@@ -16,22 +16,21 @@ import { eq } from "drizzle-orm";
 type CatalogDb = Pick<AppDatabase, "query" | "insert">;
 
 export async function ensureJudicialReferenceCatalog(db: CatalogDb): Promise<void> {
-  for (const court of SEED_COURTS) {
-    const existing = await db.query.courts.findFirst({
-      where: eq(courts.code, court.code),
-    });
-    if (!existing) {
-      await db.insert(courts).values({
-        code: court.code,
-        name: court.name,
-        acronym: court.acronym,
-        branch: court.branch,
-        jurisdictionLevel: court.jurisdictionLevel,
-        stateCode: court.stateCode,
-        source: SEED_DEV_SOURCE,
-        sourceVersion: SEED_DEV_VERSION,
-      });
-    }
+  const known = new Set(
+    (await db.query.courts.findMany({ columns: { code: true } })).map((c) => c.code),
+  );
+  const missing = SEED_COURTS.filter((court) => !known.has(court.code));
+  if (missing.length) {
+    await db
+      .insert(courts)
+      .values(
+        missing.map((court) => ({
+          ...court,
+          source: SEED_DEV_SOURCE,
+          sourceVersion: SEED_DEV_VERSION,
+        })),
+      )
+      .onConflictDoNothing();
   }
 
   for (const item of SEED_PROCEDURAL_CLASSES) {

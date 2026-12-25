@@ -238,6 +238,17 @@ import { registerJurisOnePublicRoutes } from "./modules/juris-one-public/routes.
 import { registerPublicApiRoutes } from "./modules/public-api/routes.js";
 import { registerInstitutionalRoutes } from "./modules/institutional/routes.js";
 import { registerHttpGuards } from "./plugins/http.js";
+import { openApi } from "./modules/public-api/resources.js";
+import { registerServiceRoutes } from "./modules/services/routes.js";
+import { registerImportRoutes } from "./modules/imports/routes.js";
+import { registerApiAccessRoutes } from "./modules/api-access/routes.js";
+import { deliverWebhooks } from "./modules/api-access/webhooks.js";
+import { registerCorporateRoutes } from "./modules/corporate/routes.js";
+import { isCustomerOrigin } from "./modules/corporate/brand-lookup.js";
+import { advancePendingDomains } from "./modules/corporate/brand.js";
+import { checkEnvironments } from "./modules/corporate/environments.js";
+import { escalateUrgent } from "./modules/inbox/urgent.js";
+import { refreshCommercialCatalog } from "./modules/commerce/catalog-sync.js";
 import type { JobQueue } from "@verasjuris/events";
 
 export type BuildAppOptions = {
@@ -566,7 +577,10 @@ export async function buildApp(options: BuildAppOptions) {
       files: 1,
     },
   });
-  registerHttpGuards(app, { webOrigin: options.webOrigin });
+  registerHttpGuards(app, {
+    webOrigin: options.webOrigin,
+    customerOrigin: (origin) => isCustomerOrigin(options.db, origin),
+  });
   registerHealthRoutes(app, options.db);
   const djen = options.djenProvider ?? new DjenProvider();
   const hubOptions: HubOptions = {
@@ -595,6 +609,25 @@ export async function buildApp(options: BuildAppOptions) {
     djen,
     inpi: inpiProvider,
     hub: hubContext,
+    pulse: async () => {
+      const deadlineAt = Date.now() + 200_000;
+      // Uma parte com defeito não pode calar as outras.
+      const parts = {
+        catalog: () => refreshCommercialCatalog(options.db),
+        urgent: () => escalateUrgent(deps),
+        webhooks: () => deliverWebhooks(hubContext, { deadlineAt }),
+        environments: () => checkEnvironments(hubContext),
+        domains: () => advancePendingDomains(hubContext),
+      };
+      const names = Object.keys(parts) as Array<keyof typeof parts>;
+      const results = await Promise.allSettled(names.map((name) => parts[name]()));
+      return Object.fromEntries(
+        results.map((result, i) => [
+          names[i]!,
+          result.status === "fulfilled" ? result.value : { error: String(result.reason) },
+        ]),
+      );
+    },
     platformCheck: async () => {
       const last = await lastAiDiagnostic(options.db);
       const stale = !last?.ok || Date.parse(last.checkedAt) < Date.now() - 20 * 3_600_000;
@@ -702,6 +735,10 @@ export async function buildApp(options: BuildAppOptions) {
       await registerPlatformAdminRoutes(v1, deps);
       await registerOversightRoutes(v1, deps);
       await registerInstitutionalRoutes(v1, deps);
+      await registerServiceRoutes(v1, deps);
+      await registerImportRoutes(v1, deps);
+      await registerApiAccessRoutes(v1, deps, hubContext);
+      await registerCorporateRoutes(v1, deps, hubContext);
     },
     { prefix: "/v1" },
   );
@@ -718,9 +755,6 @@ export async function buildApp(options: BuildAppOptions) {
     { prefix: "/api/public/v1" },
   );
   registerObservabilityRootHealth(app, deps);
-  app.get("/developers/openapi.json", async (_request, reply) => {
-    const { PUBLIC_OPENAPI } = await import("./modules/public-api/openapi.js");
-    return reply.send(PUBLIC_OPENAPI);
-  });
+  app.get("/developers/openapi.json", async () => openApi(options.webOrigin));
   return app;
 }

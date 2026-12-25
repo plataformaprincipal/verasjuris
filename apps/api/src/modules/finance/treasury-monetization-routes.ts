@@ -25,7 +25,6 @@ import {
   updateAccountsPayableSchema,
   updateDelinquencyCaseSchema,
   updateSoftwareLicenseSchema,
-  upsertWhiteLabelConfigSchema,
   uuidSchema,
 } from "@verasjuris/validation";
 import { z } from "zod";
@@ -623,34 +622,6 @@ export async function registerTreasuryMonetizationRoutes(app: FastifyInstance, d
       input,
       meta(request),
     );
-  });
-
-  app.get(`${root}/monetization/white-label`, async (request) => {
-    const account = await requireAccount(deps, request);
-    return svc().monetization.getWhiteLabel(account, org(request.params as OrgParams));
-  });
-
-  app.put(`${root}/monetization/white-label`, async (request) => {
-    const account = await requireAccount(deps, request);
-    const input = parseInput(upsertWhiteLabelConfigSchema, request.body);
-    return svc().monetization.upsertWhiteLabel(
-      account,
-      org(request.params as OrgParams),
-      input,
-      meta(request),
-    );
-  });
-
-  app.post(`${root}/monetization/white-label/attach-domain`, async (request, reply) => {
-    const account = await requireAccount(deps, request);
-    const input = parseInput(z.object({ domain: z.string().trim().min(3).max(253) }), request.body);
-    const result = await svc().monetization.attachCustomDomain(
-      account,
-      org(request.params as OrgParams),
-      input.domain,
-      meta(request),
-    );
-    return reply.status(200).send(result);
   });
 
   app.get(`${root}/monetization/dashboard`, async (request) => {
