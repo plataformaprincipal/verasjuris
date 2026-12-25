@@ -818,6 +818,7 @@ export async function listPlatformStaff(deps: PlatformAdminDeps, account: Sessio
       return {
         id: row.id,
         userId: row.userId,
+        isMe: row.userId === account.user.id,
         email: u?.email ?? null,
         displayName: u?.displayName ?? null,
         roleKey: row.roleKey,

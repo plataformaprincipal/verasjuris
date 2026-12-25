@@ -1,7 +1,7 @@
 import { ButtonLink } from "@verasjuris/ui";
 import type { Metadata } from "next";
 import { PublicPageShell } from "../../../components/public-page-shell";
-import { COMPANY, privacyChannel, supportChannel } from "../../../lib/legal/company";
+import { getCompany } from "../../../lib/site";
 import { withRedirect } from "../../../lib/safe-redirect";
 
 export const metadata: Metadata = {
@@ -9,7 +9,8 @@ export const metadata: Metadata = {
   description: "Fale com o atendimento do VerasJuris.",
 };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const company = await getCompany();
   const support = "/app/mensagens?tipo=support&novo=1";
   return (
     <PublicPageShell>
@@ -25,17 +26,18 @@ export default function ContactPage() {
         <section className="vj-card vj-stack">
           <h2 className="vj-card-title">Não tenho conta</h2>
           <p>
-            Escreva para <a href={`mailto:${supportChannel()}`}>{supportChannel()}</a>.
+            Escreva para <a href={`mailto:${company.supportEmail}`}>{company.supportEmail}</a>
+            {company.phone ? ` ou ligue para ${company.phone}` : ""}.
           </p>
         </section>
         <section className="vj-card vj-stack">
           <h2 className="vj-card-title">Meus dados e privacidade</h2>
           <p>
-            Pedidos da LGPD: <a href={`mailto:${privacyChannel()}`}>{privacyChannel()}</a>.
+            Pedidos da LGPD: <a href={`mailto:${company.privacyEmail}`}>{company.privacyEmail}</a>.
           </p>
         </section>
         <p className="vj-meta">
-          {COMPANY.legalName}, CNPJ {COMPANY.cnpj}. Não envie documentos do seu processo por e-mail.
+          {company.legalName}, CNPJ {company.cnpj}. Não envie documentos do seu processo por e-mail.
         </p>
       </div>
     </PublicPageShell>

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { PublicPageShell } from "../../../components/public-page-shell";
-import { supportChannel } from "../../../lib/legal/company";
+import { getCompany } from "../../../lib/site";
 
 export const metadata: Metadata = {
   title: "Canal de denúncias",
   description: "Como denunciar conteúdo, profissional ou conduta no VerasJuris.",
 };
 
-export default function ReportPage() {
+export default async function ReportPage() {
+  const company = await getCompany();
   return (
     <PublicPageShell>
       <div className="vj-stack">
@@ -19,8 +20,8 @@ export default function ReportPage() {
           <p>Abra o pedido e toque em Abrir disputa. O repasse fica parado até a decisão.</p>
           <h2>Outras condutas</h2>
           <p>
-            Escreva para <a href={`mailto:${supportChannel()}`}>{supportChannel()}</a>, com o que
-            aconteceu e, se tiver, o endereço da página. Você pode pedir sigilo.
+            Escreva para <a href={`mailto:${company.supportEmail}`}>{company.supportEmail}</a>, com
+            o que aconteceu e, se tiver, o endereço da página. Você pode pedir sigilo.
           </p>
           <h2>Conduta de advogado</h2>
           <p>Infração ética também pode ser levada à OAB do estado do profissional.</p>

@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { LivePolicy } from "../../../components/legal/live-policy";
 import { PolicyPage } from "../../../components/legal/policy-page";
-import { supportChannel } from "../../../lib/legal/company";
+import { getCompany } from "../../../lib/site";
 
 export const metadata: Metadata = {
   title: "Política de Cancelamento e Reembolso — VerasJuris",
   description: "Como cancelar planos, desistir da contratação e pedir reembolso no VerasJuris.",
 };
 
-export default function RefundPolicyPage() {
+export default async function RefundPolicyPage() {
+  const company = await getCompany();
   return (
     <LivePolicy slug="reembolso">
       <PolicyPage
@@ -49,8 +50,8 @@ export default function RefundPolicyPage() {
         </p>
         <h2>6. Como solicitar</h2>
         <p>
-          Peça o cancelamento ou o reembolso por {supportChannel()}, informando o e-mail da conta e
-          a data da cobrança. Respondemos em até 5 dias úteis.
+          Peça o cancelamento ou o reembolso por {company.supportEmail}, informando o e-mail da
+          conta e a data da cobrança. Respondemos em até 5 dias úteis.
         </p>
         <h2>7. Notas fiscais</h2>
         <p>

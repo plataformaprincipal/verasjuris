@@ -11,6 +11,7 @@ import {
   Store,
   Users,
 } from "lucide-react";
+import type { SiteSettings } from "@verasjuris/validation";
 import { useEffect, useState } from "react";
 import { isApiFailure } from "../lib/integration-hub";
 import { store, type StoreProduct } from "../lib/store";
@@ -93,7 +94,10 @@ const FAQ = [
 
 const SHOWN = ["PRO_INDIVIDUAL", "PLAN_ESSENCIAL", "PLAN_PROFISSIONAL"];
 
-export function HomeCommercial() {
+export function HomeCommercial({ home }: { home?: SiteSettings["home"] }) {
+  const faq = home?.faq.length
+    ? home.faq.map((item) => [item.question, item.answer] as const)
+    : FAQ;
   const [plans, setPlans] = useState<StoreProduct[]>([]);
   useEffect(() => {
     void store.catalog().then((res) => {
@@ -106,14 +110,19 @@ export function HomeCommercial() {
 
   return (
     <PublicPageShell wide className="vj-home">
+      {home?.notice ? (
+        <p className="vj-home-notice">
+          {home.noticeLink ? <a href={home.noticeLink}>{home.notice}</a> : home.notice}
+        </p>
+      ) : null}
       <section className="vj-home-top">
-        <h1 className="vj-display">Resolva a parte jurídica em um só lugar</h1>
+        <h1 className="vj-display">{home?.title || "Resolva a parte jurídica em um só lugar"}</h1>
         <p className="vj-lead">
-          Para advogados, escritórios, empresas e para quem precisa de um advogado. Teste agora, sem
-          cadastro.
+          {home?.lead ||
+            "Para advogados, escritórios, empresas e para quem precisa de um advogado. Teste agora, sem cadastro."}
         </p>
         <div className="vj-form-actions">
-          <ButtonLink href="/cadastro">Criar conta grátis</ButtonLink>
+          <ButtonLink href="/cadastro">{home?.button || "Criar conta grátis"}</ButtonLink>
           <ButtonLink href="/planos" variant="secondary">
             Ver planos
           </ButtonLink>
@@ -167,7 +176,7 @@ export function HomeCommercial() {
 
       <PublicSection title="Perguntas frequentes">
         <div className="vj-stack">
-          {FAQ.map(([question, answer]) => (
+          {faq.map(([question, answer]) => (
             <details key={question} className="vj-card">
               <summary>
                 <strong>{question}</strong>

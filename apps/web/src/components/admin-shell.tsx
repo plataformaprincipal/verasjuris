@@ -1,109 +1,129 @@
 "use client";
 
-import {
-  Activity,
-  Banknote,
-  Building2,
-  BriefcaseBusiness,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  FileSignature,
-  HeadphonesIcon,
-  LayoutDashboard,
-  ListChecks,
-  Plug,
-  ScrollText,
-  Shield,
-  Sparkles,
-  Store,
-  Tags,
-  Users,
-  UsersRound,
-  Handshake,
-} from "lucide-react";
+import { Button } from "@verasjuris/ui";
 import { PLATFORM_ROLE_NAMES, type PlatformRoleKey } from "@verasjuris/types";
+import { SECTIONS, type SectionKey } from "@verasjuris/validation";
+import { LayoutDashboard, Menu as MenuIcon, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { backoffice, type Menu } from "../lib/backoffice";
+import { hubError, isApiFailure } from "../lib/integration-hub";
+import { AreaView } from "./backoffice/area-view";
+import { areaHref, ICONS, MenuContext } from "./backoffice/menu";
 import { BrandMark } from "./brand-mark";
-
-const NAV = [
-  { href: "/admin", label: "Visão geral", icon: LayoutDashboard, exact: true },
-  { href: "/admin/usuarios", label: "Usuários", icon: Users },
-  { href: "/admin/organizacoes", label: "Organizações", icon: Building2 },
-  { href: "/admin/equipe", label: "Equipe", icon: UsersRound },
-  { href: "/admin/financeiro", label: "Financeiro", icon: CreditCard },
-  { href: "/admin/planos", label: "Planos e preços", icon: Tags },
-  { href: "/admin/propostas", label: "Propostas", icon: FileSignature },
-  { href: "/admin/servicos", label: "Serviços", icon: ListChecks },
-  { href: "/admin/empresas", label: "Grandes clientes", icon: BriefcaseBusiness },
-  { href: "/admin/parceiros", label: "Parceiros", icon: Handshake },
-  { href: "/admin/marketplace", label: "Marketplace", icon: Store },
-  { href: "/admin/repasses", label: "Repasses", icon: Banknote },
-  { href: "/admin/social", label: "Rede social", icon: Activity },
-  { href: "/admin/ia", label: "Inteligência artificial", icon: Sparkles },
-  { href: "/admin/suporte", label: "Suporte", icon: HeadphonesIcon },
-  { href: "/admin/integracoes", label: "Integrações", icon: Plug },
-  { href: "/admin/politicas", label: "Políticas e termos", icon: ScrollText },
-  { href: "/admin/seguranca", label: "Segurança", icon: Shield },
-] as const;
 
 export function AdminShell({ children, roles }: { children: ReactNode; roles?: string[] }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    void backoffice.menu().then((res) => {
+      if (isApiFailure(res)) setError(hubError(res));
+      else setMenu(res);
+    });
+  }, []);
+  // Trocar de tela fecha o menu no celular e no iPad.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reage à troca de endereço.
+  useEffect(() => setOpen(false), [pathname]);
+
+  const context = useMemo(() => ({ menu, setMenu }), [menu]);
+  const current = menu?.areas.find((area) => areaHref(area) === pathname);
+  const link = (href: string, label: string, Icon: (typeof ICONS)[string], active: boolean) => (
+    <Link
+      key={href}
+      href={href}
+      className={active ? "vj-admin-nav-link is-active" : "vj-admin-nav-link"}
+      aria-current={active ? "page" : undefined}
+    >
+      <Icon size={18} aria-hidden="true" />
+      <span>{label}</span>
+    </Link>
+  );
 
   return (
-    <div className={`vj-admin-shell${collapsed ? " vj-admin-shell-collapsed" : ""}`}>
-      <aside className="vj-admin-sidebar" aria-label="Navegação administrativa">
-        <div className="vj-admin-brand">
-          {!collapsed ? <BrandMark /> : null}
-          {!collapsed ? <span className="vj-meta">Administração</span> : null}
-        </div>
-        <nav className="vj-admin-nav">
-          {NAV.map((item) => {
-            const active =
-              "exact" in item && item.exact
-                ? pathname === item.href
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={active ? "vj-admin-nav-link is-active" : "vj-admin-nav-link"}
-                aria-current={active ? "page" : undefined}
-              >
-                <Icon size={18} aria-hidden="true" />
-                {!collapsed ? <span>{item.label}</span> : null}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="vj-admin-sidebar-foot">
-          {roles?.length ? (
-            <p className="vj-meta">
-              {collapsed
-                ? ""
-                : roles
+    <MenuContext.Provider value={context}>
+      <div className="vj-admin-shell">
+        <aside className="vj-admin-sidebar" aria-label="Navegação administrativa">
+          <div className="vj-admin-brand">
+            <div>
+              <BrandMark />
+              <span className="vj-meta">
+                {current?.name ?? (pathname === "/admin" ? "Visão geral" : "Administração")}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="vj-button vj-button-secondary vj-admin-menu-button"
+              aria-expanded={open}
+              aria-controls="menu-admin"
+              onClick={() => setOpen((value) => !value)}
+            >
+              {open ? (
+                <X size={18} aria-hidden="true" />
+              ) : (
+                <MenuIcon size={18} aria-hidden="true" />
+              )}
+              Menu
+            </button>
+          </div>
+          <div id="menu-admin" className="vj-admin-menu" data-open={open}>
+            <nav className="vj-admin-nav">
+              {link("/admin", "Visão geral", LayoutDashboard, pathname === "/admin")}
+              {error ? (
+                <div className="vj-stack">
+                  <p role="alert">{error}</p>
+                  <Button variant="secondary" onClick={() => window.location.reload()}>
+                    Tentar de novo
+                  </Button>
+                </div>
+              ) : null}
+              {(Object.keys(SECTIONS) as SectionKey[]).map((section) => {
+                const areas =
+                  menu?.areas.filter((area) => area.section === section && !area.hidden) ?? [];
+                return areas.length ? (
+                  <div key={section} className="vj-admin-nav-group">
+                    <p className="vj-admin-nav-title">{SECTIONS[section]}</p>
+                    {areas.map((area) =>
+                      link(
+                        areaHref(area),
+                        area.name,
+                        ICONS[area.icon] ?? ICONS.folder!,
+                        pathname === areaHref(area) || pathname.startsWith(`${areaHref(area)}/`),
+                      ),
+                    )}
+                  </div>
+                ) : null;
+              })}
+              {menu?.canManage
+                ? link(
+                    "/admin/menu",
+                    "Organizar menu",
+                    SlidersHorizontal,
+                    pathname === "/admin/menu",
+                  )
+                : null}
+            </nav>
+            <div className="vj-admin-sidebar-foot">
+              {roles?.length ? (
+                <p className="vj-meta">
+                  {roles
                     .map((role) => PLATFORM_ROLE_NAMES[role as PlatformRoleKey] ?? role)
                     .join(", ")}
-            </p>
-          ) : null}
-          <button
-            type="button"
-            className="vj-button vj-button-ghost"
-            onClick={() => setCollapsed((v) => !v)}
-            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
-          >
-            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-          </button>
-          <Link href="/app" className="vj-meta">
-            Voltar ao app
-          </Link>
+                </p>
+              ) : null}
+              <Link href="/app">Voltar ao app</Link>
+            </div>
+          </div>
+        </aside>
+        <div className="vj-admin-main">
+          {children}
+          {/* Todo módulo pronto aceita listas e integrações próprias, como as áreas. */}
+          {current?.href ? <AreaView key={current.key} areaKey={current.key} attached /> : null}
         </div>
-      </aside>
-      <div className="vj-admin-main">{children}</div>
-    </div>
+      </div>
+    </MenuContext.Provider>
   );
 }
