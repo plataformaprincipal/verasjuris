@@ -4,14 +4,30 @@ import type { FastifyInstance } from "fastify";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
 import { lastAiDiagnostic, runAiDiagnostic } from "./diagnostic.js";
+import { lastAiProof, runAiProof } from "./proof.js";
 import { aiReport, saveAiSettings } from "./governor.js";
 
 export async function registerAiAdminRoutes(app: FastifyInstance, deps: ApiDeps): Promise<void> {
   const root = "/platform/ai";
   const view = async () => {
-    const [report, diagnostic] = await Promise.all([aiReport(deps.db), lastAiDiagnostic(deps.db)]);
-    return { report, diagnostic, configured: Boolean(deps.studio) };
+    const [report, diagnostic, proof] = await Promise.all([
+      aiReport(deps.db),
+      lastAiDiagnostic(deps.db),
+      lastAiProof(deps.db),
+    ]);
+    return { report, diagnostic, proof, configured: Boolean(deps.studio) };
   };
+
+  app.post(
+    `${root}/proof`,
+    { config: { rateLimit: { max: 2, timeWindow: "10 minutes" } } },
+    async (request) => {
+      const account = await requireAccount(deps, request);
+      requirePlatformPermission(account, "platform.ai.admin");
+      await runAiProof({ db: deps.db, studio: deps.studio ?? null }, account.user.id);
+      return view();
+    },
+  );
 
   app.get(root, async (request) => {
     requirePlatformPermission(await requireAccount(deps, request), "platform.ai.admin");

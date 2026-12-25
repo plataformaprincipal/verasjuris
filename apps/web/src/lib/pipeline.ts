@@ -352,7 +352,16 @@ export async function fetchPipelineBoard(
   const response = await fetch(orgPath(orgId, `/opportunities/board${buildQuery(query)}`), {
     cache: "no-store",
   });
-  return (await response.json()) as { columns: PipelineBoardColumn[] } | ApiFailure;
+  const body = (await response.json()) as
+    | { stages: Partial<Record<OpportunityStage, OpportunitySummary[]>> }
+    | ApiFailure;
+  if (isApiFailure(body)) return body;
+  return {
+    columns: MAIN_BOARD_STAGES.map((stage) => ({
+      stage,
+      opportunities: body.stages[stage] ?? [],
+    })),
+  };
 }
 
 export async function fetchOpportunity(

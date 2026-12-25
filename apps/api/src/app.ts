@@ -243,6 +243,8 @@ import { registerServiceRoutes } from "./modules/services/routes.js";
 import { registerImportRoutes } from "./modules/imports/routes.js";
 import { registerApiAccessRoutes } from "./modules/api-access/routes.js";
 import { deliverWebhooks } from "./modules/api-access/webhooks.js";
+import { proveAiOnce } from "./modules/ai/proof.js";
+import { dailyBackup } from "./modules/backup/service.js";
 import { syncConnections } from "./modules/backoffice/connections.js";
 import { flushOutbox } from "./modules/backoffice/outbox.js";
 import { registerBackofficeRoutes } from "./modules/backoffice/routes.js";
@@ -660,6 +662,8 @@ export async function buildApp(options: BuildAppOptions) {
               })
             ).detail
           : last.detail,
+        backup: await dailyBackup(deps),
+        proof: await proveAiOnce({ db: options.db, studio: options.studio ?? null }),
         statistics: await checkStatistics(options.db, datajud),
         translations: await fillUiTranslations(
           { db: options.db, studio: options.studio ?? null },

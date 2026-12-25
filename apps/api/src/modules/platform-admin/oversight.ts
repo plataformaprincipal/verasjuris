@@ -1,4 +1,5 @@
 /** Auditoria, sessões da equipe e políticas do site. */
+import { backupNow, downloadBackup, getBackups } from "../backup/service.js";
 import { recordAudit } from "@verasjuris/audit";
 import type { SessionAccount } from "@verasjuris/auth";
 import {
@@ -278,6 +279,25 @@ export async function registerOversightRoutes(app: FastifyInstance, deps: ApiDep
   app.get("/platform/audit", async (request) =>
     platformAudit(db, await who(request), parseInput(auditQuery, request.query)),
   );
+  app.get("/platform/backups", async (request) => getBackups(db, await who(request)));
+  app.post(
+    "/platform/backups",
+    { config: { rateLimit: { max: 2, timeWindow: "10 minutes" } } },
+    async (request) => backupNow(deps, await who(request)),
+  );
+  app.get("/platform/backups/:id", async (request, reply) => {
+    const file = await downloadBackup(
+      deps,
+      await who(request),
+      parseInput(uuidSchema, (request.params as { id: string }).id),
+      meta(request),
+    );
+    return reply
+      .header("content-type", "application/octet-stream")
+      .header("content-disposition", `attachment; filename="${file.filename}"`)
+      .header("cache-control", "no-store")
+      .send(file.body);
+  });
   app.get("/platform/security", async (request) => platformSecurity(db, await who(request)));
   app.delete("/platform/security/sessions/:id", async (request) =>
     endStaffSession(

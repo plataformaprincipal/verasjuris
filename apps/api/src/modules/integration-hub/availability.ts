@@ -11,7 +11,7 @@ const UP: Availability = { down: false, lastWorkedAt: null };
  * recusa ao que a pessoa pediu. Não revela quem fez a chamada.
  */
 export async function loadAvailability(db: AppDatabase) {
-  const outage = sql`(${hubExecutions.status} in ('failed', 'uncertain') and (${hubExecutions.errorCode} in ('NETWORK', 'TIMEOUT') or ${hubExecutions.httpStatus} >= 500))`;
+  const outage = sql`(${hubExecutions.status} in ('failed', 'uncertain') and (${hubExecutions.errorCode} in ('NETWORK', 'TIMEOUT', 'EMPTY_SAMPLE') or ${hubExecutions.httpStatus} >= 500))`;
   const worked = sql`${hubExecutions.status} = 'succeeded'`;
   const utc = (value: ReturnType<typeof sql>) =>
     sql<string | null>`to_char(${value} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
