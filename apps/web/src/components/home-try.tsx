@@ -311,7 +311,13 @@ function LookupTry({ kind }: { kind: "cnpj" | "lei" | "diario" }) {
         )}
       </TryForm>
       <div aria-live="polite" className="vj-stack">
-        {found?.items.length === 0 ? <p>Nada encontrado.</p> : null}
+        {found?.items.length === 0 ? (
+          <p>
+            {kind === "cnpj"
+              ? "Não achamos este CNPJ. Confira os números. Empresa aberta há poucas semanas pode ainda não aparecer."
+              : "Nada encontrado."}
+          </p>
+        ) : null}
         {found?.items.map((item) => (
           <article key={`${item.title}-${item.href}`} className="vj-try-result">
             <h3>{item.title}</h3>

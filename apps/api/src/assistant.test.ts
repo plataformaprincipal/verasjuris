@@ -478,10 +478,12 @@ describe("demonstrações da página inicial", () => {
     await database.db
       .insert(hubConnectors)
       .values(
-        INTEGRATION_CATALOG.filter((item) => item.key === "camara").map((item) => ({
-          ...item,
-          status: "operational" as const,
-        })) as never,
+        INTEGRATION_CATALOG.filter((item) => ["camara", "receita_cnpj"].includes(item.key)).map(
+          (item) => ({
+            ...item,
+            status: "operational" as const,
+          }),
+        ) as never,
       )
       .onConflictDoUpdate({ target: hubConnectors.key, set: { status: "operational" } });
     let calls = 0;
@@ -493,7 +495,26 @@ describe("demonstrações da página inicial", () => {
       email: new MemoryEmailProvider(),
       integrationHub: {
         liveCalls: true,
-        transport: async () => {
+        transport: async (request: { url: string }) => {
+          const url = String(request.url);
+          if (url.includes("establishments")) {
+            const status = url.endsWith("0191") ? 404 : 200;
+            // Formato real da fonte, conferido em 25/12/2026.
+            const body = url.endsWith("0108")
+              ? {
+                  incorporationDate: "2025-09-25",
+                  company: {
+                    legalName: "EMPRESA DE TESTE LTDA",
+                    tradeName: "Teste",
+                    status: { code: "ACTIVE", label: "Ativa" },
+                    size: { code: "SMALL", label: "Empresa de Pequeno Porte" },
+                    primaryActivity: { code: "5620101", label: "Refeições para empresas" },
+                    address: { city: "João Pessoa", state: "PB" },
+                  },
+                }
+              : { formato: "novo" };
+            return { status, headers: {}, body: JSON.stringify(body) } as never;
+          }
           calls += 1;
           return {
             status: 200,
@@ -517,6 +538,22 @@ describe("demonstrações da página inicial", () => {
       (await call(app, "POST", "/v1/public/demo/consultas/proposicao", { ...body, ano: "x" }))
         .statusCode,
     ).toBe(400);
+    const company = (cnpj: string) => call(app, "POST", "/v1/public/demo/consultas/cnpj", { cnpj });
+    expect((await company("62.898.191/0001-08")).json<Json>().items[0]).toEqual({
+      title: "EMPRESA DE TESTE LTDA",
+      href: null,
+      fields: [
+        { label: "Nome fantasia", value: "Teste" },
+        { label: "Situação", value: "Ativa" },
+        { label: "Aberta em", value: "25/09/2025" },
+        { label: "Atividade", value: "Refeições para empresas" },
+        { label: "Porte", value: "Empresa de Pequeno Porte" },
+        { label: "Cidade", value: "João Pessoa, PB" },
+      ],
+    });
+    expect((await company("00000000000191")).json<Json>().items).toEqual([]);
+    // Resposta que não sabemos ler vira erro visível, nunca "nada encontrado".
+    expect((await company("11222333000181")).statusCode).toBeGreaterThanOrEqual(500);
     await database.db.execute(
       sql`update platform_settings set value = '{"uses": 10}' where key like 'public_use:%'`,
     );
