@@ -8,5 +8,5 @@ OpenID Connect com código e PKCE (`apps/api/src/modules/corporate`). SAML não 
 - A assinatura do provedor é conferida com as chaves públicas dele: RS256 ou ES256.
 - Só entra e-mail de domínio confirmado. Conta da equipe VerasJuris nunca entra por aqui.
 - "Exigir" só liga depois de uma entrada que deu certo. O dono sempre mantém a senha.
-- Retorno a cadastrar no provedor: `https://verasjuris.com/entrar/sso` e, com marca própria, o mesmo
+- Retorno a cadastrar no provedor: `https://www.verasjuris.com/entrar/sso` e, com marca própria, o mesmo
   caminho no endereço do cliente.

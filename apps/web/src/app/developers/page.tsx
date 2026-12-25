@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Como ler os dados da sua organização e receber avisos automáticos.",
 };
 
-const EXAMPLE = `curl "https://verasjuris.com/api/v1/public/clients?limit=50" \\
+const EXAMPLE = `curl "https://www.verasjuris.com/api/v1/public/clients?limit=50" \\
   -H "Authorization: Bearer SUA_CHAVE"`;
 const VERIFY = `import { createHmac, timingSafeEqual } from "node:crypto";
 
