@@ -136,7 +136,7 @@ export class AsaasCommerce {
     customerId: string;
     method: StorePaymentMethod;
     amountCents: number;
-    interval: "monthly" | "yearly";
+    interval: "monthly" | "quarterly" | "yearly";
     nextDueDate: string;
     description: string;
     reference: string;
@@ -146,7 +146,9 @@ export class AsaasCommerce {
       billingType: BILLING_TYPE[input.method],
       value: centsToAsaasValue(input.amountCents),
       nextDueDate: input.nextDueDate,
-      cycle: input.interval === "yearly" ? "YEARLY" : "MONTHLY",
+      cycle: ({ monthly: "MONTHLY", quarterly: "QUARTERLY", yearly: "YEARLY" } as const)[
+        input.interval
+      ],
       description: input.description.slice(0, 500),
       externalReference: input.reference,
     });

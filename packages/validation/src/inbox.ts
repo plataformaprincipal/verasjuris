@@ -17,6 +17,8 @@ export const openSupportSchema = z.object({
   subject: z.string().trim().min(3, "Escreva o assunto.").max(160),
   body: body.min(5, "Conte o que aconteceu."),
   engagementId: uuid.optional(),
+  /** Só para quem contratou Suporte Crítico. */
+  urgent: z.boolean().default(false),
   mediaIds,
 });
 export type OpenSupportInput = z.infer<typeof openSupportSchema>;

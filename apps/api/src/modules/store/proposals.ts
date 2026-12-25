@@ -10,7 +10,14 @@ import {
   type AppDatabase,
 } from "@verasjuris/database";
 import { AppError } from "@verasjuris/types";
-import type { RequestProposalInput, SendProposalInput } from "@verasjuris/validation";
+import {
+  INTERVAL_TEXT,
+  PROPOSAL_LIMITS,
+  proposalIntervalsFor,
+  proposalLimitsFor,
+  type RequestProposalInput,
+  type SendProposalInput,
+} from "@verasjuris/validation";
 import { and, count, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { authorize } from "../ai/shared.js";
 import type { RequestMeta } from "../auth/service.js";
@@ -240,6 +247,22 @@ export async function answerProposal(
   requirePlatformPermission(account, "platform.payments.approve");
   const { db } = deps;
   const now = new Date();
+  const asked = await db.query.commerceProposals.findFirst({ where: eq(commerceProposals.id, id) });
+  if (!asked) throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+  if (input) {
+    if (!proposalIntervalsFor(asked.skuCode).includes(input.interval)) {
+      throw new AppError("VALIDATION_ERROR", "Esta forma de cobrança não vale para este item.");
+    }
+    const missing = proposalLimitsFor(asked.skuCode).filter(
+      (key) => input.limits[key] === undefined,
+    );
+    if (missing.length) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        `Falta informar: ${missing.map((key) => PROPOSAL_LIMITS[key]).join(", ")}.`,
+      );
+    }
+  }
   const [row] = await db
     .update(commerceProposals)
     .set(
@@ -289,7 +312,7 @@ export async function answerProposal(
       organizationId: row.organizationId,
       subject: `${title}: ${name}`,
       text: input
-        ? `Preparamos a proposta de ${name}: ${money(input.amountCents)} ${input.interval === "yearly" ? "por ano" : "por mês"}. Ela vale por ${input.validDays} dias.\n\nVeja as condições e contrate: ${deps.webOrigin}/app/assinatura`
+        ? `Preparamos a proposta de ${name}: ${money(input.amountCents)} ${INTERVAL_TEXT[input.interval]}. Ela vale por ${input.validDays} dias.\n\nVeja as condições e contrate: ${deps.webOrigin}/app/assinatura`
         : `Não conseguimos atender ao pedido de ${name} agora. Se quiser conversar, abra um atendimento: ${deps.webOrigin}/app/atendimento`,
       key: `proposal_answer:${id}:${now.getTime()}`,
     });

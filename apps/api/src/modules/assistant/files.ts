@@ -474,6 +474,55 @@ const decode = (text: string) =>
     .replace(/&amp;/g, "&");
 const strip = (text: string) => decode(text.replace(/<[^>]+>/g, ""));
 
+/** Células de uma planilha, com as colunas vazias no lugar certo. */
+function sheetRows(sheet: string, shared: string[]): string[][] {
+  return [...sheet.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((row) => {
+    const cells: string[] = [];
+    for (const [, attributes, inner = ""] of row[1]!.matchAll(
+      /<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g,
+    )) {
+      const letters = attributes!.match(/r="([A-Z]+)/)?.[1];
+      const at = letters
+        ? [...letters].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0) - 1
+        : cells.length;
+      if (at > 200) continue;
+      while (cells.length < at) cells.push("");
+      const value = inner.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? "";
+      cells.push(
+        /t="s"/.test(attributes!)
+          ? (shared[Number(value)] ?? "")
+          : /t="inlineStr"/.test(attributes!)
+            ? strip(inner)
+            : decode(value),
+      );
+    }
+    return cells;
+  });
+}
+
+const sharedStrings = (text: string) =>
+  [...text.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => strip(m[1]!));
+
+/** Primeira planilha de um Excel, linha por linha. */
+export function firstSheet(data: Uint8Array): string[][] {
+  let total = 0;
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(data, {
+      filter: (file) => {
+        if (!/^xl\/(sharedStrings|worksheets\/sheet1)\.xml$/.test(file.name)) return false;
+        total += file.originalSize;
+        return total <= MAX_UNZIPPED;
+      },
+    });
+  } catch {
+    throw new AppError("VALIDATION_ERROR", "O arquivo está corrompido ou protegido por senha.");
+  }
+  if (total > MAX_UNZIPPED) throw new AppError("VALIDATION_ERROR", "O arquivo é grande demais.");
+  const read = (name: string) => (files[name] ? strFromU8(files[name]!) : "");
+  return sheetRows(read("xl/worksheets/sheet1.xml"), sharedStrings(read("xl/sharedStrings.xml")));
+}
+
 const MAX_UNZIPPED = 60 * 1024 * 1024;
 
 /** Texto de Word, Excel, PowerPoint, CSV e texto puro. PDF e imagem vão direto para a IA. */
@@ -520,23 +569,13 @@ export function extractText(data: Uint8Array, mimeType: string): string {
       )
       .join("\n\n");
   }
-  const shared = [...read("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
-    strip(m[1]!),
-  );
+  const shared = sharedStrings(read("xl/sharedStrings.xml"));
   const names = [...read("xl/workbook.xml").matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) =>
     decode(m[1]!),
   );
   return numbered("xl/worksheets/")
     .map((name, i) => {
-      const rows = [...read(name).matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((row) =>
-        [...row[1]!.matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)]
-          .map(([, attributes, inner = ""]) => {
-            const value = inner.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? "";
-            if (/t="s"/.test(attributes!)) return shared[Number(value)] ?? "";
-            return /t="inlineStr"/.test(attributes!) ? strip(inner) : decode(value);
-          })
-          .join("\t"),
-      );
+      const rows = sheetRows(read(name), shared).map((row) => row.join("\t"));
       return `Planilha: ${names[i] ?? i + 1}\n${rows.join("\n")}`;
     })
     .join("\n\n");

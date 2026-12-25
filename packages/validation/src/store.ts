@@ -2,7 +2,15 @@ import { z } from "zod";
 import { digitsOnly, isValidCnpj, isValidCpf } from "./br-documents.js";
 
 export const STORE_PAYMENT_METHODS = ["pix", "credit_card", "boleto"] as const;
-export const STORE_INTERVALS = ["monthly", "yearly", "one_time"] as const;
+export const STORE_INTERVALS = ["monthly", "quarterly", "yearly", "one_time"] as const;
+export type StoreInterval = (typeof STORE_INTERVALS)[number];
+/** Texto que acompanha o preço. */
+export const INTERVAL_TEXT: Record<StoreInterval, string> = {
+  monthly: "por mês",
+  quarterly: "a cada 3 meses",
+  yearly: "por ano",
+  one_time: "uma vez",
+};
 
 /** Prazo legal para desistir de compra feita fora do estabelecimento (CDC, art. 49). */
 export const WITHDRAWAL_DAYS = 7;
@@ -52,14 +60,38 @@ export const PROPOSAL_LIMITS = {
   "processes.monitored": "Monitoramentos",
   "storage.gb": "Armazenamento (GB)",
   "ai.credits_monthly": "Créditos de IA por mês",
+  "api.calls_monthly": "Consultas da API por mês",
+  "support.response_minutes": "Primeira resposta em urgência (minutos)",
+  "service.sessions": "Encontros incluídos",
 } as const;
+export type ProposalLimit = keyof typeof PROPOSAL_LIMITS;
+
+/** Quais números cada produto por proposta precisa ter. */
+export function proposalLimitsFor(sku: string): ProposalLimit[] {
+  if (sku.startsWith("PLAN_")) {
+    return ["seats", "processes.active", "processes.monitored", "storage.gb", "ai.credits_monthly"];
+  }
+  if (sku === "API_ENTERPRISE") return ["api.calls_monthly"];
+  if (sku === "ENT_CRITICAL_SUPPORT") return ["support.response_minutes"];
+  if (sku.startsWith("SRV_") || sku === "ENT_CUSTOM_INTEGRATIONS") return ["service.sessions"];
+  return [];
+}
+
+/** Serviço é pago uma vez; a revisão, a cada trimestre; o resto é assinatura. */
+export function proposalIntervalsFor(sku: string): StoreInterval[] {
+  if (sku === "SRV_REVISAO_OPERACIONAL") return ["quarterly"];
+  if (sku.startsWith("SRV_") || ["WL_SETUP", "ENT_CUSTOM_INTEGRATIONS"].includes(sku)) {
+    return ["one_time"];
+  }
+  return ["monthly", "quarterly", "yearly"];
+}
 
 export const sendProposalSchema = z.object({
   amountCents: z.number().int().min(500, "O valor mínimo é R$ 5,00.").max(100_000_000),
-  interval: z.enum(["monthly", "yearly"]),
+  interval: z.enum(STORE_INTERVALS),
   limits: z
     .partialRecord(
-      z.enum(Object.keys(PROPOSAL_LIMITS) as [keyof typeof PROPOSAL_LIMITS]),
+      z.enum(Object.keys(PROPOSAL_LIMITS) as [ProposalLimit]),
       z.number().int().min(0).max(10_000_000),
     )
     .default({}),

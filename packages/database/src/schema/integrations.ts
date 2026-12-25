@@ -118,6 +118,9 @@ export const publicApiWebhookEndpoints = pgTable(
     active: boolean("active").notNull().default(true),
     events: jsonb("events").$type<string[]>().notNull().default([]),
     retryPolicy: jsonb("retry_policy").$type<Record<string, unknown>>(),
+    /** Falhas seguidas; muitas desligam o endereço. */
+    failures: integer("failures").notNull().default(0),
+    lastDeliveryAt: timestamp("last_delivery_at", { withTimezone: true, mode: "date" }),
     ...timestamps,
   },
   (table) => [

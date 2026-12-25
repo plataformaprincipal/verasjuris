@@ -1165,6 +1165,9 @@ export const whiteLabelConfigs = pgTable(
     customDomainVerified: boolean("custom_domain_verified").notNull().default(false),
     domainVerificationStatus: whiteLabelDomainVerificationStatusEnum("domain_verification_status"),
     domainVerificationTokenRef: text("domain_verification_token_ref"),
+    /** Logo pequeno, em data URI. */
+    logoData: text("logo_data"),
+    supportEmail: text("support_email"),
     supportBranding: boolean("support_branding").notNull().default(true),
     status: whiteLabelStatusEnum("status").notNull().default("draft"),
     ...timestamps,
