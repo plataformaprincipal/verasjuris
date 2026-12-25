@@ -248,6 +248,7 @@ import { isCustomerOrigin } from "./modules/corporate/brand-lookup.js";
 import { advancePendingDomains } from "./modules/corporate/brand.js";
 import { checkEnvironments } from "./modules/corporate/environments.js";
 import { escalateUrgent } from "./modules/inbox/urgent.js";
+import { ensureJudicialReferenceCatalog } from "./modules/judicial/catalog.js";
 import { refreshCommercialCatalog } from "./modules/commerce/catalog-sync.js";
 import type { JobQueue } from "@verasjuris/events";
 
@@ -613,7 +614,10 @@ export async function buildApp(options: BuildAppOptions) {
       const deadlineAt = Date.now() + 200_000;
       // Uma parte com defeito não pode calar as outras.
       const parts = {
-        catalog: () => refreshCommercialCatalog(options.db),
+        catalog: async () => {
+          await ensureJudicialReferenceCatalog(options.db);
+          return refreshCommercialCatalog(options.db);
+        },
         urgent: () => escalateUrgent(deps),
         webhooks: () => deliverWebhooks(hubContext, { deadlineAt }),
         environments: () => checkEnvironments(hubContext),
