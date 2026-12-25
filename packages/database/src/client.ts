@@ -1,4 +1,5 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import net from "node:net";
 import postgres from "postgres";
 import { schema } from "./schema/index.js";
 
@@ -13,19 +14,61 @@ export function runtimeDatabaseUrl(connectionString: string): string {
   return connectionString.replace(/(@[^/?#]+\.pooler\.supabase\.com):5432(?=[/?#]|$)/i, "$1:6543");
 }
 
+/**
+ * Conexão que não espera para sempre. A função pode ficar congelada entre dois acessos e a rede
+ * derrubar a conexão sem avisar: a consulta seguinte nunca teria resposta. Aqui, silêncio depois
+ * de uma pergunta derruba a conexão, a tela recebe um erro e a próxima consulta abre outra.
+ */
+function watchedSocket(silenceMs: number) {
+  return ({ host, port }: { host: string[]; port: number[] }) =>
+    new Promise<net.Socket>((resolve, reject) => {
+      const socket = net.connect({ host: host[0]!, port: port[0]! });
+      const tick = Math.min(1_000, silenceMs / 4);
+      let read = 0;
+      let silent = 0;
+      // Conta passos, não relógio: o tempo congelado não vira silêncio. Conexão parada sem
+      // pergunta pendente fecha antes, pelo idle_timeout.
+      const timer = setInterval(() => {
+        silent = socket.bytesRead === read ? silent + tick : 0;
+        read = socket.bytesRead;
+        if (silent >= silenceMs) socket.destroy(new Error("O banco parou de responder."));
+      }, tick);
+      timer.unref();
+      // `postgres` tira os ouvintes ao ligar o TLS; o encerramento do timer não pode depender deles.
+      const destroy = socket.destroy.bind(socket);
+      socket.destroy = (error?: Error) => {
+        clearInterval(timer);
+        socket.on("error", () => {});
+        return destroy(error);
+      };
+      socket.once("error", reject);
+      socket.once("connect", () => {
+        socket.off("error", reject);
+        resolve(Object.assign(socket, { host: host[0] }));
+      });
+    });
+}
+
 export function createDatabase(
   connectionString: string,
   max = 10,
+  /** Só no servidor: tempo máximo de silêncio do banco. Migração pode demorar mais. */
+  silenceMs?: number,
 ): {
   db: AppDatabase;
   close: () => Promise<void>;
 } {
+  const pooled = /:6543(?=[/?#]|$)/.test(connectionString);
   const client = postgres(connectionString, {
     max,
+    // No modo de transação, uma segunda pergunta antes da resposta da primeira se perde e
+    // trava a conexão. Com 0, cada conexão faz uma consulta por vez e o resto espera na fila.
+    ...(pooled ? { max_pipeline: 0 } : {}),
+    ...(silenceMs ? { socket: watchedSocket(silenceMs) } : {}),
     connect_timeout: 10,
     idle_timeout: 20,
     // No modo de transação cada consulta pode cair em outra conexão.
-    prepare: !/:6543(?=[/?#]|$)/.test(connectionString),
+    prepare: !pooled,
   });
   const db = drizzle(client, { schema });
   return {

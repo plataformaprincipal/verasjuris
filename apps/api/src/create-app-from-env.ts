@@ -45,7 +45,7 @@ export async function createAppFromEnv(
     );
   }
 
-  const database = createDatabase(runtimeDatabaseUrl(env.DATABASE_URL), 5);
+  const database = createDatabase(runtimeDatabaseUrl(env.DATABASE_URL), 8, 45_000);
   try {
     await assertReferenceData(database.db);
   } catch (error) {

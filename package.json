@@ -35,6 +35,9 @@
       "fflate@0.8": "^0.8.3",
       "source-map-js": "^1.2.2",
       "image-size": ">=2.0.3"
+    },
+    "patchedDependencies": {
+      "postgres@3.4.9": "patches/postgres@3.4.9.patch"
     }
   }
 }
