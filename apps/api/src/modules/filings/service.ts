@@ -840,6 +840,7 @@ export async function mandateFile(
     ? (await staffPeople(deps.hub.db)).find((item) => item.id === row.assigneeUserId)?.name
     : null;
   const markdown = [
+    "# Procuração e condições",
     `**Quem autoriza:** ${signer.name}, CPF ou CNPJ ${signer.document}.`,
     `**Quem recebe os poderes:** ${agent ?? "[nome da pessoa da equipe]"}, CPF [preencher].`,
     `**Para quê:** dar entrada e acompanhar o pedido "${row.title}" em cartórios e órgãos públicos: entregar documentos, assinar requerimentos, pagar taxas, receber exigências e retirar o resultado.`,

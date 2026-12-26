@@ -277,6 +277,7 @@ export async function listenFile(deps: PracticeDeps, who: Who, id: string, forma
       format,
       title: row.title,
       markdown: [
+        `# ${row.title}`,
         `${LISTEN_MODES[row.mode as ListenMode].name}, ${row.createdAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.`,
         content.strategy,
         "## Transcrição",

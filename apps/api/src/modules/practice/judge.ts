@@ -355,7 +355,9 @@ export async function judgeFile(deps: JudgeDeps, who: Who, id: string, format: "
     data: await buildFile({
       format,
       title: `Jurimetria do juiz: ${content.judge}`,
-      markdown: text,
+      markdown: `# Jurimetria do juiz
+
+${text}`,
     }),
     mime: FILE_MIME[format],
     name: `jurimetria-${row.id.slice(0, 8)}.${format}`,

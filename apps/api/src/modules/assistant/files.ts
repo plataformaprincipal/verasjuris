@@ -16,7 +16,7 @@ import {
   WidthType,
 } from "docx";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { PDFDocument, StandardFonts, type PDFFont } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts, type PDFFont } from "pdf-lib";
 import pptxgen from "pptxgenjs";
 import { z } from "zod";
 
@@ -271,14 +271,85 @@ async function pdf(spec: FileSpec): Promise<Uint8Array> {
     }
     y -= height;
   };
+  /** Colunas na proporção do texto, com quebra dentro da célula e cabeçalho repetido na página nova. */
+  const table = (rows: string[][]) => {
+    const [size, line, pad] = [9.5, 13, 5];
+    const columns = Math.max(...rows.map((row) => row.length));
+    const text = rows.map((row) =>
+      Array.from({ length: columns }, (_, column) =>
+        winAnsi(
+          regular,
+          spans(row[column] ?? "")
+            .map((span) => span.text)
+            .join(""),
+        ),
+      ),
+    );
+    const full = W - LEFT - RIGHT;
+    const longest = (value: string) =>
+      Math.max(0, ...value.split(/\s+/).map((word) => bold.widthOfTextAtSize(word, size)));
+    // Nenhuma coluna fica menor que a maior palavra dela, até um terço da página.
+    const least = Array.from(
+      { length: columns },
+      (_, column) =>
+        Math.min(full / 3, Math.max(...text.map((row) => longest(row[column]!)))) + pad * 2 + 1,
+    );
+    const wish = Array.from({ length: columns }, (_, column) =>
+      Math.max(
+        0,
+        Math.min(600, Math.max(...text.map((row) => bold.widthOfTextAtSize(row[column]!, size)))) -
+          least[column]!,
+      ),
+    );
+    const base = least.reduce((sum, value) => sum + value, 0);
+    const spare = Math.max(0, full - base);
+    const wanted = wish.reduce((sum, value) => sum + value, 0) || 1;
+    const scale = Math.min(1, full / base);
+    const widths = least.map(
+      (value, i) => value * scale + spare * (wanted > 1 ? wish[i]! / wanted : 1 / columns),
+    );
+    const wrap = (value: string, width: number, font: PDFFont) => {
+      const out = [""];
+      for (const word of value.split(/\s+/)) {
+        const next = `${out.at(-1)} ${word}`.trim();
+        if (font.widthOfTextAtSize(next, size) <= width || !out.at(-1)) out[out.length - 1] = next;
+        else out.push(word);
+      }
+      return out;
+    };
+    const draw = (row: string[], head: boolean) => {
+      const font = head ? bold : regular;
+      const cells = row.map((value, i) => wrap(value, widths[i]! - pad * 2, font));
+      const height = Math.max(...cells.map((cell) => cell.length)) * line + pad * 2;
+      const before = page;
+      room(height);
+      if (page !== before && !head) draw(text[0]!, true);
+      let x = LEFT;
+      for (const [i, cell] of cells.entries()) {
+        page.drawRectangle({
+          x,
+          y: y - height,
+          width: widths[i]!,
+          height,
+          borderWidth: 0.6,
+          borderColor: rgb(0.72, 0.75, 0.8),
+          ...(head ? { color: rgb(0.94, 0.95, 0.97) } : {}),
+        });
+        for (const [n, value] of cell.entries()) {
+          page.drawText(value, { x: x + pad, y: y - pad - size - n * line, size, font });
+        }
+        x += widths[i]!;
+      }
+      y -= height;
+    };
+    for (const [index, row] of text.entries()) draw(row, index === 0);
+    y -= 12;
+  };
   let counter = 0;
   for (const block of parseMarkdown(spec.markdown ?? "")) {
     counter = block.kind === "number" ? counter + 1 : 0;
     if (block.kind === "table") {
-      for (const [index, row] of block.rows.entries()) {
-        write(row.join("  |  "), 10, index === 0);
-      }
-      y -= 8;
+      if (block.rows.length) table(block.rows);
     } else if (block.kind === "heading") {
       y -= 8;
       // Título nunca fica sozinho no pé da página.
