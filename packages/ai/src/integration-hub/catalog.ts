@@ -2479,7 +2479,7 @@ const prospecting: CatalogConnector[] = [
     {
       site: "https://www.facebook.com/business/tools/ads-manager",
       docs: "https://developers.facebook.com/docs/marketing-apis",
-      api: "https://graph.facebook.com/v21.0",
+      api: "https://graph.facebook.com/v27.0",
     },
     token("Authorization", "Bearer {{cred.token}}", "Token de acesso do usuário do sistema"),
     [

@@ -8,11 +8,19 @@ import { AgentPanel } from "./assistant/agent-panel";
 import { PublicChat } from "./assistant/public-chat";
 import { useLocale } from "./locale-provider";
 
+/** Na área logada nada flutua: o botão do topo dispara este aviso. */
+export const OPEN_AGENT_EVENT = "vj:open-agent";
+
 /** Na área logada abre o agente operacional, em qualquer tela; no site, a conversa grátis. */
 export function VerasJurisAssistant() {
   const { t } = useLocale();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_AGENT_EVENT, show);
+    return () => window.removeEventListener(OPEN_AGENT_EVENT, show);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
@@ -21,18 +29,7 @@ export function VerasJurisAssistant() {
   }, [open]);
 
   if (/^\/(app\/|admin\/|)juris-one/.test(pathname)) return null;
-  if (pathname.startsWith("/admin")) {
-    return (
-      <a
-        className="vj-fab vj-fab-assistant"
-        href="/admin/juris-one"
-        aria-label={t("assistant.open")}
-      >
-        <MessageCircleQuestion size={22} aria-hidden="true" />
-      </a>
-    );
-  }
-  const inside = pathname.startsWith("/app");
+  const inside = /^\/(app|admin)\b/.test(pathname);
   return (
     <>
       <button

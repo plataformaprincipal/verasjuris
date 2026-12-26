@@ -7780,7 +7780,7 @@ html[data-theme="dark"] .vj-sidebar :is(.vj-nav a, .vj-nav summary, .vj-brand-te
 .vj-bars,
 .vj-mind,
 .vj-graph {
-  margin: 0;
+  margin: var(--vj-space-4) 0 0;
 }
 .vj-bars figcaption,
 .vj-mind figcaption {
