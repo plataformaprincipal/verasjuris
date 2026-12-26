@@ -22,7 +22,8 @@ O serviço é prestado pelo profissional contratado, que responde por ele. O Ver
 O cliente paga à plataforma pelo Asaas. O valor fica reservado e só é repassado ao profissional depois da entrega aceita, descontadas a taxa do pagamento e a comissão. O profissional vê todos os descontos antes de receber.
 
 ## Comissão da plataforma
-- Serviços que não são de advocacia, como tradução, perícia, cálculos e despachante: 10% do valor.
+- Serviços que não são de advocacia, como tradução, perícia e cálculos: 10% do valor.
+- Avaliação de bens, certidões e despachante: 5% do valor.
 - Cursos, materiais e produtos digitais de terceiros: 15% do valor.
 - Honorários de advogado: nenhuma comissão. O advogado paga apenas o plano que contratar.
 

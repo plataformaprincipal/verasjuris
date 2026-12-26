@@ -21,11 +21,12 @@ import { formatDateTime } from "../lib/ai";
 import { StatePill } from "./ai-ui";
 
 export const AUCTION_TABS = [
-  { href: "/app/leiloes", label: "Leilões" },
+  { href: "/app/leiloes/buscar", label: "Shopping de leilões" },
+  { href: "/app/leiloes", label: "Meus leilões" },
   { href: "/app/leiloes/salvos", label: "Salvos" },
-  { href: "/app/leiloes/alertas", label: "Alertas" },
   { href: "/app/leiloes/due-diligence", label: "Due diligence" },
   { href: "/app/leiloes/novo", label: "Cadastro manual" },
+  { href: "/app/leiloes/leiloeiro", label: "Sou leiloeiro" },
 ];
 
 export function AuctionSourceBadge({

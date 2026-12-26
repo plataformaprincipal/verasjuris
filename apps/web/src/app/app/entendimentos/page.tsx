@@ -13,6 +13,7 @@ import {
 import { LEGAL_AREAS, legalAreaName } from "@verasjuris/validation";
 import { ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Radar } from "../../../components/practice/radar";
 import { hubError, isApiFailure } from "../../../lib/integration-hub";
 import { study, type InsightPage } from "../../../lib/study";
 import { useOrgContext } from "../../../lib/use-org-context";
@@ -138,6 +139,7 @@ export default function InsightsPage() {
           </div>
         </form>
       ) : null}
+      <Radar orgId={orgId} />
       {data?.items.map((item) => (
         <article key={item.id} className="vj-card vj-stack">
           <h2 className="vj-card-title">{item.title}</h2>

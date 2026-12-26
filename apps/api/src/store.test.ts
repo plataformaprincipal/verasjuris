@@ -285,6 +285,8 @@ describe("loja da plataforma", () => {
     const pending = products.filter((i: Json) => !i.free && !i.proposal && !i.canBuy);
     // Entendimentos só entram à venda quando já existem decisões para ler.
     expect(pending.map((i: Json) => i.sku).sort()).toEqual([
+      // Só vende depois de provar a busca de decisões pelo nome do juiz.
+      "JURIMETRIA_JUIZ",
       "STUDY_ENT_AREA",
       "STUDY_ENT_TODAS",
       "STUDY_INSTITUICAO",
@@ -294,7 +296,15 @@ describe("loja da plataforma", () => {
     const before = (await feature("ai.credits_monthly"))!;
     for (const item of [
       ...items,
-      ...products.filter((i: Json) => ["ADDON_SUPPORT_PREMIUM", "ADDON_USER"].includes(i.sku)),
+      ...products.filter((i: Json) =>
+        [
+          "ADDON_SUPPORT_PREMIUM",
+          "ADDON_USER",
+          "ADDON_LEILOES",
+          "GESTAO_JURIS",
+          "FIXADOR_MENSAL",
+        ].includes(i.sku),
+      ),
     ]) {
       // A quantidade é ignorada em módulo: não existe metade nem dobro de um especialista.
       const { status, body } = await buy({ sku: item.sku, quantity: 1 });

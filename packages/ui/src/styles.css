@@ -7731,3 +7731,13 @@ html[data-theme="dark"] .vj-sidebar :is(.vj-nav a, .vj-nav summary, .vj-brand-te
 :is(html[data-theme="dark"], html[data-theme="black"]) .vj-skeleton {
   background: linear-gradient(90deg, #1a2436 0%, #243047 50%, #1a2436 100%);
 }
+
+/* Fluxograma: largo por natureza, rola dentro do próprio cartão. */
+.vj-flow {
+  overflow-x: auto;
+}
+.vj-flow svg {
+  display: block;
+  height: auto;
+  margin-inline: auto;
+}

@@ -8,11 +8,22 @@
 import { z } from "zod";
 import { KIT_KEYS, KITS } from "./case-story.js";
 import { AI_MODULES, moduleFeature } from "./ai-modules.js";
+import {
+  JUDGE_FEATURE,
+  JUDGE_SKU,
+  LISTEN_FEATURE,
+  LISTEN_MINUTES,
+  LISTEN_ONCE_FEATURE,
+  LISTEN_ONCE_SKU,
+  LISTEN_SKU,
+  PRACTICE_FEATURE,
+  PRACTICE_SKU,
+} from "./practice.js";
 import { SERVICE_TEMPLATES } from "./services.js";
 
 export const COMMERCIAL_VERSION = "2026-09" as const;
 /** Mude ao editar o catálogo: a produção sincroniza sozinha quando este valor é novo. */
-export const CATALOG_REVISION = "2026-12-26.1";
+export const CATALOG_REVISION = "2026-12-26.3";
 
 export const COMMERCIAL_TYPES = [
   "plan",
@@ -27,6 +38,8 @@ export const COMMERCIAL_TYPES = [
   "case_kit",
   "study",
   "course",
+  "filing",
+  "practice",
 ] as const;
 
 export const HOMOLOGATION_STATUSES = [
@@ -572,6 +585,140 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       homologationStatus: "homologated",
       public: true,
       sortOrder: 250 + i,
+    }),
+  ),
+  ...(
+    [
+      [
+        "ADDON_LEILOES",
+        "Alertas e busca de leilões",
+        "Leilões públicos e de leiloeiros parceiros, com busca por palavra e estado e aviso diário.",
+        29.9,
+        "notices.auctions",
+      ],
+      [
+        "ADDON_LICITACOES",
+        "Alertas e busca de licitações",
+        "Licitações abertas do PNCP, com busca por palavra e estado e aviso diário.",
+        49.9,
+        "notices.tenders",
+      ],
+      [
+        "ADDON_LEILOEIRO",
+        "Leiloeiro parceiro",
+        "Publique seus lotes na busca de leilões. Exige matrícula na Junta Comercial conferida.",
+        199.9,
+        "auctioneer.publish",
+      ],
+    ] as const
+  ).map(
+    ([sku, name, description, reais, featureKey], i): CommercialSkuDefinition => ({
+      sku,
+      name,
+      description,
+      commercialType: "addon",
+      productType: "addon",
+      amountCents: brl(reais),
+      currency: "BRL",
+      interval: "monthly",
+      priceMode: "fixed",
+      requiresProposal: false,
+      entitlements: [{ featureKey, limitType: "boolean", limitValue: 1 }],
+      placementPaths: ["/planos", "/app/leiloes/buscar"],
+      cancelPolicyKey: POLICY.addonCancel,
+      refundPolicyKey: POLICY.addonCancel,
+      homologationStatus: "homologated",
+      public: true,
+      sortOrder: 250 + i,
+    }),
+  ),
+  {
+    sku: "SERVICO_EXTRAJUDICIAL",
+    name: "Serviço extrajudicial",
+    description: "Cobrança de um pedido extrajudicial, no valor aceito pelo cliente.",
+    commercialType: "filing",
+    productType: "one_time_service",
+    amountCents: 0,
+    currency: "BRL",
+    interval: "one_time",
+    priceMode: "proposal",
+    requiresProposal: true,
+    placementPaths: ["/app/extrajudicial"],
+    cancelPolicyKey: POLICY.refundService,
+    refundPolicyKey: POLICY.refundService,
+    homologationStatus: "homologated",
+    public: true,
+    sortOrder: 990,
+  },
+  /* ─── Escritório: preço cobre IA, taxa de pagamento e impostos, com margem ─── */
+  ...(
+    [
+      [
+        PRACTICE_SKU,
+        "GestaoJuris",
+        "Radar de jurisprudência, peças, fluxogramas, agenda, prazos, processos, clientes e financeiro, em uma mensalidade.",
+        249.9,
+        "monthly",
+        [
+          [PRACTICE_FEATURE, "boolean", 1],
+          ["insights.all", "boolean", 1],
+          [moduleFeature("AI_PECAS"), "boolean", 1],
+          ["clients.active", "unlimited", null],
+          ["matters.active", "unlimited", null],
+          ["processes.active", "count", 500],
+          ["processes.monitored", "count", 200],
+          ["storage.gb", "storage", 30],
+          ["ai.credits_monthly", "credit", 2_000],
+        ],
+      ],
+      [
+        LISTEN_SKU,
+        "Fixador de casos",
+        "Escuta atendimentos, audiências, negociações e despachos, sugere perguntas por texto e entrega a estratégia. 15 horas por mês.",
+        179.9,
+        "monthly",
+        [[LISTEN_FEATURE, "count", LISTEN_MINUTES]],
+      ],
+      [
+        LISTEN_ONCE_SKU,
+        "Fixador de casos: um encontro",
+        "Um encontro de até 3 horas, com sugestões ao vivo, transcrição e estratégia.",
+        49.9,
+        "one_time",
+        [[LISTEN_ONCE_FEATURE, "count", 1]],
+      ],
+      [
+        JUDGE_SKU,
+        "Jurimetria do juiz",
+        "Relatório em PDF com o entendimento do juiz sobre o assunto e sugestão de petição para o seu caso.",
+        149.9,
+        "one_time",
+        [[JUDGE_FEATURE, "count", 1]],
+      ],
+    ] as const
+  ).map(
+    ([sku, name, description, reais, interval, features], i): CommercialSkuDefinition => ({
+      sku,
+      name,
+      description,
+      commercialType: "practice",
+      productType: interval === "monthly" ? "addon" : "one_time_service",
+      amountCents: brl(reais),
+      currency: "BRL",
+      interval,
+      priceMode: "fixed",
+      requiresProposal: false,
+      entitlements: features.map(([featureKey, limitType, limitValue]) => ({
+        featureKey,
+        limitType,
+        limitValue,
+      })),
+      placementPaths: ["/planos", "/app/gestao"],
+      cancelPolicyKey: interval === "monthly" ? POLICY.addonCancel : POLICY.refundService,
+      refundPolicyKey: interval === "monthly" ? POLICY.addonCancel : POLICY.refundService,
+      homologationStatus: "homologated",
+      public: true,
+      sortOrder: 150 + i,
     }),
   ),
   {

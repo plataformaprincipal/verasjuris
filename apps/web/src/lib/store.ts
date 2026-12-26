@@ -149,6 +149,22 @@ export function limitText({ key, value }: StoreLimit): string | null {
       return "Entendimentos de todas as áreas";
     case "study.all":
       return "Trilhas à venda, sem pagar de novo";
+    case "notices.auctions":
+      return "Leilões do país inteiro, com alerta por e-mail";
+    case "notices.tenders":
+      return "Licitações abertas, com alerta por e-mail";
+    case "auctioneer.publish":
+      return "Seus lotes no Shopping de leilões";
+    case "gestao.juris":
+      return "Radar de jurisprudência e fluxogramas";
+    case "module.AI_PECAS":
+      return "Mais de 350 peças, com roteiro que você muda";
+    case "listen.minutes":
+      return `${n} minutos por mês`;
+    case "listen.once":
+      return "Um encontro de até 3 horas";
+    case "judge.report":
+      return "Um relatório em PDF e Word";
     case "module.AI_ESTUDOS":
       return "Tutor com simulados";
     default:

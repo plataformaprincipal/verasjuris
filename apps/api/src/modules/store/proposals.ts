@@ -18,10 +18,11 @@ import {
   type RequestProposalInput,
   type SendProposalInput,
 } from "@verasjuris/validation";
-import { and, count, desc, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
 import { authorize } from "../ai/shared.js";
 import type { RequestMeta } from "../auth/service.js";
 import { dispatchTransactionalEmail } from "../email/dispatch.js";
+import { FILING_SKU } from "../filings/service.js";
 import { notifyUser } from "../inbox/service.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
 import type { StoreDeps } from "./service.js";
@@ -57,7 +58,10 @@ const view = (row: Proposal, name: string) => ({
 
 export async function listMyProposals(db: AppDatabase, organizationId: string) {
   const rows = await db.query.commerceProposals.findMany({
-    where: eq(commerceProposals.organizationId, organizationId),
+    where: and(
+      eq(commerceProposals.organizationId, organizationId),
+      ne(commerceProposals.skuCode, FILING_SKU),
+    ),
     orderBy: desc(commerceProposals.createdAt),
     limit: 20,
   });
@@ -107,7 +111,7 @@ export async function requestProposal(
       eq(monetizationProducts.homologationStatus, "homologated"),
     ),
   });
-  if (product?.metadataJson.requiresProposal !== true) {
+  if (product?.metadataJson.requiresProposal !== true || input.sku === FILING_SKU) {
     throw new AppError("CONFLICT", "Este item não é contratado por proposta.");
   }
   const [open] = await db
@@ -222,6 +226,7 @@ export async function adminProposals(db: AppDatabase, account: SessionAccount) {
     .from(commerceProposals)
     .innerJoin(organizations, eq(organizations.id, commerceProposals.organizationId))
     .leftJoin(users, eq(users.id, commerceProposals.requestedByUserId))
+    .where(ne(commerceProposals.skuCode, FILING_SKU))
     .orderBy(
       sql`case ${commerceProposals.status} when 'requested' then 0 when 'sent' then 1 else 2 end`,
       desc(commerceProposals.createdAt),

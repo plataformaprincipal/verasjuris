@@ -24,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Markdown } from "../../../../components/assistant/markdown";
 import { AreaOptions } from "../../../../components/cases/area-options";
 import { uploadOrgDocument } from "../../../../components/document-picker";
+import { StoryServices } from "../../../../components/filings/catalog";
 import { cents } from "../../../../components/market/quote-form";
 import { Checkout } from "../../../../components/store/checkout";
 import { cases, STORY_STATUS, type Story } from "../../../../lib/cases";
@@ -119,6 +120,7 @@ function StoryView({ id, orgId }: { id: string; orgId: string }) {
         <>
           <Paths story={story} />
           {area?.kit || story.kitOpen || story.kitsReady.length ? <Kit {...shared} /> : null}
+          <StoryServices storyId={story.id} areaKey={story.areaKey} />
           <Lawyer {...shared} />
         </>
       ) : null}

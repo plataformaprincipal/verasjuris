@@ -21,6 +21,8 @@ const FOLDER = "7b1f0c0e-6d0a-4c57-9a55-5e0c0d8a4b11";
 const KEY = "backups";
 const KEEP = 14;
 const DAY = 24 * 3_600_000;
+/** Voltam sozinhas da fonte pública ou da IA; na cópia só ocupariam espaço. */
+const REFETCHABLE = new Set(["ui_translations", "public_notices"]);
 
 export type BackupDeps = TeamDeps & {
   storage?: StorageProvider | null;
@@ -48,7 +50,7 @@ async function tableNames(db: DatabaseExecutor): Promise<string[]> {
       sql`select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by 1`,
     ),
   );
-  return rows.map((row) => row.name).filter((name) => name !== "ui_translations");
+  return rows.map((row) => row.name).filter((name) => !REFETCHABLE.has(name));
 }
 
 /** Tudo no mesmo instante: um pedido e o pagamento dele nunca saem pela metade. */

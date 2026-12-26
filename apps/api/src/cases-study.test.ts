@@ -452,6 +452,7 @@ describe("casos, kits e estudos", () => {
       partnerCommissionEnabled: true,
       partnerCommissionBps: 1_000,
       digitalCommissionBps: 1_500,
+      appraisalCommissionBps: 500,
     };
     expect(commissionBps(settings, { category: "traducao", regulated: false })).toBe(1_000);
     expect(commissionBps(settings, { category: "cursos_materiais", regulated: false })).toBe(1_500);

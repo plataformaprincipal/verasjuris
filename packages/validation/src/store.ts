@@ -118,10 +118,15 @@ export const commercialSettingsSchema = z.object({
     ),
   /** Comissão só fora da advocacia. Honorário de advogado nunca tem comissão (EOAB, art. 34). */
   partnerCommissionEnabled: z.boolean().default(true),
-  /** Tradução, perícia, cálculos e despachante. */
+  /** Tradução, perícia e cálculos. */
   partnerCommissionBps: z.number().int().min(0).max(5_000).default(1_000),
   /** Cursos, modelos e materiais de outros autores. */
   digitalCommissionBps: z.number().int().min(0).max(5_000).default(1_500),
+  /** Avaliação de bens e certidões feitas por parceiro. */
+  appraisalCommissionBps: z.number().int().min(0).max(5_000).default(500),
+  /** Extrajudicial: acréscimo por urgência e desconto a partir do 3º serviço em 30 dias. */
+  filingUrgentBps: z.number().int().min(0).max(10_000).default(3_000),
+  filingDiscountBps: z.number().int().min(0).max(5_000).default(1_000),
   /** Preço de serviço de advocacia na vitrine. Desligado por causa do Provimento OAB 205/2021. */
   showLegalPrices: z.boolean().default(false),
   marketplacePolicy: z

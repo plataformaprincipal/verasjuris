@@ -294,6 +294,38 @@ export class DjenProvider {
   }
 
   /**
+   * Publicações de um tribunal que contêm um trecho, como o nome de quem assinou.
+   * O filtro `texto` não consta na documentação do CNJ: quem chama confere o trecho em cada item.
+   */
+  async searchByText(input: {
+    text: string;
+    tribunal: string;
+    availableFrom: string;
+    availableTo: string;
+    pages: number;
+  }): Promise<DjenSearchResult> {
+    const items: DjenCommunication[] = [];
+    let total = 0;
+    let page = 1;
+    for (; page <= Math.min(input.pages, this.maxPages); page += 1) {
+      const params = new URLSearchParams({
+        texto: input.text,
+        siglaTribunal: input.tribunal.toUpperCase(),
+        dataDisponibilizacaoInicio: input.availableFrom,
+        dataDisponibilizacaoFim: input.availableTo,
+        pagina: String(page),
+        itensPorPagina: String(DJEN_PAGE_SIZE),
+      });
+      const body = await this.getJson(`${this.baseUrl}/comunicacao?${params}`);
+      total = Number(pick(body, "count", "total")) || 0;
+      const raw = asArray(pick(body, "items", "content", "comunicacoes"));
+      items.push(...raw.flatMap((item) => parseDjenItem(item) ?? []));
+      if (raw.length < DJEN_PAGE_SIZE || page * DJEN_PAGE_SIZE >= total) break;
+    }
+    return { items, total, pages: page };
+  }
+
+  /**
    * Prova de funcionamento: uma consulta mínima dos últimos dias em um tribunal.
    * Devolve só contagem e data; nenhum dado de parte ou advogado sai daqui.
    */

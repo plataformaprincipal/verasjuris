@@ -73,6 +73,42 @@ export const TOOLS: Tool[] = [
     open: "/juris-one",
   },
   {
+    slug: "gestaojuris",
+    group: "gestao_juridica",
+    name: "GestaoJuris",
+    text: "O escritório inteiro em uma mensalidade.",
+    points: [
+      "Agenda, prazos, processos, clientes e financeiro",
+      "Radar de jurisprudência e fluxogramas",
+      "Mais de 350 peças, com roteiro que você muda",
+    ],
+    href: "/app/gestao",
+  },
+  {
+    slug: "jurimetria-do-juiz",
+    group: "inteligencia_artificial",
+    name: "Jurimetria do juiz",
+    text: "Como um juiz tem decidido o seu assunto.",
+    points: [
+      "Só decisões públicas, com número e data",
+      "PDF com sugestão de petição para o caso",
+      "Sem material suficiente, não há cobrança",
+    ],
+    href: "/app/jurimetria",
+  },
+  {
+    slug: "fixador-de-casos",
+    group: "inteligencia_artificial",
+    name: "Fixador de casos",
+    text: "Sugere perguntas durante a conversa e fecha com a estratégia.",
+    points: [
+      "Atendimento, audiência, negociação, despacho e reunião",
+      "Sugestões por texto, sem interromper",
+      "O áudio vira texto e é descartado",
+    ],
+    href: "/app/fixador",
+  },
+  {
     slug: "agente",
     group: "inteligencia_artificial",
     name: "VerasJuris Agent",
@@ -179,6 +215,19 @@ export const TOOLS: Tool[] = [
     open: "/conte-seu-caso",
   },
   {
+    slug: "extrajudicial",
+    group: "atendimento",
+    name: "Extrajudicial",
+    text: "Cartório, imóveis, INPI, INSS e órgãos, com a equipe cuidando.",
+    points: [
+      "Mais de 200 serviços com preço à vista",
+      "Entrada, exigências e resultado acompanhados",
+      "Orçamento para o que não estiver na lista",
+    ],
+    href: "/app/extrajudicial",
+    open: "/extrajudicial",
+  },
+  {
     slug: "entendimentos",
     group: "gestao_juridica",
     name: "Entendimentos",
@@ -236,9 +285,9 @@ export const TOOLS: Tool[] = [
     slug: "leiloes",
     group: "previdenciario",
     name: "Leilões",
-    text: "Análise de imóvel e pós-arrematação.",
-    points: ["Lista de riscos", "Etapas até a posse"],
-    href: "/app/leiloes",
+    text: "Busca, alertas, relatório do lote e pós-arrematação.",
+    points: ["Leilões públicos de todo o país", "Lista de riscos", "Etapas até a posse"],
+    href: "/app/leiloes/buscar",
   },
   {
     slug: "honorarios",
@@ -338,6 +387,7 @@ export const SOLUTIONS = [
     text: "Conte o que precisa ou faça o pedido com ajuda.",
     tools: [
       "conte-seu-caso",
+      "extrajudicial",
       "marketplace-juridico",
       "protocolo-inss",
       "assistente-ia",
