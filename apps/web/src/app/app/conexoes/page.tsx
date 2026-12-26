@@ -1,6 +1,12 @@
 "use client";
 
-import { INTEGRATION_CATEGORIES, INTEGRATION_CATEGORY_LABELS } from "@verasjuris/types";
+import {
+  INTEGRATION_CATEGORIES,
+  INTEGRATION_CATEGORY_LABELS,
+  INTEGRATION_GROUPS,
+  integrationGroup,
+  type IntegrationGroup,
+} from "@verasjuris/types";
 import {
   Alert,
   Breadcrumb,
@@ -153,34 +159,50 @@ export default function ConnectionsPage() {
                 />
               </div>
               {found.length === 0 ? <p className="vj-hint">Nada encontrado.</p> : null}
-              {INTEGRATION_CATEGORIES.map((category) => {
-                const items = found.filter((item) => item.category === category);
-                if (items.length === 0) return null;
-                return (
-                  <div key={category} className="vj-hub-group">
-                    <h3 className="vj-card-title">{INTEGRATION_CATEGORY_LABELS[category]}</h3>
-                    <div className="vj-hub-grid">
-                      {items.map((item) => (
-                        <button
-                          key={item.key}
-                          type="button"
-                          className="vj-hub-tile"
-                          onClick={() => {
-                            setNotice(null);
-                            setSelected(item);
-                          }}
-                        >
-                          <strong>{item.name}</strong>
-                          <p>{item.purpose}</p>
-                          <span className="vj-hub-tile-foot">
-                            <span className="vj-state vj-state-info">Conectar</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+              {(Object.keys(INTEGRATION_GROUPS) as IntegrationGroup[]).map((group) =>
+                found.some((item) => integrationGroup(item.category) === group) ? (
+                  <section
+                    key={group}
+                    className="vj-hub-group"
+                    aria-label={INTEGRATION_GROUPS[group].name}
+                  >
+                    <h2>{INTEGRATION_GROUPS[group].name}</h2>
+                    <p className="vj-hint">{INTEGRATION_GROUPS[group].text}</p>
+                    {INTEGRATION_CATEGORIES.filter((key) => integrationGroup(key) === group).map(
+                      (category) => {
+                        const items = found.filter((item) => item.category === category);
+                        if (items.length === 0) return null;
+                        return (
+                          <div key={category} className="vj-hub-group">
+                            <h3 className="vj-card-title">
+                              {INTEGRATION_CATEGORY_LABELS[category]}
+                            </h3>
+                            <div className="vj-hub-grid">
+                              {items.map((item) => (
+                                <button
+                                  key={item.key}
+                                  type="button"
+                                  className="vj-hub-tile"
+                                  onClick={() => {
+                                    setNotice(null);
+                                    setSelected(item);
+                                  }}
+                                >
+                                  <strong>{item.name}</strong>
+                                  <p>{item.purpose}</p>
+                                  <span className="vj-hub-tile-foot">
+                                    <span className="vj-state vj-state-info">Conectar</span>
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      },
+                    )}
+                  </section>
+                ) : null,
+              )}
             </section>
           ) : null}
         </>

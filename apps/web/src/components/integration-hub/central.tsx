@@ -3,6 +3,9 @@
 import {
   INTEGRATION_CATEGORIES,
   INTEGRATION_CATEGORY_LABELS,
+  INTEGRATION_GROUPS,
+  integrationGroup,
+  type IntegrationGroup,
   INTEGRATION_MODE_HINTS,
   INTEGRATION_MODE_LABELS,
   INTEGRATION_MODES,
@@ -65,6 +68,7 @@ export function CentralCatalog({
   onRequest: () => void;
 }) {
   const [search, setSearch] = useState("");
+  const [group, setGroup] = useState<IntegrationGroup | null>(null);
   const [mode, setMode] = useState<IntegrationMode | null>(null);
   const withMode = useMemo(
     () =>
@@ -75,11 +79,30 @@ export function CentralCatalog({
     [items],
   );
   const visible = withMode.filter(
-    (entry) => matchesSearch(entry.item, search) && (!mode || entry.mode === mode),
+    (entry) =>
+      matchesSearch(entry.item, search) &&
+      (!mode || entry.mode === mode) &&
+      (!group || integrationGroup(entry.item.category) === group),
   );
 
   return (
     <>
+      <nav className="vj-market-tabs" aria-label="Para que serve">
+        {([null, ...Object.keys(INTEGRATION_GROUPS)] as Array<IntegrationGroup | null>).map(
+          (key) => (
+            <button
+              key={key ?? "todas"}
+              type="button"
+              className="vj-chat-switch"
+              aria-pressed={group === key}
+              onClick={() => setGroup(key)}
+            >
+              {key ? INTEGRATION_GROUPS[key].name : "Todas"}
+            </button>
+          ),
+        )}
+      </nav>
+      {group ? <p className="vj-hint">{INTEGRATION_GROUPS[group].text}</p> : null}
       <div className="vj-hub-toolbar">
         <div className="vj-hub-search">
           <Search size={18} aria-hidden="true" />
@@ -111,13 +134,13 @@ export function CentralCatalog({
         {visible.length} integrações encontradas
       </p>
       {INTEGRATION_CATEGORIES.map((category) => {
-        const group = visible.filter((entry) => entry.item.category === category);
-        if (group.length === 0) return null;
+        const entries = visible.filter((entry) => entry.item.category === category);
+        if (entries.length === 0) return null;
         return (
           <section key={category} className="vj-hub-group" aria-labelledby={`cat-${category}`}>
             <h2 id={`cat-${category}`}>{INTEGRATION_CATEGORY_LABELS[category]}</h2>
             <div className="vj-hub-grid">
-              {group.map((entry) => (
+              {entries.map((entry) => (
                 <Tile key={entry.item.key} {...entry} onOpen={onOpen} />
               ))}
             </div>
