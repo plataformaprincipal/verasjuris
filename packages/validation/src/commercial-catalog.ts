@@ -6,12 +6,13 @@
  * Preços em centavos BRL. Compra live = Fase 2+ (homologationStatus ≠ purchase-ready).
  */
 import { z } from "zod";
+import { KIT_KEYS, KITS } from "./case-story.js";
 import { AI_MODULES, moduleFeature } from "./ai-modules.js";
 import { SERVICE_TEMPLATES } from "./services.js";
 
 export const COMMERCIAL_VERSION = "2026-09" as const;
 /** Mude ao editar o catálogo: a produção sincroniza sozinha quando este valor é novo. */
-export const CATALOG_REVISION = "2026-12-25.1";
+export const CATALOG_REVISION = "2026-12-26.1";
 
 export const COMMERCIAL_TYPES = [
   "plan",
@@ -23,6 +24,9 @@ export const COMMERCIAL_TYPES = [
   "white_label",
   "enterprise",
   "marketplace_fee",
+  "case_kit",
+  "study",
+  "course",
 ] as const;
 
 export const HOMOLOGATION_STATUSES = [
@@ -475,6 +479,99 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       homologationStatus: "homologated",
       public: true,
       sortOrder: 200 + i,
+    }),
+  ),
+  ...KIT_KEYS.map(
+    (key, i): CommercialSkuDefinition => ({
+      sku: KITS[key].sku,
+      name: KITS[key].name,
+      description: KITS[key].text,
+      commercialType: "case_kit",
+      productType: "one_time_service",
+      amountCents: brl([29.9, 79.9, 149.9][i]!),
+      currency: "BRL",
+      interval: "one_time",
+      priceMode: "fixed",
+      requiresProposal: false,
+      entitlements: [{ featureKey: KITS[key].feature, limitType: "count", limitValue: 1 }],
+      placementPaths: ["/planos", "/app/meu-caso"],
+      cancelPolicyKey: POLICY.refundService,
+      refundPolicyKey: POLICY.refundService,
+      homologationStatus: "homologated",
+      public: true,
+      sortOrder: 240 + i,
+    }),
+  ),
+  {
+    sku: "ADDON_ACOMPANHAMENTO",
+    name: "Acompanhamento do caso",
+    description: "Mais 3 processos acompanhados, com aviso de andamento e de prazo.",
+    commercialType: "addon",
+    productType: "addon",
+    amountCents: brl(14.9),
+    currency: "BRL",
+    interval: "monthly",
+    priceMode: "fixed",
+    requiresProposal: false,
+    placementPaths: ["/planos", "/app/meu-caso"],
+    cancelPolicyKey: POLICY.addonCancel,
+    refundPolicyKey: POLICY.addonCancel,
+    homologationStatus: "homologated",
+    entitlements: [{ featureKey: "processes.monitored", limitType: "count", limitValue: 3 }],
+    public: true,
+    sortOrder: 245,
+  },
+  ...(
+    [
+      [
+        "STUDY_ENT_AREA",
+        "Entendimentos de uma área",
+        "Decisões novas do STJ na área que você escolher, com número, data e link.",
+        14.9,
+        [["insights.areas", "count"]],
+      ],
+      [
+        "STUDY_ENT_TODAS",
+        "Entendimentos de todas as áreas",
+        "Decisões novas do STJ em todas as áreas, com busca, número, data e link.",
+        39.9,
+        [["insights.all", "boolean"]],
+      ],
+      [
+        "STUDY_INSTITUICAO",
+        "Faculdades e cursos",
+        "Preço por aluno, com o mínimo de 50. Inclui acesso da turma, trilhas à venda e entendimentos.",
+        9.9,
+        [
+          ["seats", "count"],
+          ["insights.all", "boolean"],
+          ["study.all", "boolean"],
+        ],
+      ],
+    ] as const
+  ).map(
+    ([sku, name, description, reais, features], i): CommercialSkuDefinition => ({
+      sku,
+      name,
+      description,
+      commercialType: "study",
+      productType: "addon",
+      amountCents: brl(reais),
+      currency: "BRL",
+      interval: "monthly",
+      priceMode: "fixed",
+      requiresProposal: false,
+      entitlements: features.map(([featureKey, limitType]) => ({
+        featureKey,
+        limitType,
+        limitValue: 1,
+      })),
+      placementPaths: ["/educacao", "/planos"],
+      cancelPolicyKey: POLICY.addonCancel,
+      refundPolicyKey: POLICY.addonCancel,
+      homologationStatus: "homologated",
+      public: true,
+      sortOrder: 250 + i,
     }),
   ),
   {

@@ -24,7 +24,12 @@ import {
 } from "@verasjuris/database";
 import type { SecretReferenceCodec } from "@verasjuris/security";
 import { AppError } from "@verasjuris/types";
-import type { CouponInput, PartnerPayoutInput, PayoutAccountInput } from "@verasjuris/validation";
+import type {
+  CommercialSettings,
+  CouponInput,
+  PartnerPayoutInput,
+  PayoutAccountInput,
+} from "@verasjuris/validation";
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
 import { notifyUser } from "../inbox/service.js";
@@ -144,15 +149,41 @@ export async function useCoupon(tx: DbTx, code: string): Promise<void> {
 
 /* ─── Ganhos do parceiro ─── */
 
+const DIGITAL = new Set(["modelos_digitais", "cursos_materiais"]);
+
+/** Honorário de advogado nunca tem comissão, mesmo com a cobrança ligada. */
+export function commissionBps(
+  settings: Pick<
+    CommercialSettings,
+    "partnerCommissionEnabled" | "partnerCommissionBps" | "digitalCommissionBps"
+  >,
+  category: { category: string; regulated: boolean },
+): number {
+  if (!settings.partnerCommissionEnabled || category.regulated) return 0;
+  return DIGITAL.has(category.category)
+    ? settings.digitalCommissionBps
+    : settings.partnerCommissionBps;
+}
+
 /**
  * Recalcula o ganho de uma contratação pelo que aconteceu de fato: pagamento, devolução, disputa e
  * conclusão. Pode rodar quantas vezes for preciso; ganho já repassado não muda sozinho.
  */
 export async function syncEarning(db: AppDatabase, engagementId: string): Promise<void> {
   const [row] = await db
-    .select({ engagement: marketplaceEngagements, gross: marketplaceProposals.amountCents })
+    .select({
+      engagement: marketplaceEngagements,
+      gross: marketplaceProposals.amountCents,
+      category: marketplaceServiceCategories.key,
+      regulated: marketplaceServiceCategories.regulated,
+    })
     .from(marketplaceEngagements)
     .innerJoin(marketplaceProposals, eq(marketplaceProposals.id, marketplaceEngagements.proposalId))
+    .innerJoin(marketplaceRequests, eq(marketplaceRequests.id, marketplaceProposals.requestId))
+    .innerJoin(
+      marketplaceServiceCategories,
+      eq(marketplaceServiceCategories.id, marketplaceRequests.categoryId),
+    )
     .where(eq(marketplaceEngagements.id, engagementId));
   if (!row) return;
   const intent = await db.query.paymentIntents.findFirst({
@@ -202,9 +233,7 @@ export async function syncEarning(db: AppDatabase, engagementId: string): Promis
   // A comissão vale a do dia da venda: mudar a taxa depois não altera venda antiga.
   const commissionCents = existing
     ? Math.min(existing.commissionCents, kept)
-    : settings.partnerCommissionEnabled
-      ? Math.floor((kept * settings.partnerCommissionBps) / 10_000)
-      : 0;
+    : Math.floor((kept * commissionBps(settings, row)) / 10_000);
   const { status: stage } = row.engagement;
   const status =
     kept === 0

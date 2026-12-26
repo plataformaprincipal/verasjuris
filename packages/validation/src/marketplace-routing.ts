@@ -1,5 +1,6 @@
 /** Marketplace centralizado: necessidades, cadastro interno de parceiros e regras de encaminhamento. */
 import { z } from "zod";
+import { LEGAL_AREA_KEYS } from "./legal-demands.js";
 import { BRAZIL_STATES } from "./partners.js";
 
 export type NeedAction = { label: string; href: string };
@@ -126,21 +127,30 @@ export const marketplaceRoutingSettingsSchema = z
   });
 export type MarketplaceRoutingSettings = z.infer<typeof marketplaceRoutingSettingsSchema>;
 
-export const marketplacePartnerSchema = z.object({
-  kind: z.enum(["legal", "service"]),
-  name: z.string().trim().min(3, "Informe o nome.").max(160),
-  profession: z.string().trim().min(3, "Informe a profissão.").max(120),
-  registration: z.string().trim().max(80).default(""),
-  presentation: z.string().trim().max(2_000).default(""),
-  categoryIds: z.array(z.uuid()).min(1, "Escolha ao menos um serviço.").max(60),
-  states: z
-    .array(z.enum(BRAZIL_STATES as unknown as [string, ...string[]]))
-    .max(27)
-    .default([]),
-  remote: z.boolean().default(true),
-  available: z.boolean().default(true),
-  capacity: z.number().int().min(1).max(50).default(5),
-});
+export const marketplacePartnerSchema = z
+  .object({
+    kind: z.enum(["legal", "service"]),
+    name: z.string().trim().min(3, "Informe o nome.").max(160),
+    profession: z.string().trim().min(3, "Informe a profissão.").max(120),
+    registration: z.string().trim().max(80).default(""),
+    presentation: z.string().trim().max(2_000).default(""),
+    categoryIds: z.array(z.uuid()).min(1, "Escolha ao menos um serviço.").max(60),
+    areaKeys: z
+      .array(z.enum(LEGAL_AREA_KEYS as [string, ...string[]]))
+      .max(36)
+      .default([]),
+    states: z
+      .array(z.enum(BRAZIL_STATES as unknown as [string, ...string[]]))
+      .max(27)
+      .default([]),
+    remote: z.boolean().default(true),
+    available: z.boolean().default(true),
+    capacity: z.number().int().min(1).max(50).default(5),
+  })
+  .refine((value) => value.kind !== "legal" || value.areaKeys.length > 0, {
+    message: "Escolha ao menos uma área do direito.",
+    path: ["areaKeys"],
+  });
 export const marketplacePartnerReviewSchema = z
   .object({
     action: z.enum(["approve", "reject", "suspend"]),

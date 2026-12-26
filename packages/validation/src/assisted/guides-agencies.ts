@@ -233,7 +233,7 @@ export const AGENCY_GUIDES: AssistedGuide[] = [
   ),
   guide(
     "anvisa",
-    "Regulatório",
+    "Administrativo",
     [
       `${GOV}/apresentar-recurso-administrativo-1a-instancia-auto-de-infracao-sanitaria`,
       "https://www.gov.br/anvisa/pt-br/setorregulado/recursos-administrativos/2a-instancia/perguntas-e-respostas",

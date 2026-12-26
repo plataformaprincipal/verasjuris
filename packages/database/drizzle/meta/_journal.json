@@ -386,6 +386,13 @@
       "when": 1796800200000,
       "tag": "0054_assisted_filing",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796800300000,
+      "tag": "0055_cases_study",
+      "breakpoints": true
     }
   ]
 }

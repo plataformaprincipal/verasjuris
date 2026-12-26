@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LEGAL_AREA_KEYS } from "./legal-demands.js";
 import { isValidCnpj, isValidCpf } from "./br-documents.js";
 
 const uuid = z.uuid("O identificador não é válido.");
@@ -9,6 +10,8 @@ export const requestQuoteSchema = z.object({
   /** Vazio: o pedido vai para todos os profissionais da área. */
   serviceId: uuid.optional(),
   categoryId: uuid.optional(),
+  /** Área do direito; obrigatória em serviço de advocacia. */
+  areaKey: z.enum(LEGAL_AREA_KEYS as [string, ...string[]]).optional(),
   title: z.string().trim().min(5, "Dê um título ao pedido.").max(160),
   description: text(20, "Explique o que precisa em pelo menos 20 letras."),
   city: z.string().trim().max(120).optional(),

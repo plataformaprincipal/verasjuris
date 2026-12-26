@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LEGAL_AREAS } from "./legal-demands.js";
 
 export const BRAZIL_STATES = [
   ...["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA"],
@@ -6,18 +7,8 @@ export const BRAZIL_STATES = [
 ] as const;
 
 /** Áreas usadas para levar o pedido ao advogado certo. */
-export const PARTNER_AREAS = [
-  "Previdenciário",
-  "Tributário",
-  "Trabalhista",
-  "Imobiliário e registral",
-  "Ambiental e agrário",
-  "Empresarial",
-  "Consumidor",
-  "Regulatório",
-  "Administrativo",
-] as const;
-export type PartnerArea = (typeof PARTNER_AREAS)[number];
+export const PARTNER_AREAS = LEGAL_AREAS.map((item) => item.name) as [string, ...string[]];
+export type PartnerArea = string;
 
 const state = z.enum(BRAZIL_STATES as unknown as [string, ...string[]]);
 const area = z.enum(PARTNER_AREAS);

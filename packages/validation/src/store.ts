@@ -23,7 +23,7 @@ export const storeOrderSchema = z.object({
     .trim()
     .regex(/^[A-Z0-9_]{2,80}$/, "Produto inválido."),
   interval: z.enum(STORE_INTERVALS),
-  quantity: z.number().int().min(1).max(50).default(1),
+  quantity: z.number().int().min(1).max(5_000).default(1),
   paymentMethod: z.enum(STORE_PAYMENT_METHODS),
   installments: z.number().int().min(1).max(12).default(1),
   payerName: z.string().trim().min(3, "Informe o nome completo.").max(120),
@@ -116,9 +116,12 @@ export const commercialSettingsSchema = z.object({
     .default(
       "Você pode desistir em até 7 dias corridos da primeira compra e receber todo o valor de volta. Depois disso, o plano pode ser cancelado a qualquer momento: não há nova cobrança e o acesso continua até o fim do período já pago. Créditos avulsos valem por 12 meses e são devolvidos se ainda não tiverem sido usados.",
     ),
-  /** Comissão sobre a venda do parceiro. Nasce desligada: depende de validação jurídica. */
-  partnerCommissionEnabled: z.boolean().default(false),
-  partnerCommissionBps: z.number().int().min(0).max(5_000).default(0),
+  /** Comissão só fora da advocacia. Honorário de advogado nunca tem comissão (EOAB, art. 34). */
+  partnerCommissionEnabled: z.boolean().default(true),
+  /** Tradução, perícia, cálculos e despachante. */
+  partnerCommissionBps: z.number().int().min(0).max(5_000).default(1_000),
+  /** Cursos, modelos e materiais de outros autores. */
+  digitalCommissionBps: z.number().int().min(0).max(5_000).default(1_500),
   /** Preço de serviço de advocacia na vitrine. Desligado por causa do Provimento OAB 205/2021. */
   showLegalPrices: z.boolean().default(false),
   marketplacePolicy: z
