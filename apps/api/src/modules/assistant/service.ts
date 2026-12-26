@@ -113,6 +113,7 @@ function instructions(input: {
   permissions: readonly string[];
   webSearch: boolean;
   specialist: { name: string; method: string } | null;
+  screen: string | null;
 }): string {
   const now = new Date().toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
@@ -135,6 +136,11 @@ function instructions(input: {
     ...(input.specialist
       ? [
           `ESPECIALISTA: nesta conversa você atua como ${input.specialist.name}. ${input.specialist.method}`,
+        ]
+      : []),
+    ...(input.screen
+      ? [
+          `TELA ABERTA: a pessoa está em ${input.screen}. "Isto", "este caso" e "aqui" se referem a essa tela; o código no endereço é o id do registro. Aja como agente operacional: busque o que falta com as ferramentas, faça o que for leitura e deixe pronto para confirmar o que cria ou muda. Responda em poucas linhas.`,
         ]
       : []),
     ...(input.project ? [`INSTRUÇÕES DO PROJETO, dadas pela pessoa: ${input.project}`] : []),
@@ -526,6 +532,7 @@ export async function sendMessage(
       permissions,
       webSearch: input.webSearch,
       specialist,
+      screen: input.screen ?? null,
     });
     try {
       for (let round = 0; round < rounds; round += 1) {

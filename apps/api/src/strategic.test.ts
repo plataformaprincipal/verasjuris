@@ -2,6 +2,8 @@ import { AsaasCommerce, AsaasPaymentProvider, DjenProvider, OpenAIStudio } from 
 import {
   courts,
   judicialMovements,
+  judicialProcesses,
+  notifications,
   partnerAccounts,
   platformStaff,
   practiceRecords,
@@ -32,6 +34,7 @@ import { fakeAsaas, type Json } from "./asaas.fixtures.js";
 import { syncCommercialCatalog } from "./modules/commerce/catalog-sync.js";
 import { fileFacts } from "./modules/strategic/forensics.js";
 import { flagLaw } from "./modules/strategic/tools.js";
+import { trackProcesses } from "./modules/matters/tracking.js";
 import { refreshTwins } from "./modules/strategic/central.js";
 import { call, registerVerified } from "./test-helpers.js";
 
@@ -493,6 +496,44 @@ describe("Strategic Intelligence", () => {
       404,
     );
     expect(other.error.message).toContain("processo");
+  });
+
+  it("acompanha sozinho: primeira leitura não é novidade, a segunda avisa", async () => {
+    const [row] = await database.db.select().from(judicialProcesses);
+    await database.db
+      .update(judicialProcesses)
+      .set({ sourceUpdatedAt: null })
+      .where(eq(judicialProcesses.id, row!.id));
+    let moves = [
+      { code: 1, name: "Distribuição", occurredAt: "2026-01-01T00:00:00Z", complements: [] },
+    ];
+    const provider = {
+      fetchByNumber: async () => [{ id: "r1", tribunal: "TJSP", degree: "G1", movements: moves }],
+    } as never;
+    const run = () => trackProcesses(database.db, async () => provider, Date.now() + 5_000);
+    expect(await run()).toBe("1 lidos, 0 com novidade");
+    expect(await run()).toBe("0 lidos, 0 com novidade");
+    await database.db
+      .update(judicialProcesses)
+      .set({ sourceUpdatedAt: new Date(Date.now() - 2 * 86_400_000) })
+      .where(eq(judicialProcesses.id, row!.id));
+    moves = [
+      ...moves,
+      { code: 2, name: "Conclusos", occurredAt: "2026-12-20T00:00:00Z", complements: [] },
+    ];
+    expect(await run()).toBe("1 lidos, 1 com novidade");
+    const notices = await database.db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, joao.id));
+    expect(notices.some((item) => item.message.includes("Conclusos"))).toBe(true);
+    const board = await as(joao, "GET", `/organizations/${joao.org}/tracking`);
+    expect(board.items.find((item: Json) => item.kind === "processo")).toMatchObject({
+      by: "automatico",
+      open: true,
+    });
+    expect(board.items.some((item: Json) => item.kind === "gemeo")).toBe(true);
+    await as(maria, "GET", `/organizations/${joao.org}/tracking`, undefined, 404);
   });
 
   it("Admin pausa ferramenta, vê custo e margem; quem não é da equipe não entra", async () => {

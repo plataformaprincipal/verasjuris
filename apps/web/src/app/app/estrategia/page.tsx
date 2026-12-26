@@ -133,7 +133,8 @@ function Desk({ orgId }: { orgId: string }) {
       )}
       <Alert tone="info" title="Apoio à decisão">
         Os resultados partem dos seus documentos e de fontes públicas. O advogado confere antes de
-        usar. Não há promessa de resultado.
+        usar. Não há promessa de resultado.{" "}
+        <a href="/politicas/inteligencia-estrategica">Como tratamos os dados</a>
       </Alert>
     </>
   );

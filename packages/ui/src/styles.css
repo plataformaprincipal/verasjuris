@@ -7985,3 +7985,21 @@ html[data-theme="dark"] .vj-sidebar :is(.vj-nav a, .vj-nav summary, .vj-brand-te
     transform: none;
   }
 }
+
+/* Agente operacional no painel lateral. */
+.vj-agent-talk {
+  display: grid;
+  gap: var(--vj-space-3);
+  max-block-size: 24rem;
+  overflow-y: auto;
+}
+.vj-agent-line[data-by="user"] {
+  justify-self: end;
+  max-inline-size: 90%;
+  padding: var(--vj-space-2) var(--vj-space-3);
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-blue-light);
+}
+.vj-agent-line p {
+  margin: 0;
+}

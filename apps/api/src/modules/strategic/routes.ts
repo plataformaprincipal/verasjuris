@@ -14,6 +14,7 @@ import { asUser } from "../assistant/routes.js";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
 import { removeRecord } from "../practice/records.js";
+import { trackingBoard } from "../matters/tracking.js";
 import * as central from "./central.js";
 import * as tools from "./tools.js";
 
@@ -80,6 +81,10 @@ export async function registerStrategicRoutes(
     const { row } = await tools.loadTool(ctx, caller, id(request));
     return removeRecord(ctx, caller, row.kind as "tool" | "sim" | "twin", row.id, meta(request));
   });
+
+  app.get("/organizations/:organizationId/tracking", async (request) =>
+    trackingBoard(deps.db, await who(request)),
+  );
 
   app.get(`${base}/opportunities`, async (request) =>
     central.listOpportunities(ctx, await who(request)),

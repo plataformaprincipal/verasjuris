@@ -989,6 +989,13 @@ const rows: Array<[FilingGroupKey, Row[]]> = [
       ],
       [199, "Cobrança amigável", 149, "g", "Contrato ou prova da dívida;Dados do devedor"],
       [200, "Pedido em órgão fora da lista", null, "g", "Órgão e pedido;Documentos que você tem"],
+      [
+        206,
+        "Acompanhar caso de outro profissional por 90 dias",
+        99,
+        "",
+        "Número do processo ou protocolo;Nome do órgão ou cartório;Contrato ou procuração, se tiver",
+      ],
     ],
   ],
   [
@@ -1014,6 +1021,9 @@ const rows: Array<[FilingGroupKey, Row[]]> = [
     ],
   ],
 ];
+
+/** Caso feito fora daqui: a equipe acompanha e avisa, sem assumir a defesa. */
+export const EXTERNAL_CASE_KEY = "s206";
 
 const BASE: Record<string, [ShareBase, number]> = {
   g: ["gain", 1_000],

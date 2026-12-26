@@ -34,7 +34,11 @@ export type PortalMatterSummary = {
   openedAt?: string | null;
   closedAt?: string | null;
   updatedAt?: string | null;
+  /** Última novidade e próximo compromisso. */
+  latest?: PortalStep;
+  next?: PortalStep;
 };
+export type PortalStep = { title: string; at: string | null } | null;
 
 export type PortalDocument = {
   id: string;
@@ -233,8 +237,15 @@ export async function fetchPortalCase(orgId: string, matterId: string) {
 
 export async function fetchPortalCaseProcesses(orgId: string, matterId: string) {
   return request<{
-    judicial: Array<Record<string, unknown>>;
-    administrative: Array<Record<string, unknown>>;
+    judicial: Array<{ id: string; cnjNumber: string; status: string }>;
+    movements: Array<{ id: string; processId: string; title: string; at: string | null }>;
+    administrative: Array<{
+      id: string;
+      number: string | null;
+      protocolNumber: string | null;
+      subject: string | null;
+      status: string;
+    }>;
   }>(orgPortalPath(orgId, `/cases/${matterId}/processes`));
 }
 

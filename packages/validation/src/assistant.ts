@@ -26,6 +26,11 @@ export const sendAssistantMessageSchema = z.object({
     .regex(/^AI_[A-Z_]{2,40}$/)
     .optional(),
   documentIds: z.array(uuid).max(5, "Envie até 5 arquivos por mensagem.").default([]),
+  /** Tela em que a pessoa está, para o agente agir sobre ela. */
+  screen: z
+    .string()
+    .regex(/^\/[a-zA-Z0-9/_-]{0,200}$/)
+    .optional(),
   advanced: z.boolean().default(false),
   webSearch: z.boolean().default(false),
   locale: z.enum(["pt-BR", "en-US", "es-ES"]).default("pt-BR"),

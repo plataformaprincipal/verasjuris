@@ -173,10 +173,10 @@ describe("extrajudicial, percentual, leilões", () => {
   const pay = async (link: Json, who = maria) =>
     buy(who, "SERVICO_EXTRAJUDICIAL", { proposalId: link.proposalId });
 
-  it("catálogo: 205 serviços, sem repetição, e advogado sempre com 0%", () => {
-    expect(FILING_CATALOG).toHaveLength(205);
-    expect(FILING_CATALOG.map((item) => item.number)).toEqual(
-      Array.from({ length: 205 }, (_, index) => index + 1),
+  it("catálogo: 206 serviços, sem repetição, e advogado sempre com 0%", () => {
+    expect(FILING_CATALOG).toHaveLength(206);
+    expect(FILING_CATALOG.map((item) => item.number).toSorted((a, b) => a - b)).toEqual(
+      Array.from({ length: 206 }, (_, index) => index + 1),
     );
     expect(new Set(FILING_CATALOG.map((item) => item.name)).size).toBe(205);
     for (const group of FILING_GROUPS) {
@@ -372,7 +372,7 @@ describe("extrajudicial, percentual, leilões", () => {
       terms: { shareBps: 1_000 },
     });
     const catalog = await as(maria, "GET", "/filings/catalog");
-    expect(catalog.items.at(-1)).toMatchObject({ number: 206, name: "Correção de numeração" });
+    expect(catalog.items.at(-1)).toMatchObject({ number: 207, name: "Correção de numeração" });
     expect((await as(maria, "POST", path(`/${asked.id}/cancel`), {})).status).toBe("cancelled");
   });
 

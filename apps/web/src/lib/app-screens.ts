@@ -29,6 +29,7 @@ export const APP_SCREENS = [
   ["/app/extrajudicial", "Extrajudicial"],
   ["/app/gestao", "GestaoJuris"],
   ["/app/gestao/fluxogramas", "Fluxogramas"],
+  ["/app/acompanhar", "Acompanhamento"],
   ["/app/estrategia", "Strategic Intelligence"],
   ["/app/estrategia/central", "Central de números"],
   ["/app/estrategia/oportunidades", "Oportunidades econômicas"],

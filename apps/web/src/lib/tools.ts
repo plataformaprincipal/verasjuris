@@ -85,6 +85,18 @@ export const TOOLS: Tool[] = [
     href: "/app/gestao",
   },
   {
+    slug: "acompanhamento",
+    group: "gestao_juridica",
+    name: "Acompanhamento",
+    text: "Processos, pedidos e serviços em uma lista só.",
+    points: [
+      "Processo público atualizado todo dia pelo CNJ",
+      "Aviso para você e para o cliente",
+      "Caso feito com outro profissional também entra",
+    ],
+    href: "/app/acompanhar",
+  },
+  {
     slug: "strategic-intelligence",
     group: "inteligencia_artificial",
     name: "Strategic Intelligence",

@@ -133,6 +133,36 @@ O profissional deve avisar sobre suspensão, licença ou cancelamento da inscri�
 ## Informação falsa
 Quem informa dados falsos tem o perfil suspenso, e o caso pode ser comunicado à OAB e às autoridades.`,
   },
+  "inteligencia-estrategica": {
+    title: "Inteligência estratégica e notícias",
+    href: "/politicas/inteligencia-estrategica",
+    body: `## De onde vêm os dados
+As análises usam os documentos que você envia, decisões públicas e cadastros públicos. Cada relatório mostra a fonte, o período, a amostra e a margem dos números. Quando não há material suficiente, dizemos isso e não cobramos.
+
+## O que as análises não são
+Não são previsão de resultado, parecer nem perícia oficial. O advogado confere tudo antes de usar. Os números mostram o que já foi decidido, e não o que causou a decisão.
+
+## Pesquisa de patrimônio
+- Só advogado com a OAB conferida pode pesquisar, com o número do processo e a finalidade declarada.
+- Cada pesquisa, abertura e exportação fica registrada, e há limite por dia.
+- Indício nunca é apresentado como fraude comprovada.
+- SISBAJUD, RENAJUD, INFOJUD, SNIPER e outros sistemas restritos dependem de ordem judicial. A plataforma escreve o requerimento e lê o resultado que você importar.
+
+## Jurimetria de pessoas
+Tratamos só da atuação pública e profissional. Não avaliamos vida pessoal, crença, opinião ou caráter.
+
+## Simulações
+O treino de audiência não orienta ninguém a mudar fatos. Depoimento falso é crime.
+
+## Seus documentos
+Documento de cliente não vira estatística, não alimenta a base comum e não treina modelo compartilhado. Só quem criou a análise abre o conteúdo. Apagar a análise apaga o relatório.
+
+## Preço
+O valor é fixo e aparece antes. Nada é cobrado sobre êxito, valor recuperado ou honorários.
+
+## Notícias
+Os resumos são escritos com IA a partir da matéria indicada, com o link para a fonte. As capas são nossas. O veículo que quiser sair da lista pode pedir pelo atendimento.`,
+  },
   pagamentos: { title: "Política de pagamentos", href: "/politicas/pagamentos" },
   reembolso: { title: "Cancelamento e reembolso", href: "/politicas/reembolso" },
   cookies: { title: "Política de cookies", href: "/politicas/cookies" },
