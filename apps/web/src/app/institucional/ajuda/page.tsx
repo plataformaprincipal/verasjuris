@@ -22,7 +22,7 @@ const FAQ = [
   },
   {
     q: "Como contrato um profissional?",
-    a: "No Marketplace, escolha uma oferta ou peça orçamentos. Você paga à plataforma, e o valor só é repassado depois da entrega.",
+    a: "No Marketplace, conte o que precisa. Nós encaminhamos a um profissional conferido, e você aprova a proposta. O pagamento é feito à plataforma, e o valor só é repassado depois da entrega.",
   },
   {
     q: "A inteligência artificial substitui o advogado?",

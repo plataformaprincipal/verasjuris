@@ -314,7 +314,7 @@ export const SOLUTIONS = [
   {
     slug: "clientes",
     title: "Para quem precisa de um advogado",
-    text: "Encontre um profissional ou faça o pedido com ajuda.",
+    text: "Conte o que precisa ou faça o pedido com ajuda.",
     tools: ["marketplace-juridico", "protocolo-inss", "assistente-ia", "portal-cliente"],
   },
 ] as const;
