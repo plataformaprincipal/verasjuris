@@ -61,6 +61,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
     {
       label: "Trabalho",
       entries: [
+        ["/app/gestao", "GestaoJuris", "painel", has],
         ["/app/casos", "Casos", "casos", can("matter.read")],
         ["/app/prazos", "Prazos", "prazos", can("deadline.read")],
         ["/app/intimacoes", "Intimações", "intimacoes", can("judicial_process.read")],
@@ -70,6 +71,8 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
         ["/app/estudos", "Estudos", "estudos", true],
         ["/app/entendimentos", "Entendimentos", "pesquisa", has],
         ["/app/diligencias", "Diligências", "tarefas", can("diligence.read")],
+        ["/app/jurimetria", "Jurimetria do juiz", "pesquisa", has],
+        ["/app/fixador", "Fixador de casos", "atendimentos", has],
         ["/app/pesquisa", "Pesquisa jurídica", "pesquisa", can("legal_research.read")],
       ],
     },

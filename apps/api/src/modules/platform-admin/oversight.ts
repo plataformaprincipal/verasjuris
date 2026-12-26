@@ -130,7 +130,10 @@ const REPLACED_POLICIES: Partial<Record<PolicySlug, string>> = {
   marketplace: "1a9b7e039bcd504d4c76a65b6b3caefc",
 };
 /** Rascunho que a própria plataforma deixou e que ninguém mudou. */
-const OLD_DRAFTS = new Set(["ebe2298a4a2863106d338b8704f5767a"]);
+const OLD_DRAFTS = new Set([
+  "ebe2298a4a2863106d338b8704f5767a",
+  "c86f4a9d5d7a7b4c6c3024e5121870cd",
+]);
 const md5 = (text: string) => createHash("md5").update(text).digest("hex");
 
 /** Deixa o texto novo como rascunho. Quem publica é o Admin, depois de confirmar a revisão. */

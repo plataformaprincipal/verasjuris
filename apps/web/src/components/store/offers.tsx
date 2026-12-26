@@ -6,6 +6,7 @@ import { money } from "../../lib/integration-hub";
 import { limitText, type StoreProduct } from "../../lib/store";
 
 const GROUPS = [
+  ["escritorio", "Para o escritório", ["practice"]],
   ["kits", "Kits para o seu caso", ["case_kit"]],
   ["estudos", "Estudos e entendimentos", ["study"]],
   ["servicos", "Serviços feitos com você", ["service"]],

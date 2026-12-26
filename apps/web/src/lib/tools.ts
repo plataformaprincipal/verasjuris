@@ -73,6 +73,42 @@ export const TOOLS: Tool[] = [
     open: "/juris-one",
   },
   {
+    slug: "gestaojuris",
+    group: "gestao_juridica",
+    name: "GestaoJuris",
+    text: "O escritório inteiro em uma mensalidade.",
+    points: [
+      "Agenda, prazos, processos, clientes e financeiro",
+      "Radar de jurisprudência e fluxogramas",
+      "Mais de 350 peças, com roteiro que você muda",
+    ],
+    href: "/app/gestao",
+  },
+  {
+    slug: "jurimetria-do-juiz",
+    group: "inteligencia_artificial",
+    name: "Jurimetria do juiz",
+    text: "Como um juiz tem decidido o seu assunto.",
+    points: [
+      "Só decisões públicas, com número e data",
+      "PDF com sugestão de petição para o caso",
+      "Sem material suficiente, não há cobrança",
+    ],
+    href: "/app/jurimetria",
+  },
+  {
+    slug: "fixador-de-casos",
+    group: "inteligencia_artificial",
+    name: "Fixador de casos",
+    text: "Sugere perguntas durante a conversa e fecha com a estratégia.",
+    points: [
+      "Atendimento, audiência, negociação, despacho e reunião",
+      "Sugestões por texto, sem interromper",
+      "O áudio vira texto e é descartado",
+    ],
+    href: "/app/fixador",
+  },
+  {
     slug: "agente",
     group: "inteligencia_artificial",
     name: "VerasJuris Agent",
