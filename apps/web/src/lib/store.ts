@@ -158,17 +158,23 @@ export function limitText({ key, value }: StoreLimit): string | null {
     case "gestao.juris":
       return "Radar de jurisprudência e fluxogramas";
     case "module.AI_PECAS":
-      return "Mais de 350 peças, com roteiro que você muda";
+      return "Mais de 570 peças, com roteiro que você muda";
     case "listen.minutes":
       return `${n} minutos por mês`;
     case "listen.once":
       return "Um encontro de até 3 horas";
+    case "strategic.monthly":
+      return `${n} análises por mês em qualquer ferramenta`;
+    case "strategic.twin":
+      return `${n} processos acompanhados`;
+    case "judge.petition":
+      return "Uma petição em PDF e Word";
     case "judge.report":
       return "Um relatório em PDF e Word";
     case "module.AI_ESTUDOS":
       return "Tutor com simulados";
     default:
-      return null;
+      return key.startsWith("strategic.") ? "Uma análise em PDF, Word, Excel e CSV" : null;
   }
 }
 

@@ -7864,3 +7864,41 @@ html[data-theme="dark"] .vj-sidebar :is(.vj-nav a, .vj-nav summary, .vj-brand-te
   max-inline-size: 22rem;
   margin-block: var(--vj-space-3);
 }
+
+/* Strategic Intelligence: formulário em duas colunas e conversa da simulação. */
+.vj-strategic-fields {
+  display: grid;
+  gap: var(--vj-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+.vj-field-wide {
+  grid-column: 1 / -1;
+}
+.vj-tile-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vj-space-1);
+  margin-block-start: auto;
+  padding-block-start: var(--vj-space-2);
+}
+.vj-sim {
+  display: grid;
+  gap: var(--vj-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vj-sim > li {
+  max-inline-size: 46rem;
+  padding: var(--vj-space-3) var(--vj-space-4);
+  border: 1px solid var(--vj-border);
+  border-radius: var(--vj-radius-lg);
+}
+.vj-sim > li[data-by="pessoa"] {
+  justify-self: end;
+  background: var(--vj-blue-light);
+}
+.vj-sim p {
+  margin: var(--vj-space-1) 0 0;
+}

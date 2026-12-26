@@ -19,6 +19,7 @@ const GROUPS = [
   ["ai_credit_pack", "Créditos"],
   ["addon", "Adicionais"],
   ["ai_module", "Módulos de IA"],
+  ["strategic", "Strategic Intelligence"],
   ["practice", "GestaoJuris, jurimetria e fixador"],
   ["case_kit", "Kits do Conte seu caso"],
   ["study", "Entendimentos e faculdades"],

@@ -93,6 +93,7 @@ export const HIDDEN_BY_PERSONA: Partial<Record<OnboardingPersona, string[]>> = {
     ...OFFICE,
     ...ERP,
     "/app/gestao",
+    "/app/estrategia",
     "/app/jurimetria",
     "/app/fixador",
     "/app/casos",

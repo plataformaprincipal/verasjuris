@@ -32,7 +32,7 @@ const PARTS = [
   [
     "As peças",
     [
-      ["/app/documentos-juridicos/minutas/nova", "Escrever peça", "Mais de 350 peças"],
+      ["/app/documentos-juridicos/minutas/nova", "Escrever peça", "Mais de 570 peças"],
       ["/app/documentos-juridicos/templates", "Modelos", "Os textos do escritório"],
       ["/app/entendimentos", "Radar de jurisprudência", "Decisões novas no seu assunto"],
       ["/app/pesquisa", "Pesquisa jurídica", "Leis, súmulas e precedentes"],
@@ -50,7 +50,8 @@ const PARTS = [
   [
     "À parte",
     [
-      ["/app/jurimetria", "Jurimetria do juiz", "Relatório por juiz e assunto"],
+      ["/app/estrategia", "Strategic Intelligence", "Direitos, provas, recursos e patrimônio"],
+      ["/app/jurimetria", "Jurimetria", "Como decide quem vai julgar o caso"],
       ["/app/fixador", "Fixador de casos", "Sugestões durante o encontro"],
     ],
   ],
