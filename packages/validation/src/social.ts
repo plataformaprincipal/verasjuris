@@ -28,8 +28,17 @@ export const SOCIAL_TREND_WINDOWS = ["24h", "7d", "30d"] as const;
 
 export const createSocialPostSchema = z.object({
   /** Pode ficar vazio quando há foto, vídeo ou documento. */
-  body: safeText(0, 5000),
-  mediaIds: z.array(uuid).max(5, "Envie até 5 arquivos.").default([]),
+  body: safeText(0, 60_000),
+  kind: z.enum(["post", "article", "poll"]).default("post"),
+  title: safeText(0, 160).optional(),
+  groupId: uuid.optional(),
+  poll: z
+    .object({
+      options: z.array(safeText(1, 80)).min(2, "Escreva ao menos duas opções.").max(6),
+      days: z.number().int().min(1).max(30).default(3),
+    })
+    .optional(),
+  mediaIds: z.array(uuid).max(10, "Envie até 10 arquivos.").default([]),
   mentionUserIds: z.array(uuid).max(10).default([]),
   visibility: z.enum(SOCIAL_VISIBILITIES).default("public"),
   legalCategory: z.string().trim().max(80).optional(),
@@ -43,7 +52,35 @@ export const createSocialPostSchema = z.object({
   status: z.enum(["published", "draft"]).default("published"),
 });
 
-export const updateSocialPostSchema = patch(createSocialPostSchema);
+export const updateSocialPostSchema = patch(
+  createSocialPostSchema.omit({ kind: true, groupId: true, poll: true }),
+);
+
+export const GROUP_TOPICS = {
+  geral: "Geral",
+  civil: "Direito Civil",
+  trabalhista: "Direito do Trabalho",
+  previdenciario: "Previdenciário",
+  penal: "Direito Penal",
+  tributario: "Tributário",
+  empresarial: "Empresarial",
+  publico: "Direito Público",
+  digital: "Direito Digital",
+  estudos: "Estudos e OAB",
+  academico: "Vida acadêmica",
+  carreira: "Carreira",
+} as const;
+export const socialGroupSchema = z.object({
+  name: z.string().trim().min(3, "Dê um nome ao grupo.").max(80),
+  description: safeText(0, 500).default(""),
+  rules: safeText(0, 2_000).default(""),
+  topic: z.enum(Object.keys(GROUP_TOPICS) as [keyof typeof GROUP_TOPICS]).default("geral"),
+  privacy: z.enum(["public", "private"]).default("public"),
+});
+export const groupMemberActionSchema = z.object({
+  action: z.enum(["accept", "remove", "ban", "unban", "promote", "demote"]),
+});
+export const pollVoteSchema = z.object({ optionId: z.string().min(1).max(20) });
 
 export const socialFeedQuerySchema = z.object({
   mode: z.enum(SOCIAL_FEED_MODES).default("recent"),
@@ -58,6 +95,8 @@ export const socialFeedQuerySchema = z.object({
     .transform((value) => value.replace(/^#/, "").toLowerCase())
     .optional(),
   authorUserId: uuid.optional(),
+  groupId: uuid.optional(),
+  kind: z.enum(["article", "poll"]).optional(),
 });
 
 export const createStorySchema = z

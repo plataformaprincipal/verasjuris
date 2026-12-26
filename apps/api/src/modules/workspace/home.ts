@@ -96,7 +96,7 @@ const READERS: Partial<
         title: row.title,
         detail: row.status === "confirmed" ? "Confirmado" : "A conferir",
         at: iso(row.confirmedDueAt ?? row.calculatedDueAt),
-        href: "/app/prazos",
+        href: `/app/prazos/${row.id}`,
       })),
     };
   },

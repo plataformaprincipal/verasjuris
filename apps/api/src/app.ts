@@ -129,7 +129,7 @@ import {
   type HolidayCalendarProvider,
   type NotificationProvider,
 } from "@verasjuris/notifications";
-import { MemoryRateLimiter } from "@verasjuris/security";
+import { createSecretReferenceCodec, MemoryRateLimiter } from "@verasjuris/security";
 import {
   createMalwareScanner,
   createStorageProvider,
@@ -248,6 +248,8 @@ import { proveAiOnce } from "./modules/ai/proof.js";
 import { dailyBackup } from "./modules/backup/service.js";
 import { syncConnections } from "./modules/backoffice/connections.js";
 import { flushOutbox } from "./modules/backoffice/outbox.js";
+import { closeStaleCalls } from "./modules/inbox/calls.js";
+import { configurePush, pushPending } from "./modules/inbox/push.js";
 import { runDueRules } from "./modules/backoffice/rules.js";
 import { registerWorkspaceRoutes } from "./modules/workspace/routes.js";
 import { registerBackofficeRoutes } from "./modules/backoffice/routes.js";
@@ -321,6 +323,8 @@ export type BuildAppOptions = {
   paymentProvider?: PaymentProvider;
   asaas?: AsaasCommerce | null;
   studio?: OpenAIStudio | null;
+  /** Só nos testes: no lugar do serviço de avisos do navegador. */
+  pushSender?: Parameters<typeof configurePush>[1]["send"];
   /** Padrão: FiscalDocumentProvider NOT_CONFIGURED (nunca inventa NF). */
   fiscalDocumentProvider?: FiscalDocumentProvider;
   /** Padrão: BillingProvider NOT_CONFIGURED. */
@@ -591,6 +595,14 @@ export async function buildApp(options: BuildAppOptions) {
     customerOrigin: (origin) => isCustomerOrigin(options.db, origin),
   });
   registerHealthRoutes(app, options.db);
+  configurePush(options.db, {
+    secrets: createSecretReferenceCodec({
+      kms: deps.keyManagementProvider ?? new NotConfiguredKeyManagementProvider(),
+      appEncryptionKey: deps.appEncryptionKey,
+    }),
+    subject: "https://verasjuris.com",
+    ...(options.pushSender ? { send: options.pushSender } : {}),
+  });
   const djen = options.djenProvider ?? new DjenProvider();
   const hubOptions: HubOptions = {
     nativeProbes: {
@@ -627,6 +639,8 @@ export async function buildApp(options: BuildAppOptions) {
           return refreshCommercialCatalog(options.db);
         },
         urgent: () => escalateUrgent(deps),
+        push: () => pushPending(options.db),
+        calls: () => closeStaleCalls(options.db),
         webhooks: () => deliverWebhooks(hubContext, { deadlineAt }),
         environments: () => checkEnvironments(hubContext),
         domains: () => advancePendingDomains(hubContext),

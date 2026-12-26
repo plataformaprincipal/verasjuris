@@ -29,6 +29,8 @@ import { and, asc, count, desc, eq, gt, inArray, isNull, ne, or, sql } from "dri
 import type { RequestMeta } from "../auth/service.js";
 import { dispatchTransactionalEmail } from "../email/dispatch.js";
 import { EntitlementService } from "../finance/entitlement-service.js";
+import { push } from "./push.js";
+import { noticeHref } from "./notices.js";
 import { attachMedia } from "../media/service.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
 
@@ -55,9 +57,19 @@ export async function notifyUser(
     orderBy: asc(organizationMembers.createdAt),
   });
   if (!member) return;
-  await db
-    .insert(notifications)
-    .values({ organizationId: member.organizationId, userId, type: "message", ...notice });
+  await db.insert(notifications).values({
+    organizationId: member.organizationId,
+    userId,
+    type: "message",
+    ...notice,
+    pushedAt: new Date(),
+  });
+  await push(db, userId, {
+    title: notice.title,
+    body: notice.message.slice(0, 180),
+    href: noticeHref(notice.resourceType, notice.resourceId) ?? "/app/avisos",
+    tag: `${notice.resourceType}:${notice.resourceId ?? ""}`,
+  });
 }
 
 const names = async (db: AppDatabase, ids: string[]) => {
@@ -70,7 +82,11 @@ const names = async (db: AppDatabase, ids: string[]) => {
   return new Map(rows.map((row) => [row.id, row.name]));
 };
 
-async function ownThread(db: AppDatabase, account: SessionAccount, id: string): Promise<Thread> {
+export async function ownThread(
+  db: AppDatabase,
+  account: SessionAccount,
+  id: string,
+): Promise<Thread> {
   const [row] = await db
     .select({ thread: chatThreads })
     .from(chatThreads)
@@ -128,7 +144,9 @@ export async function listThreads(db: AppDatabase, account: SessionAccount, kind
       with:
         thread.kind === "support"
           ? "Atendimento VerasJuris"
-          : ((other && people.get(other.userId)) ?? "Conta encerrada"),
+          : thread.kind === "group"
+            ? thread.subject
+            : ((other && people.get(other.userId)) ?? "Conta encerrada"),
       withUserId: thread.kind === "direct" ? (other?.userId ?? null) : null,
       preview: message
         ? message.deletedAt
@@ -143,7 +161,7 @@ export async function listThreads(db: AppDatabase, account: SessionAccount, kind
 
 const threadView = (row: Thread) => ({
   id: row.id,
-  kind: row.kind as "order" | "support" | "direct",
+  kind: row.kind as "order" | "support" | "direct" | "group",
   audience: row.audience,
   subject: row.subject,
   status: row.status,
@@ -239,7 +257,11 @@ async function addMessage(
       resourceType: "chat_thread",
       resourceId: thread.id,
     });
-    if (thread.kind !== "direct" && deps.email && deps.email.status !== "not_configured") {
+    if (
+      ["order", "support"].includes(thread.kind) &&
+      deps.email &&
+      deps.email.status !== "not_configured"
+    ) {
       const user = await db.query.users.findFirst({ where: eq(users.id, target.userId) });
       if (!user) continue;
       await dispatchTransactionalEmail(db, deps.email, {
@@ -260,6 +282,121 @@ async function addMessage(
   }
 }
 
+/** Bloqueou depois de começar a conversar: nem mensagem, nem chamada. */
+export async function assertThreadOpen(db: AppDatabase, account: SessionAccount, thread: Thread) {
+  if (thread.kind !== "direct") return;
+  const other = thread.pairKey!.split(":").find((user) => user !== account.user.id)!;
+  await assertCanTalk(db, account.user.id, other, true);
+}
+
+const MAX_GROUP = 50;
+
+/** Conversa coletiva. Só entra quem aceitaria uma mensagem direta de quem convida. */
+export async function createGroupThread(
+  db: AppDatabase,
+  account: SessionAccount,
+  input: { subject: string; userIds: string[] },
+) {
+  const me = account.user.id;
+  const ids = [...new Set(input.userIds)].filter((id) => id !== me);
+  for (const id of ids) await assertCanTalk(db, me, id, false);
+  const thread = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(chatThreads)
+      .values({ kind: "group", subject: input.subject, createdByUserId: me })
+      .returning();
+    await tx
+      .insert(chatParticipants)
+      .values([me, ...ids].map((userId) => ({ threadId: row!.id, userId })));
+    return row!;
+  });
+  for (const id of ids) {
+    await notifyUser(db, id, {
+      title: "Você entrou em uma conversa",
+      message: input.subject,
+      resourceType: "chat_thread",
+      resourceId: thread.id,
+    });
+  }
+  return readThread(db, account, thread.id);
+}
+
+async function groupThread(db: AppDatabase, account: SessionAccount, id: string) {
+  const thread = await ownThread(db, account, id);
+  if (thread.kind !== "group") throw new AppError("NOT_FOUND", "Conversa não encontrada.");
+  return thread;
+}
+
+export async function groupPeople(db: AppDatabase, account: SessionAccount, id: string) {
+  const thread = await groupThread(db, account, id);
+  const rows = await db.query.chatParticipants.findMany({
+    where: eq(chatParticipants.threadId, id),
+    orderBy: asc(chatParticipants.createdAt),
+  });
+  const people = await names(
+    db,
+    rows.map((row) => row.userId),
+  );
+  return {
+    owner: thread.createdByUserId,
+    mine: thread.createdByUserId === account.user.id,
+    items: rows.map((row) => ({ userId: row.userId, name: people.get(row.userId) ?? "Pessoa" })),
+  };
+}
+
+export async function addToGroup(
+  db: AppDatabase,
+  account: SessionAccount,
+  id: string,
+  userId: string,
+) {
+  const thread = await groupThread(db, account, id);
+  if (thread.createdByUserId !== account.user.id) {
+    throw new AppError("AUTHORIZATION_ERROR", "Só quem criou a conversa convida.");
+  }
+  const { items } = await groupPeople(db, account, id);
+  if (items.length >= MAX_GROUP) {
+    throw new AppError("VALIDATION_ERROR", `A conversa tem até ${MAX_GROUP} pessoas.`);
+  }
+  await assertCanTalk(db, account.user.id, userId, false);
+  await db.insert(chatParticipants).values({ threadId: id, userId }).onConflictDoNothing();
+  await notifyUser(db, userId, {
+    title: "Você entrou em uma conversa",
+    message: thread.subject,
+    resourceType: "chat_thread",
+    resourceId: id,
+  });
+  return groupPeople(db, account, id);
+}
+
+/** A pessoa sai, ou quem criou tira alguém. */
+export async function removeFromGroup(
+  db: AppDatabase,
+  account: SessionAccount,
+  id: string,
+  userId: string,
+) {
+  const thread = await groupThread(db, account, id);
+  const me = account.user.id;
+  if (userId !== me && thread.createdByUserId !== me) {
+    throw new AppError("AUTHORIZATION_ERROR", "Só quem criou a conversa tira alguém.");
+  }
+  await db
+    .delete(chatParticipants)
+    .where(and(eq(chatParticipants.threadId, id), eq(chatParticipants.userId, userId)));
+  if (thread.createdByUserId === userId) {
+    const next = await db.query.chatParticipants.findFirst({
+      where: eq(chatParticipants.threadId, id),
+      orderBy: asc(chatParticipants.createdAt),
+    });
+    await db
+      .update(chatThreads)
+      .set({ createdByUserId: next?.userId ?? null })
+      .where(eq(chatThreads.id, id));
+  }
+  return { left: userId === me };
+}
+
 export async function sendMessage(
   deps: InboxDeps,
   account: SessionAccount,
@@ -267,10 +404,7 @@ export async function sendMessage(
   input: SendChatMessageInput,
 ) {
   const thread = await ownThread(deps.db, account, id);
-  if (thread.kind === "direct") {
-    const other = thread.pairKey!.split(":").find((user) => user !== account.user.id)!;
-    await assertCanTalk(deps.db, account.user.id, other, true);
-  }
+  await assertThreadOpen(deps.db, account, thread);
   await addMessage(deps, thread, account.user.id, input, false);
   return readThread(deps.db, account, id);
 }

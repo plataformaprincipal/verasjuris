@@ -250,7 +250,7 @@ export const TOOLS: Tool[] = [
     name: "Fluxos automáticos",
     text: "Regras que criam tarefas e avisos.",
     points: ["Você define o gatilho", "Histórico de cada execução"],
-    href: "/app/control/automacoes",
+    href: "/app/espacos",
   },
 ];
 

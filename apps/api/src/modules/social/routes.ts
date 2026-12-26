@@ -1,9 +1,22 @@
+import { z } from "zod";
+import {
+  joinGroup,
+  leaveGroup,
+  listGroups,
+  moderateMember,
+  readGroup,
+  removeGroup,
+  saveGroup,
+} from "./groups.js";
 import {
   createSocialCommentSchema,
   createSocialPostSchema,
   createSocialReportSchema,
   createStorySchema,
+  groupMemberActionSchema,
   moderateReportSchema,
+  pollVoteSchema,
+  socialGroupSchema,
   parseInput,
   patchSocialProfileSchema,
   socialFeedQuerySchema,
@@ -60,6 +73,7 @@ import {
   unfollowUser,
   updateComment,
   updatePost,
+  votePoll,
   type SocialModuleDeps,
 } from "./service.js";
 
@@ -124,6 +138,74 @@ export async function registerSocialRoutes(app: FastifyInstance, deps: ApiDeps) 
       .status(201)
       .send(await reportContent(deps.db, account, { userId: param(request, "userId") }, body));
   });
+  app.post("/social/posts/:postId/votes", async (request) =>
+    votePoll(
+      deps.db,
+      await requireAccount(deps, request),
+      param(request, "postId"),
+      parseInput(pollVoteSchema, request.body).optionId,
+    ),
+  );
+  app.get("/social/groups", async (request) => {
+    const query = parseInput(
+      z.object({ q: z.string().trim().max(80).optional(), mine: z.enum(["1"]).optional() }),
+      request.query,
+    );
+    return listGroups(deps.db, await requireAccount(deps, request), {
+      ...(query.q ? { q: query.q } : {}),
+      mine: query.mine === "1",
+    });
+  });
+  app.post("/social/groups", async (request, reply) =>
+    reply
+      .status(201)
+      .send(
+        await saveGroup(
+          deps.db,
+          await requireAccount(deps, request),
+          null,
+          parseInput(socialGroupSchema, request.body),
+          meta(request),
+        ),
+      ),
+  );
+  app.get("/social/groups/:id", async (request) =>
+    readGroup(deps.db, await requireAccount(deps, request), param(request, "id")),
+  );
+  app.put("/social/groups/:id", async (request) =>
+    saveGroup(
+      deps.db,
+      await requireAccount(deps, request),
+      param(request, "id"),
+      parseInput(socialGroupSchema, request.body),
+      meta(request),
+    ),
+  );
+  app.post("/social/groups/:id/join", async (request) =>
+    joinGroup(deps.db, await requireAccount(deps, request), param(request, "id")),
+  );
+  app.post("/social/groups/:id/leave", async (request) =>
+    leaveGroup(deps.db, await requireAccount(deps, request), param(request, "id")),
+  );
+  app.post("/social/groups/:id/members/:userId", async (request) =>
+    moderateMember(
+      deps.db,
+      await requireAccount(deps, request),
+      param(request, "id"),
+      param(request, "userId"),
+      parseInput(groupMemberActionSchema, request.body).action,
+      meta(request),
+    ),
+  );
+  app.post("/platform/social/groups/:id/remove", async (request) =>
+    removeGroup(
+      deps.db,
+      await requireAccount(deps, request),
+      param(request, "id"),
+      parseInput(z.object({ reason: z.string().trim().min(5).max(500) }), request.body).reason,
+      meta(request),
+    ),
+  );
   app.get("/platform/social", async (request) =>
     moderationQueue(deps.db, await requireAccount(deps, request)),
   );

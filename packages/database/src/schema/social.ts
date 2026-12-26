@@ -76,6 +76,18 @@ export const socialProfiles = pgTable(
   (table) => [index("social_profiles_visibility_idx").on(table.profileVisibility)],
 );
 
+export const socialGroups = pgTable("social_groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  rules: text("rules").notNull().default(""),
+  topic: text("topic").notNull().default("geral"),
+  privacy: text("privacy").$type<"public" | "private">().notNull().default("public"),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  removedAt: timestamp("removed_at", { withTimezone: true, mode: "date" }),
+  ...timestamps,
+});
+
 export const socialPosts = pgTable(
   "social_posts",
   {
@@ -86,6 +98,14 @@ export const socialPosts = pgTable(
     organizationId: uuid("organization_id").references(() => organizations.id, {
       onDelete: "set null",
     }),
+    kind: text("kind").$type<"post" | "article" | "poll">().notNull().default("post"),
+    title: text("title"),
+    /** Publicação de grupo. Em grupo fechado a visibilidade fica "private": só membros leem. */
+    groupId: uuid("group_id").references(() => socialGroups.id, { onDelete: "cascade" }),
+    poll: jsonb("poll").$type<{
+      options: Array<{ id: string; text: string }>;
+      endsAt: string;
+    }>(),
     body: text("body").notNull(),
     visibility: socialPostVisibilityEnum("visibility").notNull().default("public"),
     status: socialPostStatusEnum("status").notNull().default("published"),
@@ -109,6 +129,7 @@ export const socialPosts = pgTable(
     ...timestamps,
   },
   (table) => [
+    index("social_posts_group_idx").on(table.groupId, table.publishedAt),
     index("social_posts_author_idx").on(table.authorUserId),
     index("social_posts_status_visibility_idx").on(table.status, table.visibility),
     index("social_posts_published_idx").on(table.publishedAt),

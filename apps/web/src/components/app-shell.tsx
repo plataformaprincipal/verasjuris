@@ -23,6 +23,11 @@ import {
   LayoutDashboard,
   LogOut,
   Menu as MenuIcon,
+  PanelLeft,
+  FolderKanban,
+  Layers,
+  Timer,
+  Brain,
   KeyRound,
   Signature,
   Plug,
@@ -51,11 +56,15 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { logout } from "../lib/logout";
 import type { Membership } from "../lib/types";
 import { LanguageSwitcher, useLocale } from "./locale-provider";
 import { TopBell } from "./notices";
+import { ThemeToggle } from "./theme-toggle";
+import { CommandPalette, openPalette } from "./workspace/command-palette";
+
+const NARROW = "vj_menu_estreito";
 
 export type NavIcon =
   | "painel"
@@ -107,7 +116,11 @@ export type NavIcon =
   | "avisos"
   | "rede"
   | "seguranca"
-  | "ferramentas";
+  | "ferramentas"
+  | "espacos"
+  | "estudos"
+  | "horas"
+  | "ambientes";
 type NavItem = { href: string; label: string; icon: NavIcon };
 export type NavGroup = { label: string; items: NavItem[] };
 
@@ -144,6 +157,10 @@ const icons = {
   rede: Compass,
   seguranca: Shield,
   ferramentas: Wrench,
+  espacos: FolderKanban,
+  estudos: Brain,
+  horas: Timer,
+  ambientes: Layers,
   ia: BrainCircuit,
   "configuracoes-ia": SlidersHorizontal,
   oportunidades: Landmark,
@@ -177,6 +194,7 @@ function NavLinks({ groups, pathname }: { groups: NavGroup[]; pathname: string }
       <a
         key={item.href}
         href={item.href}
+        title={item.label}
         aria-current={isCurrent(item.href, pathname) ? "page" : undefined}
       >
         <Icon size={20} aria-hidden="true" />
@@ -224,6 +242,14 @@ export function AppShell({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    try {
+      setNarrow(localStorage.getItem(NARROW) === "1");
+    } catch {
+      // Sem armazenamento, o menu abre inteiro.
+    }
+  }, []);
   const pathname = usePathname();
   const { t } = useLocale();
 
@@ -237,7 +263,17 @@ export function AppShell({
   }
 
   return (
-    <div className="vj-shell">
+    <div className={narrow ? "vj-shell is-narrow" : "vj-shell"}>
+      <CommandPalette
+        orgId={organization?.organizationId ?? null}
+        entries={groups.flatMap((group) =>
+          group.items.map((item) => ({
+            href: item.href,
+            label: item.label,
+            group: group.label || "Tela",
+          })),
+        )}
+      />
       <aside className="vj-sidebar vj-sidebar-desktop">
         <a href="/app" className="vj-brand-text vj-brand-text-inverse">
           {brand}
@@ -257,8 +293,30 @@ export function AppShell({
               <MenuIcon size={20} aria-hidden="true" />
               {t("nav.menu", "Menu")}
             </button>
+            <button
+              type="button"
+              className="vj-top-link vj-narrow-button"
+              aria-label={narrow ? "Abrir menu lateral" : "Recolher menu lateral"}
+              aria-expanded={!narrow}
+              onClick={() => {
+                setNarrow(!narrow);
+                try {
+                  localStorage.setItem(NARROW, narrow ? "0" : "1");
+                } catch {
+                  // A escolha vale até sair da tela.
+                }
+              }}
+            >
+              <PanelLeft size={20} aria-hidden="true" />
+            </button>
+            <button type="button" className="vj-search-button" onClick={openPalette}>
+              <Search size={18} aria-hidden="true" />
+              <span>Buscar</span>
+              <kbd>Ctrl K</kbd>
+            </button>
           </div>
           <div className="vj-header-actions">
+            <ThemeToggle />
             <TopBell />
             <span className="vj-wide-only">
               <LanguageSwitcher />
@@ -284,6 +342,9 @@ export function AppShell({
                   Administração
                 </a>
               ) : null}
+              <a href="/app/ambientes" role="menuitem">
+                Ambientes
+              </a>
               {/* Só aparece para quem participa de mais de um espaço. */}
               {organizations
                 .filter((item) => item.organizationId !== organization?.organizationId)

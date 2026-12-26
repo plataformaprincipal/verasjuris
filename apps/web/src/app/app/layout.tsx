@@ -5,6 +5,7 @@ import { BrandProvider } from "../../components/brand";
 import { BrandMark } from "../../components/brand-mark";
 import { LocalizedSessionUnavailable } from "../../components/i18n-states";
 import { hostBrand, organizationBrand } from "../../lib/brand";
+import { hiddenModules } from "../../lib/persona-modules";
 import { activeOrganizationId, getSession } from "../../lib/session";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
     );
   const can = (...keys: string[]) => keys.some((key) => permissions.has(key));
   const has = Boolean(organization);
+  const hidden = new Set(organization?.persona ? await hiddenModules(organization.persona) : []);
   type Entry = readonly [href: string, label: string, icon: NavIcon, show: boolean];
   const groups: Array<{ label: string; entries: Entry[] }> = [
     {
@@ -51,6 +53,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
         ["/app/avisos", "Avisos", "avisos", true],
         ["/app/marketplace", "Marketplace", "marketplace", true],
         ["/explorar", "Rede", "rede", true],
+        ["/app/espacos", "Espaços", "espacos", has],
         ["/ferramentas", "Todas as ferramentas", "ferramentas", true],
       ],
     },
@@ -62,6 +65,8 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
         ["/app/intimacoes", "Intimações", "intimacoes", can("judicial_process.read")],
         ["/app/agenda", "Agenda", "agenda", can("calendar.read")],
         ["/app/tarefas", "Tarefas", "tarefas", can("task.read")],
+        ["/app/horas", "Horas", "horas", has],
+        ["/app/estudos", "Estudos", "estudos", true],
         ["/app/diligencias", "Diligências", "tarefas", can("diligence.read")],
         ["/app/pesquisa", "Pesquisa jurídica", "pesquisa", can("legal_research.read")],
       ],
@@ -150,20 +155,6 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
             "finance.treasury.read",
           ),
         ],
-        [
-          "/app/control",
-          "Indicadores",
-          "control",
-          can(
-            "control.read",
-            "analytics.read",
-            "workflow.read",
-            "control.hr.read",
-            "control.finance.read",
-            "control.legal.read",
-            "control.compliance.read",
-          ),
-        ],
         ["/app/organizacao", "Organização", "organizacao", has],
         ["/app/participantes", "Equipe", "participantes", can("member.read")],
         ["/app/auditoria", "Auditoria", "auditoria", can("audit.read")],
@@ -174,6 +165,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       label: "Conta",
       entries: [
         ["/app/conta", "Minha conta", "conta", true],
+        ["/app/ambientes", "Ambientes", "ambientes", true],
         ["/app/assinatura", "Plano e créditos", "assinatura", can("finance.payment.read")],
         ["/app/servicos", "Serviços contratados", "tarefas", has],
         ["/app/api", "API", "integracoes", can("integration.read")],
@@ -203,7 +195,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
     .map((group) => ({
       label: group.label,
       items: group.entries
-        .filter(([, , , show]) => show)
+        .filter(([href, , , show]) => show && !hidden.has(href))
         .map(([href, label, icon]) => ({ href, label, icon })),
     }))
     .filter((group) => group.items.length);

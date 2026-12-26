@@ -13,10 +13,13 @@ const ROLES = (Object.keys(PLATFORM_ROLE_NAMES) as PlatformRoleKey[]).filter(
 
 export function AreaForm({
   area,
+  space = false,
   onSubmit,
   onCancel,
 }: {
   area: Area | null;
+  /** Espaço de uma organização: sem menu nem funções da equipe interna. */
+  space?: boolean;
   /** Devolve a mensagem de erro, ou nulo quando deu certo. */
   onSubmit: (body: Record<string, unknown>) => Promise<string | null>;
   onCancel: () => void;
@@ -33,8 +36,7 @@ export function AreaForm({
         void onSubmit({
           name: form.get("name"),
           description: form.get("description"),
-          section: form.get("section"),
-          roles: form.getAll("roles"),
+          ...(space ? {} : { section: form.get("section"), roles: form.getAll("roles") }),
           ...(form.get("icon") ? { icon: form.get("icon") } : {}),
         }).then((message) => {
           setBusy(false);
@@ -57,15 +59,17 @@ export function AreaForm({
         <Input id="a-desc" name="description" maxLength={200} defaultValue={area?.description} />
       </FormField>
       <div className="vj-pair">
-        <FormField id="a-section" label="Parte do menu">
-          <Select id="a-section" name="section" defaultValue={area?.section ?? "empresa"}>
-            {Object.entries(SECTIONS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </FormField>
+        {space ? null : (
+          <FormField id="a-section" label="Parte do menu">
+            <Select id="a-section" name="section" defaultValue={area?.section ?? "empresa"}>
+              {Object.entries(SECTIONS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        )}
         <FormField id="a-icon" label="Ícone">
           <Select id="a-icon" name="icon" defaultValue={area ? "" : "folder"}>
             {area ? <option value="">Manter o atual</option> : null}
@@ -77,26 +81,28 @@ export function AreaForm({
           </Select>
         </FormField>
       </div>
-      <fieldset className="vj-plain-fieldset">
-        <legend className="vj-label">Quem entra</legend>
-        <p className="vj-hint">
-          O super administrador sempre entra.
-          {area?.href
-            ? " Aqui você controla o menu; a tela continua exigindo a permissão dela."
-            : ""}
-        </p>
-        {ROLES.map((role) => (
-          <label key={role} className="vj-check">
-            <input
-              type="checkbox"
-              name="roles"
-              value={role}
-              defaultChecked={area?.roles.includes(role)}
-            />
-            {PLATFORM_ROLE_NAMES[role]}
-          </label>
-        ))}
-      </fieldset>
+      {space ? null : (
+        <fieldset className="vj-plain-fieldset">
+          <legend className="vj-label">Quem entra</legend>
+          <p className="vj-hint">
+            O super administrador sempre entra.
+            {area?.href
+              ? " Aqui você controla o menu; a tela continua exigindo a permissão dela."
+              : ""}
+          </p>
+          {ROLES.map((role) => (
+            <label key={role} className="vj-check">
+              <input
+                type="checkbox"
+                name="roles"
+                value={role}
+                defaultChecked={area?.roles.includes(role)}
+              />
+              {PLATFORM_ROLE_NAMES[role]}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {error ? <Alert tone="error" title={error} /> : null}
       <div className="vj-form-actions">
         <Button type="submit" loading={busy}>

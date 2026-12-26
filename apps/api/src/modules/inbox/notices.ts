@@ -16,6 +16,7 @@ const LINKS: Record<string, (id: string | null) => string> = {
   marketplace_opportunity: () => "/app/marketplace?aba=atender",
   professional_service: () => "/app/marketplace?aba=atender",
   lawyer_profile: () => "/app/marketplace?aba=atender",
+  social_group: (id) => `/explorar?grupo=${id}`,
   space: () => "/app/espacos",
   marketplace_partner: () => "/app/marketplace?aba=atender",
   partner_payout: () => "/app/marketplace?aba=ganhos",
@@ -32,6 +33,10 @@ const LINKS: Record<string, (id: string | null) => string> = {
   deadline: () => "/app/prazos",
   calendar_event: () => "/app/agenda",
 };
+
+/** Endereço da tela do aviso. */
+export const noticeHref = (type: string | null, id: string | null): string | null =>
+  (type ? LINKS[type]?.(id) : null) ?? null;
 
 async function unread(db: AppDatabase, me: string) {
   const [[system], [social], [chats]] = await Promise.all([

@@ -4,6 +4,7 @@ export * from "./auction-post-sale.js";
 export * from "./auctions.js";
 export * from "./backoffice.js";
 export * from "./workspace.js";
+export * from "./groups.js";
 export * from "./business.js";
 export * from "./audit.js";
 export * from "./crm.js";
@@ -758,6 +759,7 @@ import {
 import {
   socialProfiles,
   socialPosts,
+  socialGroups,
   socialPostLikes,
   socialComments,
   socialReposts,
@@ -1179,6 +1181,14 @@ import {
   backofficeOutbox,
   backofficeRuleRuns,
 } from "./backoffice.js";
+import {
+  chatCallPeople,
+  chatCalls,
+  chatCallSignals,
+  pushSubscriptions,
+  socialGroupMembers,
+  socialPollVotes,
+} from "./groups.js";
 import { studyCards, userDashboards } from "./workspace.js";
 import {
   serviceJobs,
@@ -2268,6 +2278,13 @@ export const schema = {
   backofficeConnections,
   backofficeMetrics,
   backofficeRuleRuns,
+  chatCallPeople,
+  chatCalls,
+  chatCallSignals,
+  pushSubscriptions,
+  socialGroupMembers,
+  socialPollVotes,
+  socialGroups,
   studyCards,
   userDashboards,
   backofficeOutbox,
