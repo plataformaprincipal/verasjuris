@@ -14,6 +14,8 @@ import {
 } from "@verasjuris/ui";
 import { SUPPORT_STATUS } from "@verasjuris/validation";
 import { useCallback, useEffect, useState } from "react";
+import { CallButtons } from "../../../components/inbox/calls";
+import { GroupPeople, NewGroupChat } from "../../../components/inbox/group-chat";
 import { ThreadView } from "../../../components/inbox/thread";
 import { MediaPicker } from "../../../components/media/media";
 import { inbox, type ThreadRow } from "../../../lib/inbox";
@@ -25,6 +27,7 @@ const KINDS = [
   ["order", "Pedidos"],
   ["support", "Atendimento"],
   ["direct", "Diretas"],
+  ["group", "Grupos"],
 ] as const;
 
 export default function MessagesPage() {
@@ -37,6 +40,7 @@ export default function MessagesPage() {
   const [kind, setKind] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [grouping, setGrouping] = useState(false);
 
   const load = useCallback(async () => {
     const res = await inbox.list();
@@ -82,13 +86,24 @@ export default function MessagesPage() {
         <Button
           onClick={() => {
             setAsking(true);
+            setGrouping(false);
             setOpen(null);
           }}
         >
           Falar com o atendimento
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setGrouping(true);
+            setAsking(false);
+            setOpen(null);
+          }}
+        >
+          Conversa em grupo
+        </Button>
       </div>
-      <div className={`vj-inbox${open || asking ? " is-open" : ""}`}>
+      <div className={`vj-inbox${open || asking || grouping ? " is-open" : ""}`}>
         <nav aria-label="Conversas">
           {items.length ? (
             <ul>
@@ -99,6 +114,7 @@ export default function MessagesPage() {
                     aria-current={open === item.id ? "true" : undefined}
                     onClick={() => {
                       setAsking(false);
+                      setGrouping(false);
                       setOpen(item.id);
                     }}
                   >
@@ -137,6 +153,15 @@ export default function MessagesPage() {
                 void load();
               }}
             />
+          ) : grouping ? (
+            <NewGroupChat
+              onCancel={() => setGrouping(false)}
+              onOpened={(id) => {
+                setGrouping(false);
+                setOpen(id);
+                void load();
+              }}
+            />
           ) : open ? (
             <ThreadView
               key={open}
@@ -154,6 +179,16 @@ export default function MessagesPage() {
                       ? data.items.find((item) => item.id === thread.id)?.with
                       : thread.subject}
                   </h2>
+                  {thread.kind === "support" ? null : <CallButtons threadId={thread.id} />}
+                  {thread.kind === "group" ? (
+                    <GroupPeople
+                      threadId={thread.id}
+                      onLeft={() => {
+                        setOpen(null);
+                        void load();
+                      }}
+                    />
+                  ) : null}
                   {thread.engagementId ? (
                     <a href={`/app/marketplace/pedidos/${thread.engagementId}`}>Ver pedido</a>
                   ) : null}

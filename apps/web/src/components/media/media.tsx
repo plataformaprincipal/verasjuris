@@ -1,14 +1,23 @@
 "use client";
 
 import { IconButton } from "@verasjuris/ui";
-import { FileText, Paperclip, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Paperclip, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { hubError, isApiFailure } from "../../lib/integration-hub";
 import { mediaUrl, uploadMedia, type Media } from "../../lib/media";
 
 /** Mostra foto e vídeo na tela e os demais arquivos como link para baixar. */
-export function MediaList({ items }: { items: Media[] }) {
+export function MediaList({ items, carousel = false }: { items: Media[]; carousel?: boolean }) {
   if (!items.length) return null;
+  const seen = items.filter((item) => /^(image|video)\//.test(item.mimeType));
+  if (carousel && seen.length > 1) {
+    return (
+      <>
+        <Carousel items={seen} />
+        <MediaList items={items.filter((item) => !seen.includes(item))} />
+      </>
+    );
+  }
   return (
     <div className="vj-media">
       {items.map((item) =>
@@ -17,6 +26,9 @@ export function MediaList({ items }: { items: Media[] }) {
             {/* biome-ignore lint/performance/noImgElement: arquivo privado, servido com a sessão. */}
             <img src={mediaUrl(item.id)} alt={item.name} loading="lazy" />
           </a>
+        ) : item.mimeType.startsWith("audio/") ? (
+          // biome-ignore lint/a11y/useMediaCaption: mensagem de voz entre pessoas.
+          <audio key={item.id} src={mediaUrl(item.id)} controls preload="metadata" />
         ) : item.mimeType.startsWith("video/") ? (
           // biome-ignore lint/a11y/useMediaCaption: vídeo enviado por pessoas, sem legenda própria.
           <video key={item.id} src={mediaUrl(item.id)} controls preload="metadata" playsInline />
@@ -27,6 +39,46 @@ export function MediaList({ items }: { items: Media[] }) {
         ),
       )}
     </div>
+  );
+}
+
+/** Várias fotos num lugar só: desliza com o dedo, com os botões ou com o teclado. */
+function Carousel({ items }: { items: Media[] }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [at, setAt] = useState(0);
+  const go = (to: number) =>
+    ref.current?.children[to]?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "start",
+    });
+  return (
+    <section className="vj-carousel" aria-label={`${items.length} imagens`}>
+      <ul
+        ref={ref}
+        onScroll={(event) => {
+          const box = event.currentTarget;
+          setAt(Math.round(box.scrollLeft / Math.max(1, box.clientWidth)));
+        }}
+      >
+        {items.map((item) => (
+          <li key={item.id}>
+            <MediaList items={[item]} />
+          </li>
+        ))}
+      </ul>
+      <div className="vj-carousel-bar">
+        <IconButton label="Anterior" disabled={at === 0} onClick={() => go(at - 1)}>
+          <ChevronLeft size={20} aria-hidden="true" />
+        </IconButton>
+        <span aria-live="polite">
+          {at + 1} de {items.length}
+        </span>
+        <IconButton label="Próxima" disabled={at === items.length - 1} onClick={() => go(at + 1)}>
+          <ChevronRight size={20} aria-hidden="true" />
+        </IconButton>
+      </div>
+    </section>
   );
 }
 

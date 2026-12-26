@@ -48,3 +48,38 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+self.addEventListener("push", (event) => {
+  let notice = {};
+  try {
+    notice = event.data?.json() ?? {};
+  } catch {
+    // Aviso sem conteúdo legível: mostra só que há algo novo.
+  }
+  event.waitUntil(
+    self.registration.showNotification(notice.title ?? "VerasJuris", {
+      body: notice.body ?? "Você tem um aviso novo.",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: notice.tag,
+      renotify: Boolean(notice.tag),
+      requireInteraction: String(notice.tag ?? "").startsWith("call:"),
+      data: { href: notice.href ?? "/app/avisos" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  // Só abre telas do próprio site.
+  const target = new URL(event.notification.data?.href ?? "/app/avisos", self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (open) => {
+      const tab = open[0];
+      if (!tab) return self.clients.openWindow(target.href);
+      await tab.focus();
+      return tab.navigate(target.href);
+    }),
+  );
+});

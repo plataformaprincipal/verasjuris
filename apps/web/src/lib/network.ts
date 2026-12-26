@@ -12,6 +12,16 @@ export type Person = {
 };
 export type Post = {
   id: string;
+  kind: "post" | "article" | "poll";
+  title: string | null;
+  group: { id: string; name: string } | null;
+  poll: {
+    endsAt: string;
+    ended: boolean;
+    mine: string | null;
+    total: number;
+    options: Array<{ id: string; text: string; votes: number | null }>;
+  } | null;
   authorUserId: string;
   body: string;
   visibility: string;
@@ -75,6 +85,30 @@ export type StoryPerson = {
   items: Story[];
 };
 export type Connection = { id: string; status: string; incoming: boolean; user: Person };
+export type GroupRow = {
+  id: string;
+  name: string;
+  description: string;
+  topic: string;
+  privacy: "public" | "private";
+  members: number;
+  role: string | null;
+  status: string | null;
+};
+export type GroupPage = {
+  group: {
+    id: string;
+    name: string;
+    description: string;
+    rules: string;
+    topic: string;
+    privacy: "public" | "private";
+  };
+  role: string | null;
+  status: string | null;
+  canRead: boolean;
+  members: Array<{ userId: string; name: string; role: string; status: string }>;
+};
 type Feed = { items: Post[]; nextCursor: string | null };
 type Stories = { people: StoryPerson[] };
 
@@ -91,6 +125,17 @@ export const network = {
   like: (id: string) => api<{ post: Post }>(`${post(id)}/likes`, "POST", {}),
   save: (id: string) => api<{ post: Post }>(`${post(id)}/bookmarks`, "POST", {}),
   repost: (id: string) => api<{ post: Post }>(`${post(id)}/reposts`, "POST", {}),
+  vote: (id: string, optionId: string) =>
+    api<{ post: Post }>(`${post(id)}/votes`, "POST", { optionId }),
+  groups: (q: string) =>
+    api<{ items: GroupRow[] }>(`/social/groups${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  group: (id: string) => api<GroupPage>(`/social/groups/${id}`),
+  saveGroup: (id: string | null, body: Record<string, unknown>) =>
+    api<GroupPage>(`/social/groups${id ? `/${id}` : ""}`, id ? "PUT" : "POST", body),
+  joinGroup: (id: string) => api<GroupPage>(`/social/groups/${id}/join`, "POST", {}),
+  leaveGroup: (id: string) => api(`/social/groups/${id}/leave`, "POST", {}),
+  moderate: (id: string, userId: string, action: string) =>
+    api<GroupPage>(`/social/groups/${id}/members/${userId}`, "POST", { action }),
   hide: (id: string) => api(`${post(id)}/hide`, "POST", {}),
   comments: (id: string) => api<{ items: Comment[] }>(`${post(id)}/comments`),
   comment: (id: string, body: string, parentCommentId?: string) =>

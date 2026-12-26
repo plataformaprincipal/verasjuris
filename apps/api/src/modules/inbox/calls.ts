@@ -24,7 +24,7 @@ import { assertThreadOpen, ownThread } from "./service.js";
 const MAX_PEOPLE = 4;
 const RING_SECONDS = 45;
 /** Sem sinal por este tempo, a pessoa saiu (fechou a tela ou perdeu a rede). */
-const GONE_SECONDS = 20;
+const GONE_SECONDS = 40;
 type Call = typeof chatCalls.$inferSelect;
 
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1_000);
@@ -276,7 +276,7 @@ export async function incomingCalls(db: AppDatabase, account: SessionAccount) {
         ne(chatCalls.startedByUserId, me),
         gt(chatCalls.createdAt, ago(RING_SECONDS)),
         sql`not exists (select 1 from ${chatCallPeople} p where p.call_id = ${chatCalls.id} and p.user_id = ${me})`,
-        sql`exists (select 1 from ${chatCallPeople} p where p.call_id = ${chatCalls.id} and p.left_at is null and p.seen_at > now() - interval '20 seconds')`,
+        sql`exists (select 1 from ${chatCallPeople} p where p.call_id = ${chatCalls.id} and p.left_at is null and p.seen_at > now() - interval '40 seconds')`,
       ),
     )
     .limit(1);

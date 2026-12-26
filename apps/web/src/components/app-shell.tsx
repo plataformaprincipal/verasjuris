@@ -60,6 +60,7 @@ import { useEffect, useState } from "react";
 import { logout } from "../lib/logout";
 import type { Membership } from "../lib/types";
 import { LanguageSwitcher, useLocale } from "./locale-provider";
+import { CallProvider } from "./inbox/calls";
 import { TopBell } from "./notices";
 import { ThemeToggle } from "./theme-toggle";
 import { CommandPalette, openPalette } from "./workspace/command-palette";
@@ -365,7 +366,7 @@ export function AppShell({
           </div>
         </header>
         <div className="vj-content" id="conteudo">
-          {children}
+          <CallProvider>{children}</CallProvider>
         </div>
       </div>
       {open ? (

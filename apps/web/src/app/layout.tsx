@@ -71,7 +71,17 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // No endereço de um cliente, nem redes nem medição do VerasJuris.
   const site = brand ? null : await getSite();
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" suppressHydrationWarning>
+      <head>
+        {/* O tema escuro entra antes de pintar: sem isto a tela piscaria em branco. */}
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: texto fixo, sem dado de ninguém.
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var t=JSON.parse(localStorage.getItem("vj.accessibility.preferences")||"{}").colorTheme;if(t)document.documentElement.dataset.theme=t}catch(e){}',
+          }}
+        />
+      </head>
       <body className={`${sans.variable} ${mono.variable}`}>
         <BrandProvider brand={brand} ownHost>
           <div className="vj-stripe" />

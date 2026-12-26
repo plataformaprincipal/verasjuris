@@ -7292,3 +7292,106 @@ details > summary + .vj-table-cards {
 .vj-study-text {
   font-size: 1.25rem;
 }
+.vj-board-home .vj-tile {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+/* Rede: artigo, enquete e carrossel */
+.vj-article-title {
+  margin: 0;
+  font-size: var(--vj-size-title);
+  line-height: var(--vj-leading-title);
+}
+.vj-article-title a {
+  color: inherit;
+}
+.vj-poll {
+  display: grid;
+  gap: var(--vj-space-2);
+}
+.vj-poll-option {
+  min-height: 2.75rem;
+  padding: 0 var(--vj-space-4);
+  border: 1px solid var(--vj-border-strong);
+  border-radius: var(--vj-radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.vj-poll-option:hover {
+  border-color: var(--vj-blue);
+}
+.vj-poll-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--vj-space-1) var(--vj-space-3);
+}
+.vj-poll-result meter {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.vj-carousel > ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  list-style: none;
+}
+.vj-carousel li {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+.vj-carousel :is(img, video) {
+  width: 100%;
+  max-width: 100%;
+  height: 26rem;
+  object-fit: contain;
+}
+.vj-carousel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vj-space-3);
+}
+
+/* Chamadas */
+.vj-call,
+.vj-call-ring {
+  position: fixed;
+  right: var(--vj-space-4);
+  bottom: calc(var(--vj-space-4) + env(safe-area-inset-bottom));
+  z-index: var(--vj-z-modal);
+  display: grid;
+  gap: var(--vj-space-3);
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: var(--vj-space-4);
+  overflow-y: auto;
+  border: 1px solid var(--vj-border);
+  border-radius: var(--vj-radius-lg);
+  background: var(--vj-white);
+  box-shadow: var(--vj-shadow-overlay);
+}
+:is(.vj-call, .vj-call-ring) p {
+  margin: 0;
+}
+.vj-call-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--vj-space-2);
+}
+.vj-call-tile {
+  margin: 0;
+}
+.vj-call-tile video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-navy);
+  object-fit: cover;
+}
