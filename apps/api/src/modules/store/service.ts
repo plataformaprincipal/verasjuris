@@ -65,6 +65,7 @@ const SELLABLE = new Set([
   "course",
   "filing",
   "practice",
+  "strategic",
   "ai_credit_pack",
   "service",
   "api_package",
@@ -85,7 +86,7 @@ const canBuy = (account: SessionAccount, organizationId: string) =>
 
 type Product = NonNullable<Awaited<ReturnType<typeof loadProducts>>[number]>;
 
-async function loadProducts(db: AppDatabase, sku?: string) {
+export async function loadProducts(db: AppDatabase, sku?: string) {
   await ensureCommercialCatalogSeeded(db);
   const rows = await db.query.monetizationProducts.findMany({
     where: and(

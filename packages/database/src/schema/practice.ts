@@ -45,6 +45,8 @@ export const practiceRecords = pgTable(
     extraGrantId: uuid("extra_grant_id").references(() => organizationCommercialGrants.id, {
       onDelete: "set null",
     }),
+    /** Aberto com a franquia mensal, sem compra avulsa. */
+    covered: boolean("covered").notNull().default(false),
     consentAt: instant("consent_at"),
     createdAt: instant("created_at").notNull().defaultNow(),
     updatedAt: instant("updated_at").notNull().defaultNow(),

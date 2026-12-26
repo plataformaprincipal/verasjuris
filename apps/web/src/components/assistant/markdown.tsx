@@ -72,14 +72,6 @@ export function Markdown({ text }: { text: string }) {
       i += 1;
       continue;
     }
-    if (line.startsWith(">")) {
-      const quote: string[] = [];
-      while (i < lines.length && lines[i]!.startsWith(">")) {
-        quote.push(lines[i++]!.replace(/^>\s?/, ""));
-      }
-      blocks.push(<blockquote key={key}>{inline(quote.join(" "))}</blockquote>);
-      continue;
-    }
     if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
       blocks.push(<hr key={key} />);
       i += 1;

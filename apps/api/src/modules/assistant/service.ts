@@ -156,9 +156,9 @@ async function readBytes(stream: NodeJS.ReadableStream): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-async function documentContent(
-  deps: AssistantDeps,
-  who: AssistantCaller,
+export async function documentContent(
+  deps: Pick<AssistantDeps, "db" | "documents">,
+  who: Pick<AssistantCaller, "account" | "organizationId">,
   documentId: string,
 ): Promise<{ name: string; mimeType: string; data: Buffer; content: StudioContent[] }> {
   const file = await getDocumentDownloadStream(

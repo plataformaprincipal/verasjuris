@@ -9,7 +9,7 @@ import {
   type JurimetryBody,
   type JurimetryRole,
 } from "@verasjuris/validation";
-import { desc, ilike, sql } from "drizzle-orm";
+import { and, desc, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { assertPublicAi, recordPublicAi } from "../ai/governor.js";
 import { readSetting, writeSetting } from "../platform-admin/settings.js";
@@ -152,21 +152,20 @@ async function viaMirror(deps: SourceDeps, query: Query) {
     searched: rows.length,
     decisions: rows
       .filter((row) => fits(`${row.title} ${row.summary}`, query.subject))
-      .map(
-        (row): Decision => ({
-          source: "stj",
-          externalId: row.externalId,
-          court: "STJ",
-          process: row.title,
-          date: row.decidedOn,
-          type: "Acórdão",
-          body: row.court,
-          url: row.url,
-          text: excerpt([row.summary, row.thesis].filter(Boolean).join("\n")),
-        }),
-      ),
+      .map(fromMirror),
   };
 }
+const fromMirror = (row: typeof legalInsights.$inferSelect): Decision => ({
+  source: "stj",
+  externalId: row.externalId,
+  court: "STJ",
+  process: row.title,
+  date: row.decidedOn,
+  type: "Acórdão",
+  body: row.court,
+  url: row.url,
+  text: excerpt([row.summary, row.thesis].filter(Boolean).join("\n")),
+});
 
 const getJson = async (fetchImpl: Fetch, url: string, init: RequestInit = {}): Promise<Json> => {
   const res = await fetchImpl(url, {
@@ -431,6 +430,80 @@ export async function collect(deps: SourceDeps, query: Query): Promise<Found> {
     from: source === "djen" || query.oab ? from : (decisions.at(-1)?.date ?? from),
     to,
   };
+}
+
+/** Diário de todos os tribunais de uma vez. */
+const EVERY = { key: "todos", name: "Todos os tribunais", group: "tribunais", source: "djen" };
+
+/**
+ * Busca por assunto ou por parte, sem partir de quem julgou. Com `keep` falso, nada fica na base:
+ * é o caso da pesquisa de patrimônio, que tem pessoa no centro.
+ */
+export async function collectTopic(
+  deps: SourceDeps,
+  input: {
+    court?: string;
+    subject: string;
+    party?: string;
+    months: number;
+    most: number;
+    keep: boolean;
+  },
+): Promise<Found> {
+  const from = isoDay(Math.round(input.months * 30.4));
+  const to = isoDay(0);
+  const body = (input.court ? findBody(input.court) : null) ?? (EVERY as unknown as JurimetryBody);
+  const court = body.source === "djen" ? body.court : body.source.toUpperCase();
+  const words = input.party || input.subject;
+  const [daily, panel] = await Promise.all([
+    deps.djen.searchByText({
+      text: words,
+      tribunal: court,
+      availableFrom: from,
+      availableTo: to,
+      pages: 10,
+    }),
+    body.source === "stj" && !input.party ? topicMirror(deps, input.subject) : [],
+  ]);
+  const named = daily.items.filter((item) =>
+    input.party ? plain(item.text).includes(plain(input.party)) : fits(item.text, input.subject),
+  );
+  // Pesquisa de patrimônio quer todo processo em que o nome aparece, não só decisão.
+  const useful = input.keep
+    ? named.filter((item) => DECISION.test(plain(item.text)) && fits(item.text, input.subject))
+    : named;
+  const decisions = newest([...panel, ...useful.map(fromDjen)], input.most);
+  if (input.keep) {
+    await remember(deps.db, decisions, {
+      body,
+      name: "",
+      subject: input.subject,
+      months: input.months,
+      most: input.most,
+    });
+  }
+  return { searched: named.length + panel.length, decisions, from, to };
+}
+async function topicMirror(deps: SourceDeps, subject: string): Promise<Decision[]> {
+  const words = subject
+    .split(/\s+/)
+    .filter((word) => word.length > 3)
+    .slice(0, 6);
+  if (!words.length) return [];
+  const rows = await deps.db
+    .select()
+    .from(legalInsights)
+    .where(
+      and(
+        ...words.map((word) => {
+          const like = `%${(word.length > 6 ? word.slice(0, -2) : word).replace(/[\\%_]/g, "\\$&")}%`;
+          return or(ilike(legalInsights.title, like), ilike(legalInsights.summary, like));
+        }),
+      ),
+    )
+    .orderBy(desc(legalInsights.decidedOn))
+    .limit(60);
+  return rows.map(fromMirror);
 }
 
 /** Guarda na base própria, sem repetir, para a central de jurimetria. */

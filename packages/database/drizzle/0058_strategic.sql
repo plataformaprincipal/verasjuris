@@ -1,5 +1,7 @@
 ALTER TABLE "practice_records" ADD COLUMN IF NOT EXISTS "extra_grant_id" uuid REFERENCES "organization_commercial_grants"("id") ON DELETE set null;
 --> statement-breakpoint
+ALTER TABLE "practice_records" ADD COLUMN IF NOT EXISTS "covered" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "practice_records_extra_unique" ON "practice_records" ("extra_grant_id");
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "custom_pieces" (

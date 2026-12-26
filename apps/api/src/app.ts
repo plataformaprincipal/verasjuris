@@ -223,6 +223,8 @@ import { sendNoticeAlerts, syncNotices } from "./modules/filings/notices.js";
 import { registerFilingRoutes } from "./modules/filings/routes.js";
 import { checkCoverage, type SourceDeps } from "./modules/strategic/sources.js";
 import { sendRadar } from "./modules/practice/office.js";
+import { registerStrategicRoutes } from "./modules/strategic/routes.js";
+import { refreshTwins } from "./modules/strategic/central.js";
 import { registerPracticeRoutes } from "./modules/practice/routes.js";
 import { remindLate } from "./modules/filings/service.js";
 import { syncInsights } from "./modules/study/insights.js";
@@ -638,6 +640,12 @@ export async function buildApp(options: BuildAppOptions) {
     fetchImpl: options.publicFetch ?? fetch,
     liveCalls: hubContext.liveCalls,
   };
+  const strategicDeps = {
+    hub: hubContext,
+    studio: options.studio ?? null,
+    source: sourceDeps,
+    documents: assistantDeps(deps).documents,
+  };
   // A chave colada no Admin vale mais que a do ambiente: o CNJ troca a chave sem aviso.
   const datajud = async () => {
     const apiKey = await nativePlatformToken(hubContext, "datajud");
@@ -722,6 +730,7 @@ export async function buildApp(options: BuildAppOptions) {
           webOrigin: deps.webOrigin,
         }),
         judges: hubContext.liveCalls ? await checkCoverage(sourceDeps) : "desligado",
+        twins: await refreshTwins(strategicDeps, Date.now() + 60_000),
         radar: await sendRadar({
           db: options.db,
           email: deps.email,
@@ -797,6 +806,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerCaseRoutes(v1, deps, hubContext);
       await registerFilingRoutes(v1, deps, hubContext);
       await registerPracticeRoutes(v1, deps, hubContext, sourceDeps);
+      await registerStrategicRoutes(v1, deps, strategicDeps);
       await registerStudyRoutes(v1, deps);
       await registerCourtCommunicationRoutes(v1, deps, {
         djen,
