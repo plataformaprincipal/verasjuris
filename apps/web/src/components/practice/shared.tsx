@@ -98,21 +98,13 @@ export function StorySelect({
   );
 }
 
-export function FileLinks({
-  orgId,
-  kind,
-  id,
-}: {
-  orgId: string;
-  kind: "judges" | "listen";
-  id: string;
-}) {
+export function FileLinks({ orgId, path }: { orgId: string; path: string }) {
   return (
     <div className="vj-inline-actions">
-      <a className="vj-button vj-button-primary" href={practice.fileUrl(orgId, kind, id, "pdf")}>
+      <a className="vj-button vj-button-primary" href={practice.fileUrl(orgId, path, "pdf")}>
         Baixar em PDF
       </a>
-      <a className="vj-button vj-button-secondary" href={practice.fileUrl(orgId, kind, id, "docx")}>
+      <a className="vj-button vj-button-secondary" href={practice.fileUrl(orgId, path, "docx")}>
         Baixar em Word
       </a>
     </div>
