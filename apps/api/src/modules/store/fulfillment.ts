@@ -11,6 +11,7 @@ import {
   commerceOrders,
   commerceSubscriptions,
   commercialEntitlements,
+  courseEnrollments,
   notifications,
   organizationCommercialGrants,
   paymentDisputes,
@@ -89,6 +90,28 @@ async function moveCredits(
     .where(eq(aiCreditWallets.id, wallet.id));
 }
 
+/** Curso avulso: a matrícula é da pessoa que comprou. */
+async function enrollBuyer(tx: Tx, order: Order, sku: string, paymentIntentId: string) {
+  const hex = sku.slice("COURSE_".length).toLowerCase();
+  const courseId = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  const values = {
+    source: "purchase" as const,
+    status: "active" as const,
+    paymentIntentId,
+    startedAt: new Date(),
+    updatedAt: new Date(),
+  };
+  await tx
+    .insert(courseEnrollments)
+    .values({ courseId, userId: order.userId, ...values })
+    .onConflictDoUpdate({
+      target: [courseEnrollments.courseId, courseEnrollments.userId],
+      set: values,
+      // Quem já concluiu não perde a conclusão.
+      setWhere: ne(courseEnrollments.status, "completed"),
+    });
+}
+
 /** Libera o que foi comprado. Só é chamado com pagamento confirmado. */
 export async function fulfillOrder(
   db: AppDatabase,
@@ -152,6 +175,9 @@ export async function fulfillOrder(
           });
         }
         continue;
+      }
+      if (item.commercialType === "course") {
+        await enrollBuyer(tx, order, item.skuCode, input.paymentIntentId);
       }
       const agreed = (item.metadataJson.limits ?? {}) as Record<string, number>;
       const features = [
@@ -296,6 +322,12 @@ export async function revokeOrder(
       .update(serviceJobs)
       .set({ status: "cancelled", updatedAt: now })
       .where(and(eq(serviceJobs.orderId, order.id), ne(serviceJobs.status, "accepted")));
+    if (items.some((item) => item.commercialType === "course") && order.paymentIntentId) {
+      await tx
+        .update(courseEnrollments)
+        .set({ status: "cancelled", updatedAt: now })
+        .where(eq(courseEnrollments.paymentIntentId, order.paymentIntentId));
+    }
     if (order.subscriptionId) await endSubscription(tx, order.subscriptionId, now);
     await tx
       .update(commerceOrders)

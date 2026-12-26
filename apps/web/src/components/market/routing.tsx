@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, Badge, Button, Input, LoadingState, Select } from "@verasjuris/ui";
+import { legalAreaName } from "@verasjuris/validation";
 import { useEffect, useState } from "react";
 import { hubError, isApiFailure } from "../../lib/integration-hub";
 import { marketAdmin, type RoutingDesk } from "../../lib/market-admin";
@@ -77,14 +78,18 @@ function Requests({ data, run }: Props) {
         const [label, tone] = STATE[item.routingStatus] ?? [item.routingStatus, "info"];
         const able = data.partners.filter(
           (partner) =>
-            partner.status === "approved" && partner.categoryIds.includes(item.categoryId),
+            partner.status === "approved" &&
+            partner.categoryIds.includes(item.categoryId) &&
+            (!item.areaKey || partner.areaKeys.includes(item.areaKey)),
         );
         return (
           <li key={item.id}>
             <div className="vj-stack">
               <strong>{item.title}</strong>
               <p className="vj-meta">
-                {[item.category, item.state, when(item.createdAt)].filter(Boolean).join(" · ")}
+                {[item.category, item.area, item.state, when(item.createdAt)]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
               <span className={`vj-state vj-state-${tone}`}>
                 {item.status === "open" || item.status === "receiving_proposals"
@@ -154,6 +159,9 @@ function Partners({ data, run }: Props) {
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {item.areaKeys.length ? (
+                <p className="vj-meta">Áreas: {item.areaKeys.map(legalAreaName).join(", ")}</p>
+              ) : null}
               {item.presentation ? <p>{item.presentation}</p> : null}
               <p className="vj-meta">
                 {item.open} de {item.capacity} em andamento, {item.received} recebidas, {item.late}{" "}

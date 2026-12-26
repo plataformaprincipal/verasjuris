@@ -1,8 +1,18 @@
 "use client";
 
-import { Breadcrumb, Button, ErrorState, LoadingState, PageHeader } from "@verasjuris/ui";
+import {
+  Breadcrumb,
+  Button,
+  ButtonLink,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+} from "@verasjuris/ui";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { hubError, isApiFailure as failed } from "../../../../lib/integration-hub";
+import { study, type MyStudy } from "../../../../lib/study";
+import { useOrgContext } from "../../../../lib/use-org-context";
 import { SectionTabs } from "../../../../components/ai-ui";
 import { CourseStatusBadge, EDUCATION_PUBLIC_TABS } from "../../../../components/education-ui";
 import {
@@ -28,6 +38,12 @@ export default function CursoPublicoPage() {
   const [course, setCourse] = useState<EducationCourse | null>(null);
   const [modules, setModules] = useState<EducationModule[]>([]);
   const [enrolling, setEnrolling] = useState(false);
+  const { orgId } = useOrgContext();
+  const [mine, setMine] = useState<MyStudy | null>(null);
+  useEffect(() => {
+    if (orgId) void study.mine(orgId).then((res) => !failed(res) && setMine(res));
+  }, [orgId]);
+  const owned = course ? mine?.owned.includes(course.id) : false;
 
   useEffect(() => {
     if (!slug) return;
@@ -106,9 +122,28 @@ export default function CursoPublicoPage() {
               : "Gratuito"}{" "}
             · <CourseStatusBadge status={course.status} />
           </p>
-          {course.priceCents ? (
+          {!course.priceCents || owned ? null : course.saleSku ? (
+            <div className="vj-inline-actions">
+              {orgId && mine?.campus && course.saleFormat === "trilha" ? (
+                <Button
+                  loading={enrolling}
+                  onClick={async () => {
+                    setEnrolling(true);
+                    const res = await study.join(orgId, course.id);
+                    setEnrolling(false);
+                    if (failed(res)) setError(hubError(res));
+                    else router.push(`/educacao/aprender/${course.id}`);
+                  }}
+                >
+                  Entrar pela minha instituição
+                </Button>
+              ) : (
+                <ButtonLink href={`/app/assinatura?plano=${course.saleSku}`}>Comprar</ButtonLink>
+              )}
+            </div>
+          ) : (
             <p className="vj-state vj-state-warning">A venda deste curso ainda não está aberta.</p>
-          ) : null}
+          )}
           {course.description ? <p>{course.description}</p> : null}
           <section className="vj-stack">
             <h2 className="vj-subtitle">Conteúdo</h2>
@@ -118,11 +153,13 @@ export default function CursoPublicoPage() {
               <ModulesOutline modules={modules} />
             )}
           </section>
-          <p>
-            <a className="vj-button vj-button-secondary" href={`/educacao/aprender/${course.id}`}>
-              Assistir às aulas
-            </a>
-          </p>
+          {course.priceCents && !owned ? null : (
+            <p>
+              <a className="vj-button vj-button-secondary" href={`/educacao/aprender/${course.id}`}>
+                Assistir às aulas
+              </a>
+            </p>
+          )}
         </>
       ) : null}
     </div>

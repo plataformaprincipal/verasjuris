@@ -226,6 +226,10 @@ export const educationCourses = pgTable(
     currency: text("currency").notNull().default("BRL"),
     certificateEnabled: boolean("certificate_enabled").notNull().default(true),
     completionRuleJson: jsonb("completion_rule_json").$type<Record<string, unknown>>(),
+    /** Venda avulsa: formato, quem revisou e quando o Admin liberou. */
+    saleFormat: text("sale_format"),
+    saleReviewer: text("sale_reviewer"),
+    saleApprovedAt: timestamp("sale_approved_at", { withTimezone: true, mode: "date" }),
     publishedAt: timestamp("published_at", { withTimezone: true, mode: "date" }),
     ...timestamps,
   },

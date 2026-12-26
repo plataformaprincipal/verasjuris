@@ -22,11 +22,12 @@ import {
   type AppDatabase,
 } from "@verasjuris/database";
 import { AppError } from "@verasjuris/types";
-import type {
-  OrderActionInput,
-  PayOrderInput,
-  RequestQuoteInput,
-  SendQuoteInput,
+import {
+  legalAreaName,
+  type OrderActionInput,
+  type PayOrderInput,
+  type RequestQuoteInput,
+  type SendQuoteInput,
 } from "@verasjuris/validation";
 import { and, count, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { RequestMeta } from "../auth/service.js";
@@ -122,7 +123,14 @@ export async function requestQuote(
     });
     if (!category) throw new AppError("NOT_FOUND", "Este serviço não está disponível.");
     // Não coletar relato sigiloso que ninguém poderia receber.
-    if (category.regulated) await requireLegalRouting(db);
+    if (category.regulated) {
+      await requireLegalRouting(db);
+      if (!input.areaKey) {
+        throw new AppError("VALIDATION_ERROR", "Escolha a área do direito.", [
+          { path: "areaKey", message: "O pedido vai a um advogado dessa área." },
+        ]);
+      }
+    }
   }
   const [row] = await db
     .insert(marketplaceRequests)
@@ -130,6 +138,7 @@ export async function requestQuote(
       organizationId: activeOrg(account, organizationId),
       requesterUserId: account.user.id,
       categoryId,
+      areaKey: input.areaKey ?? null,
       title: input.title,
       description: [
         input.description,
@@ -207,6 +216,7 @@ const requestView = (row: Request) => ({
   id: row.id,
   protocol: requestProtocol(row),
   routing: row.routingStatus,
+  area: legalAreaName(row.areaKey),
   title: row.title,
   description: row.description,
   city: row.locationCity,

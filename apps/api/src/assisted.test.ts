@@ -252,7 +252,7 @@ describe("Assistido, consultas e parceiros", () => {
     });
   });
 
-  it("comissão nasce desligada e só liga com validação jurídica", async () => {
+  it("honorário nunca tem comissão; mensalidade só liga com validação jurídica", async () => {
     const [row] = await database.db.select().from(partnerCases);
     expect(row).toMatchObject({ commissionBps: 0 });
     const winner = row!.partnerUserId === lawyerId ? lawyer : rival;
@@ -269,14 +269,15 @@ describe("Assistido, consultas e parceiros", () => {
     ).toBe(404);
 
     const program = (body: Json) => call(app, "PUT", "/v1/platform/partners/program", body, client);
-    const on = { mode: "commission", commissionBps: 1000, monthlyCents: 0 };
+    const on = { mode: "monthly", monthlyCents: 12_990 };
+    expect((await program({ ...on, mode: "commission" })).statusCode).toBe(400);
     expect((await program(on)).statusCode).toBe(400);
     const saved = await program({
       ...on,
       legalReviewer: "Dra. Teste, OAB/PB 1",
       legalReviewConfirmed: true,
     });
-    expect(saved.json<Json>().program, saved.body).toMatchObject({ mode: "commission" });
+    expect(saved.json<Json>().program, saved.body).toMatchObject({ mode: "monthly" });
     const reopened = await call(
       app,
       "POST",
@@ -300,7 +301,7 @@ describe("Assistido, consultas e parceiros", () => {
       { feeCents: 100_000 },
       lawyer,
     );
-    expect(paid.json()).toEqual({ closed: true, commissionCents: 10_000 });
+    expect(paid.json()).toEqual({ closed: true, commissionCents: 0 });
   });
 
   it("cliente retira o acesso do advogado quando quiser", async () => {

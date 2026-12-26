@@ -11,6 +11,7 @@ export const openPalette = () => window.dispatchEvent(new Event(OPEN_PALETTE_EVE
 type Entry = { href: string; label: string; group: string };
 const ACTIONS: Entry[] = [
   { href: "/app/juris-one", label: "Perguntar à IA", group: "Ação" },
+  { href: "/app/meu-caso", label: "Contar um caso", group: "Ação" },
   { href: "/app/tarefas/nova", label: "Nova tarefa", group: "Ação" },
   { href: "/app/casos/novo", label: "Novo caso", group: "Ação" },
   { href: "/app/marketplace?aba=ajuda", label: "Pedir um serviço", group: "Ação" },

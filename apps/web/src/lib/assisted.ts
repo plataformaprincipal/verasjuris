@@ -113,7 +113,6 @@ export type PartnerCase = {
 
 export type PartnerProgram = {
   mode: PartnerBillingMode;
-  commissionBps: number;
   monthlyCents: number;
   legalReviewer: string | null;
   legalReviewedAt: string | null;

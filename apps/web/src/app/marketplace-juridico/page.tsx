@@ -22,6 +22,9 @@ export default function MarketplacePage() {
         <h1 className="vj-title">O que você precisa resolver?</h1>
         <p className="vj-lead">Escolha o assunto. O VerasJuris mostra o caminho.</p>
         <Needs base="/app/marketplace?aba=ajuda&necessidade=" />
+        <p>
+          Não sabe por onde ir? <a href="/conte-seu-caso">Conte seu caso</a>.
+        </p>
         <h2 className="vj-section-title">Como funciona</h2>
         <ol className="vj-bento vj-bento-tight">
           {STEPS.map(([title, text]) => (

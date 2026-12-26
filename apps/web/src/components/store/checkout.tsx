@@ -1,7 +1,7 @@
 "use client";
 
 import { Alert, Button, FormField, Input, Select } from "@verasjuris/ui";
-import { INTERVAL_TEXT, type StoreInterval } from "@verasjuris/validation";
+import { INTERVAL_TEXT, STUDY_INSTITUTION_MIN, type StoreInterval } from "@verasjuris/validation";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { hubError, isApiFailure, money } from "../../lib/integration-hub";
@@ -22,6 +22,7 @@ export function Checkout({
   product,
   billing,
   proposal = null,
+  discountBps = 0,
   onClose,
   onPaid,
 }: {
@@ -31,6 +32,8 @@ export function Checkout({
   billing: Billing;
   /** Preço e período combinados; nada muda no pagamento. */
   proposal?: Proposal | null;
+  /** Desconto do plano Estudante nas trilhas. O servidor confere de novo. */
+  discountBps?: number;
   onClose: () => void;
   onPaid: () => void;
 }) {
@@ -38,7 +41,9 @@ export function Checkout({
   const [interval, setInterval_] = useState<StoreInterval>(
     proposal ? (proposal.interval as StoreInterval) : product.yearlyCents ? billing : "monthly",
   );
-  const [quantity, setQuantity] = useState(1);
+  const campus = product.sku === "STUDY_INSTITUICAO";
+  const [least, most] = campus ? [STUDY_INSTITUTION_MIN, 5_000] : [1, 50];
+  const [quantity, setQuantity] = useState(String(least));
   const [method, setMethod] = useState("pix");
   const [installments, setInstallments] = useState(1);
   const [name, setName] = useState(data.payer.name);
@@ -58,7 +63,8 @@ export function Checkout({
         ? product.yearlyCents!
         : product.monthlyCents!
       : product.oneTimeCents!;
-  const total = unit * quantity;
+  const units = Math.trunc(Number(quantity)) || 0;
+  const total = Math.round((unit * units * (10_000 - discountBps)) / 10_000);
   const parcels = recurring
     ? 1
     : Math.min(data.maxInstallments, Math.floor(total / Math.max(1, data.minInstallmentCents)));
@@ -66,7 +72,7 @@ export function Checkout({
     !proposal &&
     (product.type === "addon" ||
       product.type === "ai_credit_pack" ||
-      product.sku === "SRV_TREINAMENTO");
+      ["SRV_TREINAMENTO", "STUDY_ENT_AREA", "STUDY_INSTITUICAO"].includes(product.sku));
 
   async function buy() {
     setBusy(true);
@@ -75,7 +81,7 @@ export function Checkout({
       sku: product.sku,
       ...(proposal ? { proposalId: proposal.id } : {}),
       interval: recurring ? interval : "one_time",
-      quantity,
+      quantity: units,
       paymentMethod: method,
       installments: method === "credit_card" ? installments : 1,
       payerName: name,
@@ -117,16 +123,18 @@ export function Checkout({
           </FormField>
         ) : null}
         {countable ? (
-          <FormField id="ck-qty" label="Quantidade">
+          <FormField
+            id="ck-qty"
+            label={campus ? "Alunos" : product.sku === "STUDY_ENT_AREA" ? "Áreas" : "Quantidade"}
+          >
             <Input
               id="ck-qty"
               type="number"
-              min={1}
-              max={50}
+              min={least}
+              max={most}
+              required
               value={quantity}
-              onChange={(e) =>
-                setQuantity(Math.min(50, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))
-              }
+              onChange={(e) => setQuantity(e.target.value)}
             />
           </FormField>
         ) : null}
@@ -193,6 +201,7 @@ export function Checkout({
         </FormField>
         <p className="vj-plan-price">
           Total: <strong>{money(total)}</strong>
+          {discountBps ? `, com ${discountBps / 100}% de desconto do plano Estudante` : ""}
           {recurring ? ` ${INTERVAL_TEXT[interval]}` : ""}
         </p>
         <details>

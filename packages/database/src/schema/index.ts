@@ -67,6 +67,7 @@ export * from "./integration-hub.js";
 /** Reexport legado `legalCases` — ver matters.ts. */
 export { legalCases, legalCasesRelations } from "./cases.js";
 
+import { caseStories, insightChoices, legalInsights } from "./case-stories.js";
 import {
   assistedGuides,
   assistedRequests,
@@ -2367,5 +2368,9 @@ export const schema = {
   partnerAccounts,
   partnerCases,
   partnerProgram,
+  caseStories,
+  legalInsights,
+  insightChoices,
 };
 export * from "./assisted.js";
+export * from "./case-stories.js";

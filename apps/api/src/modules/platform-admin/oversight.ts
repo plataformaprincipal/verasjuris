@@ -129,6 +129,9 @@ export async function savePolicy(
 const REPLACED_POLICIES: Partial<Record<PolicySlug, string>> = {
   marketplace: "1a9b7e039bcd504d4c76a65b6b3caefc",
 };
+/** Rascunho que a própria plataforma deixou e que ninguém mudou. */
+const OLD_DRAFTS = new Set(["ebe2298a4a2863106d338b8704f5767a"]);
+const md5 = (text: string) => createHash("md5").update(text).digest("hex");
 
 /** Deixa o texto novo como rascunho. Quem publica é o Admin, depois de confirmar a revisão. */
 export async function draftReplacedPolicies(
@@ -140,8 +143,9 @@ export async function draftReplacedPolicies(
     const slug = name as PolicySlug;
     const policy = POLICIES[slug];
     const saved = await read(db, slug);
-    if (!saved.published || saved.draft !== undefined || !("body" in policy)) continue;
-    if (createHash("md5").update(saved.published.body).digest("hex") !== digest) continue;
+    if (!saved.published || !("body" in policy)) continue;
+    if (saved.draft !== undefined && !OLD_DRAFTS.has(md5(saved.draft))) continue;
+    if (md5(saved.published.body) !== digest) continue;
     await writeSetting(db, key(slug), { ...saved, draft: policy.body }, null);
     drafted += 1;
   }

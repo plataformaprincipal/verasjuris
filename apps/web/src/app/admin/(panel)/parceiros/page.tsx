@@ -155,7 +155,6 @@ function PartnerCard({ item, onDone }: { item: AdminPartner; onDone: () => void 
 
 function Program({ program, onSaved }: { program: PartnerProgram; onSaved: () => void }) {
   const [mode, setMode] = useState<PartnerBillingMode>(program.mode);
-  const [percent, setPercent] = useState(String(program.commissionBps / 100));
   const [monthly, setMonthly] = useState(String(program.monthlyCents / 100));
   const [reviewer, setReviewer] = useState(program.legalReviewer ?? "");
   const [confirmed, setConfirmed] = useState(false);
@@ -172,7 +171,6 @@ function Program({ program, onSaved }: { program: PartnerProgram; onSaved: () =>
         void assistedAdmin
           .saveProgram({
             mode,
-            commissionBps: Math.round(Number(percent.replace(",", ".") || 0) * 100),
             monthlyCents: Math.round(Number(monthly.replace(",", ".") || 0) * 100),
             legalReviewer: reviewer,
             legalReviewConfirmed: confirmed,
@@ -187,8 +185,8 @@ function Program({ program, onSaved }: { program: PartnerProgram; onSaved: () =>
       <h2 className="vj-card-title">Cobrança do parceiro</h2>
       <Alert tone="warning" title="Valide com um advogado antes de ligar">
         O Estatuto da OAB (art. 34, III e IV) proíbe agenciar causas com participação nos
-        honorários. Por isso a comissão está pronta, mas desligada. A mensalidade fixa é a
-        alternativa. O sistema calcula e gera o extrato; não cobra sozinho.
+        honorários. Por isso não há comissão por caso, só mensalidade fixa. O sistema calcula e gera
+        o extrato; não cobra sozinho.
       </Alert>
       <FormField id="pg-mode" label="Modelo">
         <Select
@@ -203,20 +201,6 @@ function Program({ program, onSaved }: { program: PartnerProgram; onSaved: () =>
           ))}
         </Select>
       </FormField>
-      {mode === "commission" ? (
-        <FormField
-          id="pg-percent"
-          label="Percentual sobre os honorários (%)"
-          hint="Vale para casos aceitos a partir de agora. Máximo de 50%."
-        >
-          <Input
-            id="pg-percent"
-            inputMode="decimal"
-            value={percent}
-            onChange={(e) => setPercent(e.target.value)}
-          />
-        </FormField>
-      ) : null}
       {mode === "monthly" ? (
         <FormField id="pg-monthly" label="Mensalidade (R$)">
           <Input

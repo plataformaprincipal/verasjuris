@@ -28,7 +28,7 @@ export const termsOfUse: LegalDocument = {
           title: "Entidade responsável",
           paragraphs: [
             'Estes Termos de Uso regulam o acesso e a utilização da plataforma digital VerasJuris ("Plataforma"), disponibilizada pela entidade responsável pelo ecossistema VerasJuris ("VerasJuris", "nós" ou "Controlador operacional da Plataforma").',
-            "A Plataforma é disponibilizada por CAFÉ PLATINE SERVIÇOS E INTEGRAÇÕES LTDA, CNPJ 62.898.191/0001-08, com sede na Avenida Dom Pedro II, 1138, Centro, João Pessoa/PB, CEP 58.013-420. Contato: acesseverasjuris@gmail.com.",
+            "A Plataforma é disponibilizada por CAFE PLATINE INOVACAO E SERVICOS INTEGRADOS LTDA, CNPJ 62.898.191/0001-08, com sede na Avenida Dom Pedro II, 1138, Centro, João Pessoa/PB, CEP 58.013-420. Contato: acesseverasjuris@gmail.com.",
           ],
         },
         {

@@ -207,6 +207,8 @@ export const marketplaceRequests = pgTable(
       .notNull()
       .references(() => marketplaceServiceCategories.id, { onDelete: "restrict" }),
     legalAreaId: uuid("legal_area_id").references(() => legalAreas.id, { onDelete: "set null" }),
+    /** Área do direito (LEGAL_AREAS); obrigatória quando o serviço é de advocacia. */
+    areaKey: text("area_key"),
     title: text("title").notNull(),
     description: text("description").notNull(),
     urgency: text("urgency").notNull().default("normal"),
@@ -247,6 +249,8 @@ export const marketplacePartners = pgTable(
     registration: text("registration"),
     presentation: text("presentation").notNull().default(""),
     categoryIds: jsonb("category_ids").$type<string[]>().notNull().default([]),
+    /** Áreas do direito em que o advogado atua. */
+    areaKeys: jsonb("area_keys").$type<string[]>().notNull().default([]),
     states: jsonb("states").$type<string[]>().notNull().default([]),
     remote: boolean("remote").notNull().default(true),
     available: boolean("available").notNull().default(true),

@@ -72,6 +72,9 @@ function sanitizeText(value: string): string {
     .trim();
 }
 
+/** Código do curso na loja. */
+export const courseSku = (id: string) => `COURSE_${id.replaceAll("-", "").toUpperCase()}`;
+
 function now() {
   return new Date();
 }
@@ -188,6 +191,9 @@ function serializeCourse(row: typeof educationCourses.$inferSelect) {
     visibility: row.visibility,
     coverDocumentId: row.coverDocumentId,
     priceCents: row.priceCents,
+    saleFormat: row.saleFormat,
+    onSale: row.saleApprovedAt !== null,
+    saleSku: row.saleApprovedAt ? courseSku(row.id) : null,
     currency: row.currency,
     certificateEnabled: row.certificateEnabled,
     completionRuleJson: row.completionRuleJson,
@@ -958,6 +964,27 @@ export async function createEnrollment(
     if (!organizationId) notFound("Não encontramos este curso.");
   }
 
+  // Só quem administra as matrículas escolhe origem, situação e pagamento. A própria pessoa,
+  // não: senão, bastaria pedir "gratuito" para abrir um curso pago.
+  const manager =
+    organizationId !== undefined &&
+    account.memberships.some((m) => m.organizationId === organizationId) &&
+    (() => {
+      try {
+        authorize(account, organizationId, (access) =>
+          policyEnrollment(access, "education.enrollment.manage"),
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+  if (!manager) {
+    input = { courseId: input.courseId };
+    if (course.saleApprovedAt) {
+      conflict("Este curso é pago. Compre pela página do curso para liberar as aulas.");
+    }
+  }
   const source = input.source ?? (isPaidCourse(course) ? "purchase" : "free");
   let status: "active" | "pending_payment" =
     input.status ?? (enrollmentNeedsPayment(course, source) ? "pending_payment" : "active");

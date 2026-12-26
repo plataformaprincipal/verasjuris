@@ -284,7 +284,7 @@ const RIB = "https://www.registrodeimoveis.org.br";
 const NOTARY: AssistedGuide[] = [
   guide(
     "onr_saec",
-    "Imobiliário e registral",
+    "Imobiliário",
     [`${RIB}/servicos-interno/certidao-de-matricula`],
     [
       service(
@@ -405,7 +405,7 @@ const NOTARY: AssistedGuide[] = [
   ),
   guide(
     "crc_nacional",
-    "Imobiliário e registral",
+    "Imobiliário",
     ["https://www.registrocivil.org.br", "https://www.cnj.jus.br/info-crc-a3"],
     [
       service(
@@ -445,7 +445,7 @@ const NOTARY: AssistedGuide[] = [
   ),
   guide(
     "censec",
-    "Imobiliário e registral",
+    "Imobiliário",
     ["https://censec.org.br"],
     [
       service(
@@ -479,7 +479,7 @@ const NOTARY: AssistedGuide[] = [
   ),
   guide(
     "e_notariado",
-    "Imobiliário e registral",
+    "Imobiliário",
     ["https://www.notariado.org.br/e-notariado/", "https://www.e-notariado.org.br"],
     [
       service(
@@ -519,7 +519,7 @@ const NOTARY: AssistedGuide[] = [
   ),
   guide(
     "serp",
-    "Imobiliário e registral",
+    "Imobiliário",
     [
       "https://www.cnj.jus.br/corregedoriacnj/extrajudicial/sistema-eletronico-dos-registros-publicos-serp/",
     ],
@@ -558,7 +558,7 @@ const NOTARY: AssistedGuide[] = [
   ),
   guide(
     "rtdpj_brasil",
-    "Imobiliário e registral",
+    "Imobiliário",
     [
       "https://www.rtdbrasil.org.br",
       "https://irtdpjbrasil.org.br/modernizacao-em-acao-as-solucoes-digitais-do-onrtdpj",
@@ -619,7 +619,7 @@ const NOTARY: AssistedGuide[] = [
   ),
   guide(
     "cnib",
-    "Imobiliário e registral",
+    "Imobiliário",
     [
       "https://www.registrodeimoveis.org.br/provimento-188-cnj",
       "https://www.cnj.jus.br/novo-sistema-facilita-cumprimento-de-ordens-de-indisponibilidade-de-imoveis/",
@@ -665,7 +665,7 @@ const NOTARY: AssistedGuide[] = [
 const LAND: AssistedGuide[] = [
   guide(
     "incra",
-    "Ambiental e agrário",
+    "Agrário e rural",
     ["https://www.gov.br/pt-br/orgaos/instituto-nacional-de-colonizacao-e-reforma-agraria"],
     [
       service(
@@ -705,7 +705,7 @@ const LAND: AssistedGuide[] = [
   ),
   guide(
     "sigef",
-    "Ambiental e agrário",
+    "Agrário e rural",
     ["https://sigef.incra.gov.br"],
     [
       service(
@@ -744,7 +744,7 @@ const LAND: AssistedGuide[] = [
   ),
   guide(
     "sncr",
-    "Ambiental e agrário",
+    "Agrário e rural",
     [
       `${GOV}/emitir-o-certificado-de-cadastro-de-imovel-rural-ccir`,
       `${GOV}/incluir-imovel-rural-no-sistema-nacional-de-cadastro-rural`,
@@ -804,7 +804,7 @@ const LAND: AssistedGuide[] = [
   ),
   guide(
     "spu",
-    "Imobiliário e registral",
+    "Imobiliário",
     [`${GOV}/transferir-titular-de-imovel-da-uniao`],
     [
       service(
@@ -852,7 +852,7 @@ const LAND: AssistedGuide[] = [
   ),
   guide(
     "icmbio",
-    "Ambiental e agrário",
+    "Ambiental",
     [
       "https://www.gov.br/icmbio/pt-br/acesso-a-informacao/autuacoes-ambientais/infracoes-ambientais/infracoes-ambientais-1",
     ],
@@ -902,7 +902,7 @@ const LAND: AssistedGuide[] = [
   ),
   guide(
     "ana",
-    "Ambiental e agrário",
+    "Ambiental",
     [`${GOV}/regularizar-usos-de-recursos-hidricos-de-dominio-da-uniao`],
     [
       service(

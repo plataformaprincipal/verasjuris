@@ -1,7 +1,7 @@
 import type { LegalDocument } from "./types";
 
 const ENTIDADE =
-  "CAFÉ PLATINE SERVIÇOS E INTEGRAÇÕES LTDA, CNPJ 62.898.191/0001-08, com sede na Avenida Dom Pedro II, 1138, Centro, João Pessoa/PB, CEP 58.013-420";
+  "CAFE PLATINE INOVACAO E SERVICOS INTEGRADOS LTDA, CNPJ 62.898.191/0001-08, com sede na Avenida Dom Pedro II, 1138, Centro, João Pessoa/PB, CEP 58.013-420";
 const CANAL_PRIVACIDADE = "acesseverasjuris@gmail.com";
 
 export const privacyPolicy: LegalDocument = {
@@ -41,7 +41,7 @@ export const privacyPolicy: LegalDocument = {
           number: "1.2",
           title: "Controlador",
           paragraphs: [
-            `O controlador dos dados pessoais tratados para a operação da Plataforma é ${ENTIDADE}. Os dados de qualificação (razão social, CNPJ, endereço) serão inseridos após validação institucional.`,
+            `O controlador dos dados pessoais tratados para a operação da Plataforma é ${ENTIDADE}.`,
           ],
           callout:
             "Pendência: identificação societária do controlador ainda não confirmada. Nenhum dado societário foi presumido.",

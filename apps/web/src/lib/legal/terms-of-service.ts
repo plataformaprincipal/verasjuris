@@ -1,7 +1,7 @@
 import type { LegalDocument } from "./types";
 
 const ENTIDADE =
-  "CAFÉ PLATINE SERVIÇOS E INTEGRAÇÕES LTDA, CNPJ 62.898.191/0001-08, com sede na Avenida Dom Pedro II, 1138, Centro, João Pessoa/PB, CEP 58.013-420";
+  "CAFE PLATINE INOVACAO E SERVICOS INTEGRADOS LTDA, CNPJ 62.898.191/0001-08, com sede na Avenida Dom Pedro II, 1138, Centro, João Pessoa/PB, CEP 58.013-420";
 
 export const termsOfService: LegalDocument = {
   id: "terms-of-service",

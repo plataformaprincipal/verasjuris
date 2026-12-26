@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, Button, Input, LoadingState, Select, Textarea } from "@verasjuris/ui";
+import { LEGAL_AREA_GROUPS, LEGAL_AREAS } from "@verasjuris/validation";
 import { useEffect, useState } from "react";
 import { hubError, isApiFailure } from "../../lib/integration-hub";
 import { market, STATES, type Category, type Desk } from "../../lib/market";
@@ -106,7 +107,7 @@ export function PartnerDesk() {
             <article key={item.id} className="vj-card vj-stack">
               <h3 className="vj-card-title">{item.title}</h3>
               <p className="vj-meta">
-                {[item.category, [item.city, item.state].filter(Boolean).join(", ")]
+                {[item.category, item.area, [item.city, item.state].filter(Boolean).join(", ")]
                   .filter(Boolean)
                   .join(" · ")}
                 . Responda até{" "}
@@ -167,6 +168,7 @@ function PartnerForm({
           registration: form.get("registration") ?? "",
           presentation: form.get("presentation"),
           categoryIds: form.getAll("category"),
+          areaKeys: kind === "legal" ? form.getAll("area") : [],
           states: form.getAll("state"),
           remote: form.get("remote") === "on",
           available: partner?.available ?? true,
@@ -181,6 +183,11 @@ function PartnerForm({
       <p>
         Você recebe solicitações da sua área, uma por vez, e escolhe aceitar ou recusar. O cadastro
         é interno: não há vitrine nem anúncio.
+      </p>
+      <p>
+        {kind === "legal"
+          ? "Na advocacia, a plataforma não fica com parte dos honorários. Você paga só o seu plano."
+          : "A comissão da plataforma é de 10% em serviços e 15% em produtos digitais. Você vê o valor líquido em Meus ganhos."}
       </p>
       <label className="vj-stack" htmlFor="p-tipo">
         Você atende como
@@ -248,7 +255,7 @@ function PartnerForm({
           defaultValue={partner?.presentation}
         />
       </label>
-      <fieldset className="vj-stack">
+      <fieldset className="vj-stack vj-plain">
         <legend>Serviços que atende</legend>
         {services.map((item) => (
           <label key={item.id} className="vj-check">
@@ -262,6 +269,30 @@ function PartnerForm({
           </label>
         ))}
       </fieldset>
+      {kind === "legal" ? (
+        <fieldset className="vj-stack vj-plain">
+          <legend>Áreas do direito em que atua</legend>
+          <p className="vj-hint">Você só recebe casos das áreas marcadas.</p>
+          {LEGAL_AREA_GROUPS.map((group) => (
+            <details key={group}>
+              <summary>{group}</summary>
+              <div className="vj-stack">
+                {LEGAL_AREAS.filter((area) => area.group === group).map((area) => (
+                  <label key={area.key} className="vj-check">
+                    <input
+                      type="checkbox"
+                      name="area"
+                      value={area.key}
+                      defaultChecked={partner?.areaKeys.includes(area.key)}
+                    />
+                    {area.name}
+                  </label>
+                ))}
+              </div>
+            </details>
+          ))}
+        </fieldset>
+      ) : null}
       <label className="vj-check">
         <input type="checkbox" name="remote" defaultChecked={partner?.remote ?? true} />
         Atendo on-line, em todo o Brasil

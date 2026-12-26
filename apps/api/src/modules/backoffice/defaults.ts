@@ -526,6 +526,7 @@ const screen = (
 const MODULES: Area[] = [
   screen("plataforma", "ia", "Inteligência artificial", "sparkles", "platform.ai.admin"),
   screen("plataforma", "marketplace", "Marketplace", "store", "platform.marketplace.moderate"),
+  screen("plataforma", "estudos", "Estudos à venda", "rocket", "platform.commercial.read"),
   screen("plataforma", "social", "Rede social", "activity", "platform.social.moderate"),
   screen("plataforma", "suporte", "Suporte", "headphones", "platform.support.read"),
   screen("plataforma", "servicos", "Serviços", "checks", "platform.support.read"),

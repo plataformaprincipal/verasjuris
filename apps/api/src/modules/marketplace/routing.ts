@@ -19,6 +19,7 @@ import {
 } from "@verasjuris/database";
 import { AppError } from "@verasjuris/types";
 import {
+  legalAreaName,
   marketplaceRoutingSettingsSchema,
   type marketplacePartnerReviewSchema,
   type marketplacePartnerSchema,
@@ -131,7 +132,11 @@ async function candidates(db: AppDatabase, request: Request, regulated: boolean)
     partner.available &&
     !tried.has(partner.userId) &&
     partner.categoryIds.includes(request.categoryId) &&
-    (!regulated || partner.kind === "legal") &&
+    // Caso criminal só vai a quem atua no criminal.
+    (!regulated ||
+      (partner.kind === "legal" &&
+        request.areaKey !== null &&
+        partner.areaKeys.includes(request.areaKey))) &&
     (partner.remote || !request.locationState || partner.states.includes(request.locationState));
   const able = partners.filter(fits);
   const load = await openLoad(
@@ -293,6 +298,7 @@ const partnerView = (row: Partner) => ({
   registration: row.registration,
   presentation: row.presentation,
   categoryIds: row.categoryIds,
+  areaKeys: row.areaKeys,
   states: row.states,
   remote: row.remote,
   available: row.available,
@@ -340,6 +346,7 @@ export async function partnerDesk(db: AppDatabase, account: SessionAccount) {
       id: routing.id,
       title: request.title,
       category,
+      area: legalAreaName(request.areaKey),
       // Antes do aceite, só o que o cliente descreveu. Nome e contato, depois.
       description: request.description,
       city: request.locationCity,
@@ -579,6 +586,8 @@ export async function routingDesk(db: AppDatabase, account: SessionAccount) {
       title: request.title,
       category,
       categoryId: request.categoryId,
+      areaKey: request.areaKey,
+      area: legalAreaName(request.areaKey),
       state: request.locationState,
       status: request.status,
       routingStatus: request.routingStatus!,
@@ -698,6 +707,10 @@ export async function assignRequest(
     (partner.userId === row.request.requesterUserId || (row.regulated && partner.kind !== "legal"))
   ) {
     throw new AppError("CONFLICT", "Este parceiro não pode atender esta solicitação.");
+  }
+  const area = row.request.areaKey;
+  if (partner && row.regulated && area && !partner.areaKeys.includes(area)) {
+    throw new AppError("CONFLICT", `Este advogado não atua em ${legalAreaName(area)}.`);
   }
   await db
     .update(marketplaceRoutings)

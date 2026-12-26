@@ -107,11 +107,15 @@ export default function PublicPlansPage() {
             ) : null}
             <Offers
               products={data.products}
-              action={(item) => (
-                <ButtonLink href={`/app/assinatura?plano=${item.sku}`} variant="secondary">
-                  {item.proposal ? "Pedir proposta" : "Contratar"}
-                </ButtonLink>
-              )}
+              action={(item) =>
+                item.proposal || item.canBuy ? (
+                  <ButtonLink href={`/app/assinatura?plano=${item.sku}`} variant="secondary">
+                    {item.proposal ? "Pedir proposta" : "Contratar"}
+                  </ButtonLink>
+                ) : (
+                  <span className="vj-state vj-state-neutral">Em breve</span>
+                )
+              }
             />
             {credits.length > 0 ? (
               <section className="vj-hub-group" aria-labelledby="creditos">

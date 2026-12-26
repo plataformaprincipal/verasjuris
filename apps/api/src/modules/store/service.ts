@@ -25,6 +25,7 @@ import type { EmailProvider } from "@verasjuris/email";
 import { AppError } from "@verasjuris/types";
 import {
   COMMERCIAL_VERSION,
+  STUDY_INSTITUTION_MIN,
   WITHDRAWAL_DAYS,
   isValidCnpj,
   type StoreOrderInput,
@@ -37,7 +38,9 @@ import { dispatchTransactionalEmail } from "../email/dispatch.js";
 import { commercialSettings } from "../platform-admin/settings.js";
 import { addDays, revokeOrder, type fulfillOrder } from "./fulfillment.js";
 import { listMyProposals, payableProposal } from "./proposals.js";
+import { insightsReady } from "../study/insights.js";
 import { statisticsAvailable } from "./statistics-check.js";
+import { courseDiscount } from "../study/service.js";
 import { planUsage } from "./quota.js";
 import { salesStatus } from "./sales.js";
 
@@ -53,6 +56,9 @@ const SELLABLE = new Set([
   "addon",
   "ai_module",
   "marketplace_fee",
+  "case_kit",
+  "study",
+  "course",
   "ai_credit_pack",
   "service",
   "api_package",
@@ -84,9 +90,13 @@ async function loadProducts(db: AppDatabase, sku?: string) {
     ),
     with: { prices: true, commercialEntitlements: true },
   });
-  if (await statisticsAvailable(db)) return rows;
+  const [statistics, insights] = await Promise.all([statisticsAvailable(db), insightsReady(db)]);
+  if (statistics && insights) return rows;
+  // Só vende o que tem conteúdo de verdade por trás agora.
   return rows.map((row) =>
-    row.key === "AI_JURIMETRIA" ? { ...row, homologationStatus: "partial" as const } : row,
+    (!statistics && row.key === "AI_JURIMETRIA") || (!insights && row.commercialType === "study")
+      ? { ...row, homologationStatus: "partial" as const }
+      : row,
   );
 }
 
@@ -365,9 +375,19 @@ export async function createOrder(
   const unit = proposal ? proposal.amountCents : activePrice(product, input.interval);
   if (!unit) throw new AppError("VALIDATION_ERROR", "Este item não tem preço para o período.");
   const countable =
-    !proposal && (["addon", "ai_credit_pack"].includes(type) || input.sku === "SRV_TREINAMENTO");
+    !proposal &&
+    (["addon", "ai_credit_pack"].includes(type) ||
+      ["SRV_TREINAMENTO", "STUDY_ENT_AREA", "STUDY_INSTITUICAO"].includes(input.sku));
   const quantity = countable ? input.quantity : 1;
-  const totalCents = unit * quantity;
+  if (input.sku === "STUDY_INSTITUICAO" && quantity < STUDY_INSTITUTION_MIN) {
+    throw new AppError("VALIDATION_ERROR", `O mínimo é ${STUDY_INSTITUTION_MIN} alunos.`);
+  }
+  if (input.sku !== "STUDY_INSTITUICAO" && quantity > 50) {
+    throw new AppError("VALIDATION_ERROR", "O máximo é 50 por compra.");
+  }
+  const discountBps =
+    type === "course" ? await courseDiscount(db, organizationId, account.user.id, input.sku) : 0;
+  const totalCents = Math.round((unit * quantity * (10_000 - discountBps)) / 10_000);
   if (input.paymentMethod === "boleto" && !settings.boletoEnabled) {
     throw new AppError("VALIDATION_ERROR", "Escolha Pix ou cartão.");
   }

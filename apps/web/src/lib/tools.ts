@@ -166,6 +166,27 @@ export const TOOLS: Tool[] = [
     href: "/portal",
   },
   {
+    slug: "conte-seu-caso",
+    group: "atendimento",
+    name: "Conte seu caso",
+    text: "Conte uma vez, por texto ou voz, e veja os caminhos.",
+    points: [
+      "Fatos em ordem, área provável e documentos",
+      "Caminhos gratuitos e oficiais primeiro",
+      "Kit pronto ou pedido a um advogado da área",
+    ],
+    href: "/app/meu-caso",
+    open: "/conte-seu-caso",
+  },
+  {
+    slug: "entendimentos",
+    group: "gestao_juridica",
+    name: "Entendimentos",
+    text: "Decisões novas do STJ, separadas por área.",
+    points: ["Ementa oficial e link do processo", "Busca por palavra", "Uma área ou todas"],
+    href: "/app/entendimentos",
+  },
+  {
     slug: "marketplace-juridico",
     group: "marketplace",
     name: "Marketplace",
@@ -315,6 +336,12 @@ export const SOLUTIONS = [
     slug: "clientes",
     title: "Para quem precisa de um advogado",
     text: "Conte o que precisa ou faça o pedido com ajuda.",
-    tools: ["marketplace-juridico", "protocolo-inss", "assistente-ia", "portal-cliente"],
+    tools: [
+      "conte-seu-caso",
+      "marketplace-juridico",
+      "protocolo-inss",
+      "assistente-ia",
+      "portal-cliente",
+    ],
   },
 ] as const;

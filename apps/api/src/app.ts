@@ -218,6 +218,9 @@ import {
   nativePlatformToken,
   type HubOptions,
 } from "./modules/integration-hub/context.js";
+import { registerCaseRoutes } from "./modules/cases/routes.js";
+import { syncInsights } from "./modules/study/insights.js";
+import { registerStudyRoutes } from "./modules/study/routes.js";
 import { registerAssistedRoutes } from "./modules/assisted/routes.js";
 import { registerIntegrationHubRoutes } from "./modules/integration-hub/routes.js";
 import { registerSecurityRoutes } from "./modules/security/routes.js";
@@ -692,6 +695,7 @@ export async function buildApp(options: BuildAppOptions) {
         backup: await dailyBackup(deps),
         proof: await proveAiOnce({ db: options.db, studio: options.studio ?? null }),
         statistics: await checkStatistics(options.db, datajud),
+        insights: hubContext.liveCalls ? await syncInsights(options.db) : "desligado",
         translations: await fillUiTranslations(
           { db: options.db, studio: options.studio ?? null },
           { deadlineAt: Date.now() + 90_000 },
@@ -758,6 +762,8 @@ export async function buildApp(options: BuildAppOptions) {
       await registerIntegrationRoutes(v1, deps);
       await registerIntegrationHubRoutes(v1, deps, hubOptions);
       await registerAssistedRoutes(v1, deps, hubContext);
+      await registerCaseRoutes(v1, deps, hubContext);
+      await registerStudyRoutes(v1, deps);
       await registerCourtCommunicationRoutes(v1, deps, {
         djen,
         datajud,

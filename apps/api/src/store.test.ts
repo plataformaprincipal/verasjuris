@@ -283,7 +283,12 @@ describe("loja da plataforma", () => {
   it("tudo o que está na loja é comprado, pago, cancelado e devolvido", async () => {
     const { products } = (await call(app, "GET", "/v1/store")).json<Json>();
     const pending = products.filter((i: Json) => !i.free && !i.proposal && !i.canBuy);
-    expect(pending.map((i: Json) => i.sku)).toEqual([]);
+    // Entendimentos só entram à venda quando já existem decisões para ler.
+    expect(pending.map((i: Json) => i.sku).sort()).toEqual([
+      "STUDY_ENT_AREA",
+      "STUDY_ENT_TODAS",
+      "STUDY_INSTITUICAO",
+    ]);
     const items = products.filter((i: Json) => ["ai_module", "marketplace_fee"].includes(i.type));
     expect(items).toHaveLength(24);
     const before = (await feature("ai.credits_monthly"))!;
