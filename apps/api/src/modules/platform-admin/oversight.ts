@@ -1,4 +1,5 @@
 /** Auditoria, sessões da equipe e políticas do site. */
+import { createHash } from "node:crypto";
 import { backupNow, downloadBackup, getBackups } from "../backup/service.js";
 import { recordAudit } from "@verasjuris/audit";
 import type { SessionAccount } from "@verasjuris/auth";
@@ -122,6 +123,29 @@ export async function savePolicy(
     after: { version: next.published?.version ?? null },
   });
   return listPolicies(db, account);
+}
+
+/** Texto padrão antigo, publicado sem mudança pelo Admin e que já não descreve o serviço. */
+const REPLACED_POLICIES: Partial<Record<PolicySlug, string>> = {
+  marketplace: "1a9b7e039bcd504d4c76a65b6b3caefc",
+};
+
+/** Deixa o texto novo como rascunho. Quem publica é o Admin, depois de confirmar a revisão. */
+export async function draftReplacedPolicies(
+  db: AppDatabase,
+  replaced = REPLACED_POLICIES,
+): Promise<number> {
+  let drafted = 0;
+  for (const [name, digest] of Object.entries(replaced)) {
+    const slug = name as PolicySlug;
+    const policy = POLICIES[slug];
+    const saved = await read(db, slug);
+    if (!saved.published || saved.draft !== undefined || !("body" in policy)) continue;
+    if (createHash("md5").update(saved.published.body).digest("hex") !== digest) continue;
+    await writeSetting(db, key(slug), { ...saved, draft: policy.body }, null);
+    drafted += 1;
+  }
+  return drafted;
 }
 
 const auditQuery = z.object({

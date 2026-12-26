@@ -178,18 +178,6 @@ export async function registerCommerceRoutes(app: FastifyInstance, deps: ApiDeps
       paymentsLive: checklist.paymentsLive,
       publicCheckout: checklist.publicCheckout,
       status: checklist.status,
-      note: checklist.note,
-      phases: {
-        catalog: "seeded",
-        universalCart: "implemented_sandbox",
-        entitlementEngine: "implemented_post_payment",
-        oabSplits: "seeded_0_10_15",
-        aiModulesBilling: "implemented_gated",
-        serviceMilestones: "implemented_30_70",
-        offerSurface: "implemented",
-        fiscalDocuments: "not_configured_records",
-        liveHomologation: "auditable_gates",
-      },
       homologationChecklistSummary: {
         readyForLive: checklist.readyForLive,
         blockingCount: checklist.blocking.length,

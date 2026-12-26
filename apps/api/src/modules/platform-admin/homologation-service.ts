@@ -2,6 +2,7 @@
  * Homologação comercial auditável — evidências SKU, aprovação live, gates de compra.
  * Nunca escreve PAYMENTS_LIVE / FEATURE_PUBLIC_CHECKOUT.
  */
+import { readSetting } from "./settings.js";
 import { recordAudit } from "@verasjuris/audit";
 import type { SessionAccount } from "@verasjuris/auth";
 import {
@@ -134,12 +135,21 @@ async function probeSchema(db: AppDatabase): Promise<Partial<HomologationStaticP
   return probes;
 }
 
+/** Sem o provedor em mãos, vale a última conferência guardada do Asaas. */
+async function savedPaymentHealth(db: AppDatabase) {
+  const saved = (await readSetting(db, "asaas_diagnostic"))?.value as { ok?: boolean } | undefined;
+  return {
+    status: saved ? (saved.ok === true ? "ok" : "unavailable") : "not_configured",
+    detail: saved ? null : "Asaas ainda não conferido.",
+  };
+}
+
 export async function buildLiveChecklist(
   deps: HomologationServiceDeps,
 ): Promise<PaymentsHomologationChecklist> {
   const paymentHealth = deps.paymentHealth
     ? await deps.paymentHealth()
-    : { status: "not_configured", detail: "Provider não injetado." };
+    : await savedPaymentHealth(deps.db);
   const [activeApproval, probes] = await Promise.all([
     findActiveApproval(deps.db),
     probeSchema(deps.db),

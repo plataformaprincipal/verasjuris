@@ -14,7 +14,6 @@ export async function registerJurisOnePublicRoutes(
       return {
         status: "not_configured",
         provider: null,
-        detail: "Gateway de IA não inicializado.",
       };
     }
     const description = gateway.describe();
@@ -23,7 +22,6 @@ export async function registerJurisOnePublicRoutes(
       status: description.status,
       provider: description.provider,
       health: health.status,
-      detail: health.detail ?? null,
       publicChat: {
         dailyLimit: 5,
         maxMessageChars: 2_000,
