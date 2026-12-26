@@ -995,7 +995,7 @@ export function toolMarkdown(content: ToolContent, tool: StrategicTool): string 
         )
       : "",
     tool.restricted
-      ? `**Finalidade declarada:** ${content.purpose} Os dados são de fontes públicas e dos documentos enviados. Indício não é prova de fraude.`
+      ? `**Finalidade declarada:** ${content.purpose.replace(/\.$/, "")}. Os dados são de fontes públicas e dos documentos enviados. Indício não é prova de fraude.`
       : "",
     facts?.markdown ?? "",
     found && readings ? numbers(found.decisions, readings, found.searched) : "",
