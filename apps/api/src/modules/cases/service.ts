@@ -673,7 +673,12 @@ export async function kitFile(
     throw new AppError("NOT_FOUND", "Este caso não tem um kit pronto.");
   }
   return {
-    data: await buildFile({ format, title: row.title.slice(0, 120), markdown: content.kit }),
+    data: await buildFile({
+      format,
+      look: "report",
+      title: row.title.slice(0, 120),
+      markdown: content.kit,
+    }),
     mime: FILE_MIME[format],
     name: `kit-${row.id.slice(0, 8)}.${format}`,
   };

@@ -354,6 +354,7 @@ export async function judgeFile(deps: JudgeDeps, who: Who, id: string, format: "
   return {
     data: await buildFile({
       format,
+      look: "report",
       title: `Jurimetria do juiz: ${content.judge}`,
       markdown: `# Jurimetria do juiz
 
