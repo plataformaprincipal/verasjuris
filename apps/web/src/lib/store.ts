@@ -149,6 +149,12 @@ export function limitText({ key, value }: StoreLimit): string | null {
       return "Entendimentos de todas as áreas";
     case "study.all":
       return "Trilhas à venda, sem pagar de novo";
+    case "notices.auctions":
+      return "Leilões do país inteiro, com alerta por e-mail";
+    case "notices.tenders":
+      return "Licitações abertas, com alerta por e-mail";
+    case "auctioneer.publish":
+      return "Seus lotes no Shopping de leilões";
     case "module.AI_ESTUDOS":
       return "Tutor com simulados";
     default:

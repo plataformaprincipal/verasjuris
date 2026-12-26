@@ -179,6 +179,19 @@ export const TOOLS: Tool[] = [
     open: "/conte-seu-caso",
   },
   {
+    slug: "extrajudicial",
+    group: "atendimento",
+    name: "Extrajudicial",
+    text: "Cartório, imóveis, INPI, INSS e órgãos, com a equipe cuidando.",
+    points: [
+      "Mais de 200 serviços com preço à vista",
+      "Entrada, exigências e resultado acompanhados",
+      "Orçamento para o que não estiver na lista",
+    ],
+    href: "/app/extrajudicial",
+    open: "/extrajudicial",
+  },
+  {
     slug: "entendimentos",
     group: "gestao_juridica",
     name: "Entendimentos",
@@ -236,9 +249,9 @@ export const TOOLS: Tool[] = [
     slug: "leiloes",
     group: "previdenciario",
     name: "Leilões",
-    text: "Análise de imóvel e pós-arrematação.",
-    points: ["Lista de riscos", "Etapas até a posse"],
-    href: "/app/leiloes",
+    text: "Busca, alertas, relatório do lote e pós-arrematação.",
+    points: ["Leilões públicos de todo o país", "Lista de riscos", "Etapas até a posse"],
+    href: "/app/leiloes/buscar",
   },
   {
     slug: "honorarios",
@@ -338,6 +351,7 @@ export const SOLUTIONS = [
     text: "Conte o que precisa ou faça o pedido com ajuda.",
     tools: [
       "conte-seu-caso",
+      "extrajudicial",
       "marketplace-juridico",
       "protocolo-inss",
       "assistente-ia",

@@ -503,8 +503,52 @@ function Rules({
                 }
               />
             </FormField>
+            <FormField id="appraisal" label="Avaliação e certidões por parceiro, em %">
+              <Input
+                id="appraisal"
+                type="number"
+                min={0}
+                max={50}
+                step={0.5}
+                value={form.appraisalCommissionBps / 100}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    appraisalCommissionBps: Math.round(Number(e.target.value) * 100),
+                  })
+                }
+              />
+            </FormField>
           </>
         ) : null}
+        <FormField id="f-urgent" label="Extrajudicial: acréscimo por urgência, em %">
+          <Input
+            id="f-urgent"
+            type="number"
+            min={0}
+            max={100}
+            value={form.filingUrgentBps / 100}
+            onChange={(e) =>
+              setForm({ ...form, filingUrgentBps: Math.round(Number(e.target.value) * 100) })
+            }
+          />
+        </FormField>
+        <FormField
+          id="f-discount"
+          label="Extrajudicial: desconto de quem volta, em %"
+          hint="Vale a partir do terceiro serviço pago em 30 dias."
+        >
+          <Input
+            id="f-discount"
+            type="number"
+            min={0}
+            max={50}
+            value={form.filingDiscountBps / 100}
+            onChange={(e) =>
+              setForm({ ...form, filingDiscountBps: Math.round(Number(e.target.value) * 100) })
+            }
+          />
+        </FormField>
         <label className="vj-check">
           <input
             type="checkbox"

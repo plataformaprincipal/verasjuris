@@ -219,7 +219,8 @@ export const IA_TABS = [
 ];
 
 export const OPPORTUNITY_TABS = [
-  { href: "/app/oportunidades-publicas", label: "Oportunidades" },
+  { href: "/app/oportunidades-publicas/buscar", label: "Shopping de licitações" },
+  { href: "/app/oportunidades-publicas", label: "Minhas oportunidades" },
   { href: "/app/oportunidades-publicas/salvas", label: "Salvas" },
   { href: "/app/oportunidades-publicas/nova", label: "Cadastro manual" },
 ];
