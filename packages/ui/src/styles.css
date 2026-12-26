@@ -7533,3 +7533,27 @@ details > summary + .vj-table-cards {
 .vj-check-grid legend {
   margin-bottom: var(--vj-space-2);
 }
+
+/* Tema escuro: a lateral continua escura, com texto claro. */
+html[data-theme="dark"] .vj-sidebar {
+  border-right: 1px solid var(--vj-border);
+  background: #0e1626;
+  color: #f5f7fb;
+}
+html[data-theme="dark"] .vj-sidebar :is(.vj-nav a, .vj-nav summary, .vj-brand-text) {
+  color: #f5f7fb;
+}
+@media (max-width: 40rem) {
+  .vj-topbar .vj-theme-toggle {
+    display: none;
+  }
+  .vj-topbar .vj-header-actions {
+    gap: 0;
+  }
+  .vj-topbar .vj-menu > .vj-button {
+    max-width: 6rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

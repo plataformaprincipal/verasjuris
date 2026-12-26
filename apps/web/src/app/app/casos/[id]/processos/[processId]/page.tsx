@@ -116,7 +116,7 @@ export default function ProcessoJudicialDetailPage() {
   const [canRead, setCanRead] = useState(true);
   const [matterTitle, setMatterTitle] = useState("Caso");
   const [matterRef, setMatterRef] = useState("");
-  const [process, setProcess] = useState<JudicialProcessDetail | null>(null);
+  const [caseFile, setCaseFile] = useState<JudicialProcessDetail | null>(null);
   const [parties, setParties] = useState<JudicialProcessParty[]>([]);
   const [lawyers, setLawyers] = useState<JudicialProcessLawyer[]>([]);
   const [movements, setMovements] = useState<JudicialMovement[]>([]);
@@ -145,7 +145,7 @@ export default function ProcessoJudicialDetailPage() {
       }
 
       const detail = processData.process;
-      setProcess(detail);
+      setCaseFile(detail);
 
       const [
         partiesData,
@@ -209,7 +209,7 @@ export default function ProcessoJudicialDetailPage() {
     { label: "Casos", href: "/app/casos" },
     { label: matterRef || matterTitle, href: `/app/casos/${matterId}` },
     { label: "Processos judiciais", href: `/app/casos/${matterId}/processos` },
-    { label: process?.cnjNumber ?? "Processo" },
+    { label: caseFile?.cnjNumber ?? "Processo" },
   ];
 
   if (!canRead) {
@@ -225,7 +225,7 @@ export default function ProcessoJudicialDetailPage() {
 
   if (loading) return <LoadingState label="Carregando processo judicial" />;
 
-  if (error && !process) {
+  if (error && !caseFile) {
     return (
       <div className="vj-stack">
         <Breadcrumb items={breadcrumb} />
@@ -234,11 +234,11 @@ export default function ProcessoJudicialDetailPage() {
     );
   }
 
-  if (!process) return null;
+  if (!caseFile) return null;
 
   const subjects =
-    process.subjects?.map((item) => item.subject?.name ?? item.subjectId).filter(Boolean) ??
-    (process.primarySubject?.name ? [process.primarySubject.name] : []);
+    caseFile.subjects?.map((item) => item.subject?.name ?? item.subjectId).filter(Boolean) ??
+    (caseFile.primarySubject?.name ? [caseFile.primarySubject.name] : []);
 
   const sortedTimeline = [...timeline].sort(
     (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
@@ -254,9 +254,9 @@ export default function ProcessoJudicialDetailPage() {
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
       <PageHeader
-        title={process.cnjNumber}
-        eyebrow={process.tribunal?.acronym ?? process.tribunal?.name ?? "Processo judicial"}
-        description={`${matterTitle} · ${JUDICIAL_STATUS_LABELS[process.status]}`}
+        title={caseFile.cnjNumber}
+        eyebrow={caseFile.tribunal?.acronym ?? caseFile.tribunal?.name ?? "Processo judicial"}
+        description={`${matterTitle} · ${JUDICIAL_STATUS_LABELS[caseFile.status]}`}
         actions={
           <div className="vj-inline-actions">
             <ButtonLink
@@ -284,16 +284,16 @@ export default function ProcessoJudicialDetailPage() {
           <DataBlock title="Identificação CNJ" id="jp-cnj">
             <MetaRow
               label="Número CNJ"
-              value={<span className="vj-technical">{process.cnjNumber}</span>}
+              value={<span className="vj-technical">{caseFile.cnjNumber}</span>}
             />
             <MetaRow
               label="Normalizado"
-              value={<span className="vj-technical">{process.cnjNumberNormalized}</span>}
+              value={<span className="vj-technical">{caseFile.cnjNumberNormalized}</span>}
             />
             <SourceMeta
-              source={process.source}
-              sourceReference={process.sourceReference}
-              sourceUpdatedAt={process.sourceUpdatedAt}
+              source={caseFile.source}
+              sourceReference={caseFile.sourceReference}
+              sourceUpdatedAt={caseFile.sourceUpdatedAt}
             />
           </DataBlock>
 
@@ -301,59 +301,59 @@ export default function ProcessoJudicialDetailPage() {
             <MetaRow
               label="Tribunal"
               value={
-                process.tribunal
-                  ? `${process.tribunal.acronym ?? ""} ${process.tribunal.name}`.trim()
+                caseFile.tribunal
+                  ? `${caseFile.tribunal.acronym ?? ""} ${caseFile.tribunal.name}`.trim()
                   : "—"
               }
             />
-            <MetaRow label="Vara / unidade" value={courtUnitLabel(process)} />
-            <MetaRow label="Comarca" value={districtLabel(process)} />
+            <MetaRow label="Vara / unidade" value={courtUnitLabel(caseFile)} />
+            <MetaRow label="Comarca" value={districtLabel(caseFile)} />
           </DataBlock>
 
           <DataBlock title="Classe e assuntos" id="jp-class">
-            <MetaRow label="Classe" value={process.proceduralClass?.name ?? "—"} />
+            <MetaRow label="Classe" value={caseFile.proceduralClass?.name ?? "—"} />
             <MetaRow label="Assuntos" value={subjects.length > 0 ? subjects.join(", ") : "—"} />
             <MetaRow
               label="Confidencialidade"
-              value={CONFIDENTIALITY_LABELS[process.confidentialityLevel]}
+              value={CONFIDENTIALITY_LABELS[caseFile.confidentialityLevel]}
             />
           </DataBlock>
 
           <DataBlock title="Status e fase" id="jp-status">
             <div className="vj-inline-actions">
-              <Badge tone={judicialStatusTone(process.status)}>
-                {JUDICIAL_STATUS_LABELS[process.status]}
+              <Badge tone={judicialStatusTone(caseFile.status)}>
+                {JUDICIAL_STATUS_LABELS[caseFile.status]}
               </Badge>
             </div>
-            <MetaRow label="Fase atual" value={process.currentPhase?.name ?? "—"} />
-            {process.filingDate ? (
+            <MetaRow label="Fase atual" value={caseFile.currentPhase?.name ?? "—"} />
+            {caseFile.filingDate ? (
               <MetaRow
                 label="Distribuição / ajuizamento"
-                value={new Date(process.filingDate).toLocaleDateString("pt-BR")}
+                value={new Date(caseFile.filingDate).toLocaleDateString("pt-BR")}
               />
             ) : null}
-            {process.distributionDate ? (
+            {caseFile.distributionDate ? (
               <MetaRow
                 label="Data de distribuição"
-                value={new Date(process.distributionDate).toLocaleDateString("pt-BR")}
+                value={new Date(caseFile.distributionDate).toLocaleDateString("pt-BR")}
               />
             ) : null}
-            {process.lastMovementAt ? (
+            {caseFile.lastMovementAt ? (
               <MetaRow
                 label="Última movimentação registrada"
-                value={new Date(process.lastMovementAt).toLocaleString("pt-BR")}
+                value={new Date(caseFile.lastMovementAt).toLocaleString("pt-BR")}
               />
             ) : null}
-            {process.closedAt ? (
+            {caseFile.closedAt ? (
               <MetaRow
                 label="Baixado em"
-                value={new Date(process.closedAt).toLocaleString("pt-BR")}
+                value={new Date(caseFile.closedAt).toLocaleString("pt-BR")}
               />
             ) : null}
-            {process.closureReason ? (
-              <MetaRow label="Motivo da baixa" value={process.closureReason} />
+            {caseFile.closureReason ? (
+              <MetaRow label="Motivo da baixa" value={caseFile.closureReason} />
             ) : null}
-            {process.closureSource ? <SourceMeta source={process.closureSource} /> : null}
+            {caseFile.closureSource ? <SourceMeta source={caseFile.closureSource} /> : null}
           </DataBlock>
 
           <DataBlock title="Partes" id="jp-parties">
@@ -536,7 +536,7 @@ export default function ProcessoJudicialDetailPage() {
               caso.
             </p>
             <ButtonLink
-              href={`/app/casos/${matterId}/documentos?ownerType=judicial_process&ownerId=${process.id}`}
+              href={`/app/casos/${matterId}/documentos?ownerType=judicial_process&ownerId=${caseFile.id}`}
               variant="primary"
             >
               Abrir documentos
@@ -544,14 +544,17 @@ export default function ProcessoJudicialDetailPage() {
           </DataBlock>
 
           <DataBlock title="Fonte e origem" id="jp-source">
-            <MetaRow label="Origem" value={DATA_SOURCE_LABELS[process.source] ?? process.source} />
-            {process.sourceReference ? (
-              <MetaRow label="Referência" value={process.sourceReference} />
+            <MetaRow
+              label="Origem"
+              value={DATA_SOURCE_LABELS[caseFile.source] ?? caseFile.source}
+            />
+            {caseFile.sourceReference ? (
+              <MetaRow label="Referência" value={caseFile.sourceReference} />
             ) : null}
-            {process.sourceUpdatedAt ? (
+            {caseFile.sourceUpdatedAt ? (
               <MetaRow
                 label="Atualizado em"
-                value={new Date(process.sourceUpdatedAt).toLocaleString("pt-BR")}
+                value={new Date(caseFile.sourceUpdatedAt).toLocaleString("pt-BR")}
               />
             ) : (
               <p className="vj-meta">

@@ -20,7 +20,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="vj-top-link"
+      className="vj-top-link vj-theme-toggle"
       aria-label={dark ? "Usar modo claro" : "Usar modo escuro"}
       onClick={() => {
         const { underlineLinks, highlightInteractive, letterSpacing } = loadLocalAccessibility();

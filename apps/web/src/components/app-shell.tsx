@@ -310,7 +310,12 @@ export function AppShell({
             >
               <PanelLeft size={20} aria-hidden="true" />
             </button>
-            <button type="button" className="vj-search-button" onClick={openPalette}>
+            <button
+              type="button"
+              className="vj-search-button"
+              aria-label="Buscar"
+              onClick={openPalette}
+            >
               <Search size={18} aria-hidden="true" />
               <span>Buscar</span>
               <kbd>Ctrl K</kbd>

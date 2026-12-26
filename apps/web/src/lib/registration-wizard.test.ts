@@ -44,7 +44,7 @@ const baseFilled: Partial<WizardState> = {
 
 describe("personas e etapas", () => {
   it("não oferece colaborador nem administrador", () => {
-    expect(PUBLIC_PERSONAS).toHaveLength(7);
+    expect(PUBLIC_PERSONAS).toHaveLength(10);
     expect(PUBLIC_PERSONAS as readonly string[]).not.toContain("employee");
     expect(PUBLIC_PERSONAS as readonly string[]).not.toContain("admin");
   });
