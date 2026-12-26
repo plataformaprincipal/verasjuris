@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Painel" };
 
 const SHORTCUTS = [
   ["/app/juris-one", "Falar com a IA", "ai.use"],
+  ["/app/meu-caso", "Contar um caso", null],
   ["/app/marketplace", "Resolver um problema", null],
   ["/app/assistido", "INSS e outros pedidos", "administrative_process.read"],
   ["/app/casos/novo", "Novo caso", "matter.read"],

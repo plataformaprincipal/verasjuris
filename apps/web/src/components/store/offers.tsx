@@ -1,11 +1,13 @@
 "use client";
 
-import { SERVICE_TEMPLATES } from "@verasjuris/validation";
+import { KIT_KEYS, KITS, SERVICE_TEMPLATES } from "@verasjuris/validation";
 import type { ReactNode } from "react";
 import { money } from "../../lib/integration-hub";
 import { limitText, type StoreProduct } from "../../lib/store";
 
 const GROUPS = [
+  ["kits", "Kits para o seu caso", ["case_kit"]],
+  ["estudos", "Estudos e entendimentos", ["study"]],
   ["servicos", "Serviços feitos com você", ["service"]],
   ["api", "API para o seu sistema", ["api_package"]],
   ["empresas", "Para grandes empresas", ["enterprise", "white_label"]],
@@ -29,7 +31,11 @@ export function Offers({
         <div className="vj-plan-grid">
           {items.map((item) => {
             const template = SERVICE_TEMPLATES[item.sku];
-            const points = template?.points ?? item.limits.map(limitText).filter((text) => text);
+            const kit = KIT_KEYS.map((key) => KITS[key]).find((entry) => entry.sku === item.sku);
+            const points =
+              template?.points ??
+              kit?.includes ??
+              item.limits.map(limitText).filter((text) => text);
             const price = item.oneTimeCents ?? item.monthlyCents;
             return (
               <article key={item.sku} className="vj-plan" aria-labelledby={`of-${item.sku}`}>
@@ -40,7 +46,11 @@ export function Offers({
                   ) : (
                     <>
                       <strong>{money(price ?? 0)}</strong>
-                      {item.oneTimeCents === null ? " por mês" : ""}
+                      {item.oneTimeCents === null
+                        ? item.sku === "STUDY_INSTITUICAO"
+                          ? " por aluno, por mês"
+                          : " por mês"
+                        : ""}
                     </>
                   )}
                 </p>

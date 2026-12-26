@@ -10,6 +10,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/ferramentas",
     "/explorar",
     "/juris-one",
+    "/conte-seu-caso",
+    "/educacao",
     "/marketplace-juridico",
     "/planos",
     "/solucoes",

@@ -68,19 +68,17 @@ export const closePartnerCaseSchema = z.object({
   feeCents: z.number().int().min(0).max(100_000_000).default(0),
 });
 
-export const PARTNER_BILLING_MODES = ["off", "commission", "monthly"] as const;
+export const PARTNER_BILLING_MODES = ["off", "monthly"] as const;
 export type PartnerBillingMode = (typeof PARTNER_BILLING_MODES)[number];
 export const PARTNER_BILLING_LABELS: Record<PartnerBillingMode, string> = {
   off: "Desligada",
-  commission: "Comissão por caso",
   monthly: "Mensalidade fixa",
 };
 
-/** Cobrar do parceiro só depois de um advogado validar o modelo (Estatuto da OAB, art. 34). */
+/** Sem comissão sobre honorário. Cobrar mensalidade só depois de um advogado validar o modelo (Estatuto da OAB, art. 34). */
 export const partnerProgramSchema = z
   .object({
     mode: z.enum(PARTNER_BILLING_MODES),
-    commissionBps: z.number().int().min(0).max(5000),
     monthlyCents: z.number().int().min(0).max(1_000_000),
     legalReviewer: z.string().trim().max(200).default(""),
     legalReviewConfirmed: z.boolean().default(false),

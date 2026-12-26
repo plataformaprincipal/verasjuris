@@ -143,6 +143,12 @@ export function limitText({ key, value }: StoreLimit): string | null {
       return `Primeira resposta em urgência em até ${n} minutos`;
     case "service.sessions":
       return value === 1 ? "1 encontro on-line" : `${n} encontros on-line`;
+    case "insights.areas":
+      return "Você escolhe a área";
+    case "insights.all":
+      return "Entendimentos de todas as áreas";
+    case "study.all":
+      return "Trilhas à venda, sem pagar de novo";
     case "module.AI_ESTUDOS":
       return "Tutor com simulados";
     default:

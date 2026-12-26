@@ -2,6 +2,7 @@
 
 import { Breadcrumb, ErrorState, LoadingState, PageHeader } from "@verasjuris/ui";
 import { useEffect, useState } from "react";
+import { StudyShelf } from "../../components/cases/study-shelf";
 import { SectionTabs } from "../../components/ai-ui";
 import { CoursesCards, EDUCATION_PUBLIC_TABS, TracksList } from "../../components/education-ui";
 import {
@@ -49,6 +50,7 @@ export default function EducacaoHomePage() {
       {error ? <ErrorState title="Erro">{error}</ErrorState> : null}
       {!loading && !error ? (
         <>
+          <StudyShelf />
           <section className="vj-stack">
             <h2 className="vj-subtitle">Cursos em destaque</h2>
             <CoursesCards items={courses} />

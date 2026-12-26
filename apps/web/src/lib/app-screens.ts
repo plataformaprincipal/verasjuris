@@ -2,6 +2,7 @@
 export const APP_SCREENS = [
   ["/app/juris-one", "Juris One"],
   ["/app/especialistas", "Especialistas"],
+  ["/app/meu-caso", "Conte seu caso"],
   ["/app/marketplace", "Marketplace"],
   ["/explorar", "Rede"],
   ["/app/espacos", "Espaços"],
@@ -12,6 +13,7 @@ export const APP_SCREENS = [
   ["/app/tarefas", "Tarefas"],
   ["/app/horas", "Horas"],
   ["/app/estudos", "Estudos"],
+  ["/app/entendimentos", "Entendimentos"],
   ["/app/diligencias", "Diligências"],
   ["/app/pesquisa", "Pesquisa jurídica"],
   ["/app/documentos", "Arquivos"],

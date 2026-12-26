@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  Alert,
-  Button,
-  ErrorState,
-  Input,
-  LoadingState,
-  PageHeader,
-  Select,
-} from "@verasjuris/ui";
+import { Alert, Button, ErrorState, Input, LoadingState, PageHeader, Select } from "@verasjuris/ui";
 import { STUDY_FORMATS, type StudyFormat } from "@verasjuris/validation";
 import { useEffect, useState } from "react";
 import { cents } from "../../../../components/market/quote-form";
@@ -82,7 +74,9 @@ function SaleForm({
 }) {
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState<StudyFormat>(item.format ?? "trilha");
-  const [price, setPrice] = useState(item.priceCents || STUDY_FORMATS[item.format ?? "trilha"].priceCents);
+  const [price, setPrice] = useState(
+    item.priceCents || STUDY_FORMATS[item.format ?? "trilha"].priceCents,
+  );
   const id = `s-${item.id}`;
   return (
     <form

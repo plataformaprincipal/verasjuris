@@ -5,6 +5,8 @@ import type { Media } from "./media";
 export type Quote = {
   id: string;
   protocol: string;
+  /** Área do direito, quando o pedido vai a um advogado. */
+  area: string | null;
   /** Situação do encaminhamento interno. */
   routing: string | null;
   title: string;
@@ -140,6 +142,8 @@ export type DeskPartner = {
   registration: string | null;
   presentation: string;
   categoryIds: string[];
+  /** Áreas do direito em que o advogado atua. */
+  areaKeys: string[];
   states: string[];
   remote: boolean;
   available: boolean;
@@ -155,6 +159,7 @@ export type Desk = {
     id: string;
     title: string;
     category: string;
+    area: string | null;
     description: string;
     city: string | null;
     state: string | null;

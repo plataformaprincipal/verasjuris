@@ -2,6 +2,7 @@
 
 import { Alert, Button, Input, LoadingState, Select, Textarea } from "@verasjuris/ui";
 import { useEffect, useState } from "react";
+import { AreaOptions } from "../cases/area-options";
 import { hubError, isApiFailure } from "../../lib/integration-hub";
 import { market, STATES, type Category, type MyQuote } from "../../lib/market";
 
@@ -17,11 +18,13 @@ export function cents(value: FormDataEntryValue | null): number | undefined {
 export function QuoteForm({
   orgId,
   title,
+  areaKey,
   onDone,
   onCancel,
 }: {
   orgId: string;
   title?: string;
+  areaKey?: string;
   onDone: (items: MyQuote[]) => void;
   onCancel: () => void;
 }) {
@@ -49,6 +52,7 @@ export function QuoteForm({
         setBusy(true);
         const res = await market.requestQuote(orgId, {
           categoryId,
+          areaKey: text("area"),
           title: text("title"),
           description: text("description"),
           city: text("city"),
@@ -87,6 +91,17 @@ export function QuoteForm({
           ))}
         </Select>
       </label>
+      {chosen?.regulated ? (
+        <label className="vj-stack" htmlFor="q-direito">
+          Área do direito
+          <Select id="q-direito" name="area" required defaultValue={areaKey ?? ""}>
+            <option value="" disabled>
+              Escolha
+            </option>
+            <AreaOptions />
+          </Select>
+        </label>
+      ) : null}
       <label className="vj-stack" htmlFor="q-titulo">
         Título
         <Input

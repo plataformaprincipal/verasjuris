@@ -16,14 +16,13 @@ import {
   getDefaultGuide,
   KIT_KEYS,
   KITS,
-  LEGAL_AREA_GROUPS,
-  LEGAL_AREAS,
   type KitKey,
   type OrganizedStory,
 } from "@verasjuris/validation";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Markdown } from "../../../../components/assistant/markdown";
+import { AreaOptions } from "../../../../components/cases/area-options";
 import { uploadOrgDocument } from "../../../../components/document-picker";
 import { cents } from "../../../../components/market/quote-form";
 import { Checkout } from "../../../../components/store/checkout";
@@ -155,7 +154,9 @@ function Review({ orgId, story, act, busy, onSaved }: Props & { onSaved: () => v
   const [areaKey, setAreaKey] = useState(story.areaKey ?? "");
   const [caseKey, setCaseKey] = useState(story.caseKey ?? "");
   const organized = story.organized ?? EMPTY;
-  const [facts, setFacts] = useState(organized.facts);
+  const [facts, setFacts] = useState(() =>
+    organized.facts.map((fact) => ({ ...fact, id: crypto.randomUUID() })),
+  );
   const area = findLegalArea(areaKey);
   const chosen = area?.cases.find((item) => item.key === caseKey);
   const questions = [
@@ -216,15 +217,7 @@ function Review({ orgId, story, act, busy, onSaved }: Props & { onSaved: () => v
             }}
           >
             <option value="">Escolha</option>
-            {LEGAL_AREA_GROUPS.map((group) => (
-              <optgroup key={group} label={group}>
-                {LEGAL_AREAS.filter((item) => item.group === group).map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
+            <AreaOptions />
           </Select>
         </label>
         <label htmlFor="r-caso">
@@ -264,14 +257,18 @@ function Review({ orgId, story, act, busy, onSaved }: Props & { onSaved: () => v
       <fieldset className="vj-stack">
         <legend>Fatos, em ordem</legend>
         {facts.map((fact, index) => (
-          <div key={index} className="vj-fact">
+          <div key={fact.id} className="vj-fact">
             <Input
               aria-label={`Quando, fato ${index + 1}`}
               placeholder="Quando"
               maxLength={60}
               value={fact.when}
               onChange={(event) =>
-                setFacts(facts.map((item, i) => (i === index ? { ...item, when: event.target.value } : item)))
+                setFacts(
+                  facts.map((item, i) =>
+                    i === index ? { ...item, when: event.target.value } : item,
+                  ),
+                )
               }
             />
             <Input
@@ -279,7 +276,11 @@ function Review({ orgId, story, act, busy, onSaved }: Props & { onSaved: () => v
               maxLength={800}
               value={fact.what}
               onChange={(event) =>
-                setFacts(facts.map((item, i) => (i === index ? { ...item, what: event.target.value } : item)))
+                setFacts(
+                  facts.map((item, i) =>
+                    i === index ? { ...item, what: event.target.value } : item,
+                  ),
+                )
               }
             />
             <Button
@@ -292,7 +293,10 @@ function Review({ orgId, story, act, busy, onSaved }: Props & { onSaved: () => v
           </div>
         ))}
         <div>
-          <Button variant="secondary" onClick={() => setFacts([...facts, { when: "", what: "" }])}>
+          <Button
+            variant="secondary"
+            onClick={() => setFacts([...facts, { id: crypto.randomUUID(), when: "", what: "" }])}
+          >
             Mais um fato
           </Button>
         </div>
@@ -353,7 +357,9 @@ function Documents({ orgId, story, act, busy }: Props) {
   const save = (label: string, patch: { done?: boolean; documentId?: string }) =>
     act(() =>
       cases.update(orgId, story.id, {
-        documents: story.documents.map((item) => (item.label === label ? { ...item, ...patch } : item)),
+        documents: story.documents.map((item) =>
+          item.label === label ? { ...item, ...patch } : item,
+        ),
       }),
     );
   return (
@@ -408,7 +414,17 @@ function Paths({ story }: { story: Story }) {
   if (!area) return null;
   const guides = area.guides.flatMap((key) => {
     const guide = getDefaultGuide(key);
-    return guide ? [{ key, label: guide.services.map((item) => item.name).slice(0, 2).join(", ") }] : [];
+    return guide
+      ? [
+          {
+            key,
+            label: guide.services
+              .map((item) => item.name)
+              .slice(0, 2)
+              .join(", "),
+          },
+        ]
+      : [];
   });
   return (
     <section className="vj-card vj-stack" aria-labelledby="caminhos">
@@ -454,7 +470,10 @@ function Kit({ orgId, story, act, busy }: Props) {
               <Markdown text={story.kit} />
             </div>
             <div className="vj-inline-actions">
-              <a className="vj-button vj-button-primary" href={cases.kitUrl(orgId, story.id, "pdf")}>
+              <a
+                className="vj-button vj-button-primary"
+                href={cases.kitUrl(orgId, story.id, "pdf")}
+              >
                 Baixar PDF
               </a>
               <a

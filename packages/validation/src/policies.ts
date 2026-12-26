@@ -19,7 +19,12 @@ O serviço é prestado pelo profissional contratado, que responde por ele. O Ver
 - Serviço de advocacia só é encaminhado a advogado com a OAB conferida e quando esse encaminhamento estiver liberado na plataforma.
 
 ## Pagamento
-O cliente paga à plataforma pelo Asaas. O valor fica reservado e só é repassado ao profissional depois da entrega aceita, descontada a taxa do pagamento e a comissão, quando houver. O profissional vê todos os descontos antes de receber.
+O cliente paga à plataforma pelo Asaas. O valor fica reservado e só é repassado ao profissional depois da entrega aceita, descontadas a taxa do pagamento e a comissão. O profissional vê todos os descontos antes de receber.
+
+## Comissão da plataforma
+- Serviços que não são de advocacia, como tradução, perícia, cálculos e despachante: 10% do valor.
+- Cursos, materiais e produtos digitais de terceiros: 15% do valor.
+- Honorários de advogado: nenhuma comissão. O advogado paga apenas o plano que contratar.
 
 ## Entrega
 O cliente tem 7 dias para confirmar a entrega, pedir ajuste ou abrir disputa. Sem resposta nesse prazo, a entrega é considerada aceita.

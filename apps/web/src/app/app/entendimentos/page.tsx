@@ -17,6 +17,9 @@ import { hubError, isApiFailure } from "../../../lib/integration-hub";
 import { study, type InsightPage } from "../../../lib/study";
 import { useOrgContext } from "../../../lib/use-org-context";
 
+/** Um campo por área contratada. */
+const SLOTS = LEGAL_AREAS.map((_area, index) => `Área-${index + 1}`);
+
 export default function InsightsPage() {
   const { orgId } = useOrgContext();
   const [data, setData] = useState<InsightPage | null>(null);
@@ -68,10 +71,10 @@ export default function InsightsPage() {
             {access.limit === 1 ? "Sua área" : `Suas ${access.limit} áreas`}
           </h2>
           <div className="vj-filters">
-            {Array.from({ length: Math.min(access.limit, 36) }, (_item, index) => (
-              <label key={index} htmlFor={`e-${index}`}>
-                Área {index + 1}
-                <Select id={`e-${index}`} name="area" defaultValue={access.chosen[index] ?? ""}>
+            {SLOTS.slice(0, access.limit).map((slot, index) => (
+              <label key={slot} htmlFor={slot}>
+                {slot.replace("-", " ")}
+                <Select id={slot} name="area" defaultValue={access.chosen[index] ?? ""}>
                   <option value="">Escolha</option>
                   {LEGAL_AREAS.map((area) => (
                     <option key={area.key} value={area.key}>

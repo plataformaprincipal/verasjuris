@@ -51,6 +51,8 @@ export type RoutingDesk = {
     title: string;
     category: string;
     categoryId: string;
+    areaKey: string | null;
+    area: string | null;
     state: string | null;
     status: string;
     routingStatus: string;

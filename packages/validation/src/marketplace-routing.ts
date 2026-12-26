@@ -12,8 +12,10 @@ export type Need = {
   actions: NeedAction[];
 };
 const guide = (label: string) => ({ label, href: "/app/assistido" });
-const voice = { label: "Contar por voz", href: "/app/juris-one?voz=1" };
-const explain = { label: "Entender a situação com a IA", href: "/app/juris-one" };
+const tell = (area = "") => ({
+  label: "Contar meu caso",
+  href: `/app/meu-caso${area ? `?area=${area}` : ""}`,
+});
 
 export const NEEDS: Need[] = [
   {
@@ -21,6 +23,7 @@ export const NEEDS: Need[] = [
     name: "INSS e aposentadoria",
     text: "Benefício negado, revisão, tempo de contribuição.",
     actions: [
+      tell("previdenciario"),
       { label: "Pedir ou recorrer no INSS, passo a passo", href: "/app/assistido/inss" },
       { label: "Conferir o CNIS", href: "/app/previdenciario" },
     ],
@@ -29,43 +32,44 @@ export const NEEDS: Need[] = [
     key: "trabalho",
     name: "Trabalho",
     text: "Demissão, verbas, horas extras, assédio.",
-    actions: [{ label: "Calcular verbas", href: "/app/trabalhista" }, explain, voice],
+    actions: [{ label: "Calcular verbas", href: "/app/trabalhista" }, tell("trabalhista")],
   },
   {
     key: "consumidor",
     name: "Consumidor",
     text: "Compra com defeito, cobrança indevida, plano de saúde.",
-    actions: [guide("Reclamar nos canais oficiais, passo a passo"), explain, voice],
+    actions: [guide("Reclamar nos canais oficiais, passo a passo"), tell("consumidor")],
   },
   {
     key: "familia",
     name: "Família e herança",
     text: "Divórcio, pensão, guarda, inventário.",
-    actions: [explain, voice],
+    actions: [tell("familia")],
   },
   {
     key: "imoveis",
     name: "Imóveis",
     text: "Aluguel, compra, condomínio, registro.",
-    actions: [guide("Pedir certidões e registros"), explain, voice],
+    actions: [guide("Pedir certidões e registros"), tell("imobiliario")],
   },
   {
     key: "banco",
     name: "Banco e dívidas",
     text: "Juros, fraude, nome negativado.",
-    actions: [guide("Ver Registrato, Serasa e SPC"), explain, voice],
+    actions: [guide("Ver Registrato, Serasa e SPC"), tell("bancario")],
   },
   {
     key: "impostos",
     name: "Impostos",
     text: "Dívida ativa, restituição, MEI, Simples.",
-    actions: [guide("Resolver na Receita e na PGFN"), explain, voice],
+    actions: [guide("Resolver na Receita e na PGFN"), tell("tributario")],
   },
   {
     key: "orgaos",
     name: "Órgãos públicos",
     text: "Pedidos, recursos e multas em órgãos.",
     actions: [
+      tell("administrativo"),
       guide("Abrir pedido com guia"),
       { label: "Consultar fontes oficiais", href: "/app/consultas" },
     ],
@@ -75,6 +79,7 @@ export const NEEDS: Need[] = [
     name: "Empresa",
     text: "Contratos, sócios, marca, cobrança.",
     actions: [
+      tell("empresarial"),
       { label: "Acompanhar marca no INPI", href: "/app/inpi" },
       { label: "Criar e controlar contratos", href: "/app/contratos" },
     ],
@@ -83,31 +88,31 @@ export const NEEDS: Need[] = [
     key: "acidentes",
     name: "Danos e acidentes",
     text: "Acidente, dano moral, responsabilidade.",
-    actions: [explain, voice],
+    actions: [tell("civel_e_contratos")],
   },
   {
     key: "criminal",
     name: "Criminal",
     text: "Intimação da polícia, defesa, audiência.",
-    actions: [explain, voice],
+    actions: [tell("criminal")],
   },
   {
     key: "saude",
     name: "Saúde",
     text: "Remédio, cirurgia ou exame negado.",
-    actions: [guide("Reclamar na ANS e no SUS"), explain, voice],
+    actions: [guide("Reclamar na ANS e no SUS"), tell("saude")],
   },
   {
     key: "direitos",
     name: "Direitos fundamentais",
     text: "Discriminação, dados pessoais, documentos.",
-    actions: [explain, voice],
+    actions: [tell()],
   },
   {
     key: "outros",
     name: "Outra necessidade",
     text: "Conte e ajudamos a organizar.",
-    actions: [explain, voice],
+    actions: [tell()],
   },
 ];
 

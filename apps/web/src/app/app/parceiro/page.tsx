@@ -167,7 +167,7 @@ export default function PartnerPage() {
 }
 
 function Statement({ panel, items }: { panel: PartnerPanel; items: PartnerPanel["cases"] }) {
-  const charges = panel.billing === "commission" || panel.totals.commissionCents > 0;
+  const charges = panel.totals.commissionCents > 0;
   return (
     <section className="vj-hub-group" aria-labelledby="extrato">
       <h2 id="extrato">Extrato</h2>

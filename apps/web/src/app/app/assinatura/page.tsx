@@ -26,6 +26,7 @@ import {
   type StoreOrder,
   type StoreProduct,
 } from "../../../lib/store";
+import { study, type MyStudy } from "../../../lib/study";
 import { useOrgContext } from "../../../lib/use-org-context";
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "");
@@ -37,6 +38,7 @@ export default function SubscriptionPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [billing, setBilling] = useState<Billing>("monthly");
   const [buying, setBuying] = useState<StoreProduct | null>(null);
+  const [mine, setMine] = useState<MyStudy | null>(null);
   const [asking, setAsking] = useState<StoreProduct | null>(null);
   const [accepting, setAccepting] = useState<Proposal | null>(null);
   const [paying, setPaying] = useState<StoreOrder | null>(null);
@@ -60,6 +62,11 @@ export default function SubscriptionPage() {
     if (product?.canBuy) setBuying(product);
     else if (product?.proposal) setAsking(product);
   }, [data]);
+
+  useEffect(() => {
+    if (!orgId || buying?.type !== "course") return;
+    void study.mine(orgId).then((res) => !isApiFailure(res) && setMine(res));
+  }, [orgId, buying]);
 
   const onPaid = useCallback(() => {
     setBuying(null);
@@ -103,6 +110,7 @@ export default function SubscriptionPage() {
     (item) =>
       item.type !== "plan" &&
       item.type !== "ai_module" &&
+      item.type !== "course" &&
       !OFFER_TYPES.has(item.type) &&
       item.available,
   );
@@ -152,6 +160,7 @@ export default function SubscriptionPage() {
           product={buying}
           billing={billing}
           proposal={accepting}
+          discountBps={mine?.discountSkus.includes(buying.sku) ? mine.discountBps : 0}
           onClose={() => {
             setBuying(null);
             setAccepting(null);

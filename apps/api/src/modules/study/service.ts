@@ -94,7 +94,7 @@ export async function courseDiscount(
 /** O que a conta já tem, para a tela não oferecer de novo. */
 export async function myStudy(db: AppDatabase, account: SessionAccount, organizationId: string) {
   const entitlements = new EntitlementService(db);
-  const [mine, campus, discountBps] = await Promise.all([
+  const [mine, campus, discountBps, trails] = await Promise.all([
     db.query.courseEnrollments.findMany({
       where: and(
         eq(courseEnrollments.userId, account.user.id),
@@ -104,8 +104,20 @@ export async function myStudy(db: AppDatabase, account: SessionAccount, organiza
     }),
     entitlements.checkFeature({ organizationId, featureKey: "study.all" }),
     studentDiscount(db, organizationId),
+    db.query.educationCourses.findMany({
+      where: and(
+        eq(educationCourses.saleFormat, "trilha"),
+        isNotNull(educationCourses.saleApprovedAt),
+      ),
+      columns: { id: true },
+    }),
   ]);
-  return { owned: mine.map((row) => row.courseId), campus: campus.allowed, discountBps };
+  return {
+    owned: mine.map((row) => row.courseId),
+    campus: campus.allowed,
+    discountBps,
+    discountSkus: discountBps ? trails.map((row) => courseSku(row.id)) : [],
+  };
 }
 
 /** Aluno de instituição assinante entra nas trilhas sem pagar de novo. */

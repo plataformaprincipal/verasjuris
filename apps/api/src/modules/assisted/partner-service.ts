@@ -85,8 +85,8 @@ async function notify(db: AppDatabase, userId: string, title: string, message: s
 export async function getProgram(db: AppDatabase) {
   const row = await db.query.partnerProgram.findFirst();
   return {
-    mode: row?.mode ?? ("off" as const),
-    commissionBps: row?.commissionBps ?? 0,
+    // Comissão sobre honorário não existe mais (EOAB, art. 34, III e IV).
+    mode: row?.mode === "monthly" ? ("monthly" as const) : ("off" as const),
     monthlyCents: row?.monthlyCents ?? 0,
     legalReviewer: row?.legalReviewer ?? null,
     legalReviewedAt: row?.legalReviewedAt?.toISOString() ?? null,
@@ -335,14 +335,13 @@ export async function acceptCase(
   if (!offered || offered.clientUserId === account.user.id || !matches(partner, offered)) {
     throw new AppError("NOT_FOUND", "Caso não encontrado.");
   }
-  const program = await getProgram(ctx.db);
   const [row] = await ctx.db
     .update(partnerCases)
     .set({
       status: "accepted",
       partnerUserId: account.user.id,
       acceptedAt: new Date(),
-      commissionBps: program.mode === "commission" ? program.commissionBps : 0,
+      commissionBps: 0,
       updatedAt: new Date(),
     })
     .where(and(eq(partnerCases.id, id), eq(partnerCases.status, "open")))
@@ -735,7 +734,6 @@ export async function saveProgram(
   requirePlatformPermission(account, "platform.payments.approve");
   const values = {
     mode: input.mode,
-    commissionBps: input.commissionBps,
     monthlyCents: input.monthlyCents,
     legalReviewer: input.legalReviewer || null,
     legalReviewedAt: input.legalReviewConfirmed ? new Date() : null,

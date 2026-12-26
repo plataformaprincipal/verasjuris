@@ -82,8 +82,8 @@ const PATHS = [
   {
     icon: LifeBuoy,
     title: "Preciso de ajuda jurídica",
-    text: "Conte o que precisa e veja o caminho.",
-    href: "/marketplace-juridico",
+    text: "Conte o que aconteceu e veja o caminho.",
+    href: "/conte-seu-caso",
   },
 ] as const;
 

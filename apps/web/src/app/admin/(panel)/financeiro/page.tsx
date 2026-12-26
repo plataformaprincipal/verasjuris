@@ -463,15 +463,15 @@ function Rules({
             checked={form.partnerCommissionEnabled}
             onChange={(e) => setForm({ ...form, partnerCommissionEnabled: e.target.checked })}
           />
-          Cobrar comissão dos profissionais
+          Cobrar comissão de serviços que não são de advocacia
         </label>
         {form.partnerCommissionEnabled ? (
           <>
-            <Alert tone="warning" title="Antes de ligar, valide com um advogado">
+            <Alert tone="info" title="Honorários ficam sempre fora">
               O Estatuto da OAB (art. 34, III e IV) proíbe agenciar causas com participação nos
-              honorários.
+              honorários. O sistema aplica 0% em toda categoria de advocacia.
             </Alert>
-            <FormField id="commission" label="Comissão em %">
+            <FormField id="commission" label="Tradução, perícia, cálculos e outros serviços, em %">
               <Input
                 id="commission"
                 type="number"
@@ -483,6 +483,22 @@ function Rules({
                   setForm({
                     ...form,
                     partnerCommissionBps: Math.round(Number(e.target.value) * 100),
+                  })
+                }
+              />
+            </FormField>
+            <FormField id="digital" label="Cursos, materiais e produtos digitais, em %">
+              <Input
+                id="digital"
+                type="number"
+                min={0}
+                max={50}
+                step={0.5}
+                value={form.digitalCommissionBps / 100}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    digitalCommissionBps: Math.round(Number(e.target.value) * 100),
                   })
                 }
               />

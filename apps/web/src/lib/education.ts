@@ -30,6 +30,9 @@ export type EducationCourse = {
   coverDocumentId?: string | null;
   priceCents?: number | null;
   currency: string;
+  saleFormat?: string | null;
+  onSale?: boolean;
+  saleSku?: string | null;
   certificateEnabled: boolean;
   publishedAt?: string | null;
   createdAt: string;

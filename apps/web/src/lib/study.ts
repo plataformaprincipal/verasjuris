@@ -36,7 +36,12 @@ export type InsightPage = {
   items: Insight[];
   more: boolean;
 };
-export type MyStudy = { owned: string[]; campus: boolean; discountBps: number };
+export type MyStudy = {
+  owned: string[];
+  campus: boolean;
+  discountBps: number;
+  discountSkus: string[];
+};
 export type AdminStudyItem = StudyItem & {
   status: string;
   organization: string | null;

@@ -124,7 +124,14 @@ describe("marketplace centralizado", () => {
       400,
     );
     await as(ana, "PUT", "/marketplace/desk", partner("Ana", { categoryIds: [opinion] }), 400);
-    await as(ana, "PUT", "/marketplace/desk", partner("Ana", { kind: "legal" }), 409);
+    await as(ana, "PUT", "/marketplace/desk", partner("Ana", { kind: "legal" }), 400);
+    await as(
+      ana,
+      "PUT",
+      "/marketplace/desk",
+      partner("Ana", { kind: "legal", areaKeys: ["familia"] }),
+      409,
+    );
   });
 
   it("sem parceiro avisa o cliente e a equipe; aprovado, recebe na próxima rodada", async () => {
@@ -226,7 +233,9 @@ describe("marketplace centralizado", () => {
       legal: true,
       legalReviewer: "Dra. Teste, OAB/PB 1",
     });
-    expect((await ask(opinion)).items[0].routing).toBe("no_partner");
+    await ask(opinion, {}, 400);
+    const asked = await ask(opinion, { areaKey: "familia" });
+    expect(asked.items[0]).toMatchObject({ routing: "no_partner", area: "Família" });
     await database.db.insert(partnerAccounts).values({
       userId: bia.id,
       professionalName: "Bia Silva",
@@ -241,10 +250,38 @@ describe("marketplace centralizado", () => {
       bia,
       "PUT",
       "/marketplace/desk",
-      partner("Bia Silva", { kind: "legal", profession: "Advogada", categoryIds: [opinion] }),
+      partner("Bia Silva", {
+        kind: "legal",
+        profession: "Advogada",
+        categoryIds: [opinion],
+        areaKeys: ["tributario"],
+      }),
     );
     expect(desk.partner).toMatchObject({ status: "approved", registration: "OAB/PB 123" });
+    // Caso de família não vai a quem só atua em tributário, nem pela mão do Admin.
     await advanceRoutings({ db: database.db });
-    expect(await offers(bia)).toHaveLength(1);
+    expect(await offers(bia)).toHaveLength(0);
+    const board = await as(admin, "GET", "/platform/marketplace/routing");
+    const waiting = board.requests.find((item: Json) => item.areaKey === "familia");
+    await as(
+      admin,
+      "POST",
+      `/platform/marketplace/routing/requests/${waiting.id}/assign`,
+      { partnerUserId: bia.id },
+      409,
+    );
+    await as(
+      bia,
+      "PUT",
+      "/marketplace/desk",
+      partner("Bia Silva", {
+        kind: "legal",
+        profession: "Advogada",
+        categoryIds: [opinion],
+        areaKeys: ["tributario", "familia"],
+      }),
+    );
+    await advanceRoutings({ db: database.db });
+    expect((await offers(bia))[0]).toMatchObject({ area: "Família" });
   });
 });
