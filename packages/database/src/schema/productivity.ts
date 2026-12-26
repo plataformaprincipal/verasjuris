@@ -553,6 +553,8 @@ export const notifications = pgTable(
     resourceType: text("resource_type"),
     resourceId: uuid("resource_id"),
     readAt: timestamp("read_at", { withTimezone: true, mode: "date" }),
+    /** Quando foi para o aparelho (ou a pessoa não tem aparelho ligado). */
+    pushedAt: timestamp("pushed_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [

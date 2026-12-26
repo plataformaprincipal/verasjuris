@@ -9,6 +9,7 @@ import { AreaForm } from "./area-form";
 import { Connections } from "./connections";
 import { ListEditor, ListRemoval } from "./list-editor";
 import { ListView } from "./list-view";
+import { Rules } from "./rules";
 import { useMenu } from "./menu";
 
 /** Uma área inteira. `attached` = embaixo da tela pronta de um módulo do sistema. */
@@ -28,7 +29,9 @@ export function AreaView({ areaKey, attached = false }: { areaKey: string; attac
       if (isApiFailure(res)) setFailure(hubError(res));
       else {
         setPage(res);
-        setTab(res.lists.find((list) => !list.archived)?.id ?? "");
+        const wanted = new URLSearchParams(window.location.search).get("lista");
+        const open = res.lists.filter((list) => !list.archived);
+        setTab((open.find((list) => list.id === wanted) ?? open[0])?.id ?? "");
       }
     });
     return () => {
@@ -92,6 +95,7 @@ export function AreaView({ areaKey, attached = false }: { areaKey: string; attac
       {form === "area" ? (
         <AreaForm
           area={area}
+          space={canManage && !page.canConnect}
           onCancel={closeForm}
           onSubmit={async (body) => {
             const res = await backoffice.updateArea(area.key, body);
@@ -108,7 +112,7 @@ export function AreaView({ areaKey, attached = false }: { areaKey: string; attac
       <nav className="vj-market-tabs" aria-label={`Partes de ${area.name}`}>
         {lists.filter((item) => !item.archived).map((item) => tabButton(item.id, item.name))}
         {hasAds ? tabButton("ads", "Anúncios") : null}
-        {canManage ? tabButton("links", "Integrações") : null}
+        {page.canConnect ? tabButton("links", "Integrações") : null}
         {canManage ? (
           <Button variant="secondary" onClick={() => setForm("new")}>
             Nova lista
@@ -140,6 +144,9 @@ export function AreaView({ areaKey, attached = false }: { areaKey: string; attac
               </Button>
             ) : null}
           </div>
+          {canManage && !page.canConnect ? (
+            <Rules key={`r${list.id}`} list={list} onPage={setPage} />
+          ) : null}
           <ListView key={`${list.id}:${JSON.stringify(list.fields)}`} list={list} page={page} />
         </>
       ) : attached ? null : (

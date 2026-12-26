@@ -15,6 +15,7 @@ import {
   updateLawyerAvailabilitySchema,
   uuidSchema,
 } from "@verasjuris/validation";
+import { requireLegalRouting } from "../marketplace/routing.js";
 import type { FastifyInstance } from "fastify";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
 import {
@@ -89,6 +90,7 @@ export async function registerOnlineLawyerRoutes(app: FastifyInstance, deps: Api
 
   app.post(`${root}/online-legal-requests`, async (request, reply) => {
     const account = await requireAccount(deps, request);
+    await requireLegalRouting(deps.db);
     const input = parseInput(createOnlineLegalRequestSchema, request.body);
     const result = await createOnlineLegalRequest(
       deps.db,

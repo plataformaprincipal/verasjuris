@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { users } from "./identity.js";
+import { organizations, users } from "./identity.js";
 
 const moment = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const person = (name: string) => uuid(name).references(() => users.id, { onDelete: "set null" });
@@ -31,8 +31,25 @@ export type BackofficeFieldRow = {
   required?: boolean;
 };
 
+export type BackofficeRule = {
+  id: string;
+  /** Registro novo, chegada a uma etapa ou data próxima. */
+  on: "created" | "stage" | "due";
+  stage?: string;
+  field?: string;
+  days?: number;
+  do: "notify" | "task";
+  /** Campo "Pessoa da equipe" do registro; vazio = quem criou o registro. */
+  personField?: string;
+  text: string;
+};
+
 export const backofficeAreas = pgTable("backoffice_areas", {
   key: text("key").primaryKey(),
+  /** Nulo = sistema interno do VerasJuris; preenchido = espaço de uma organização cliente. */
+  organizationId: uuid("organization_id").references(() => organizations.id, {
+    onDelete: "cascade",
+  }),
   /** Bloco do menu em que a área aparece. */
   section: text("section").notNull(),
   name: text("name").notNull(),
@@ -59,6 +76,7 @@ export const backofficeLists = pgTable(
     fields: jsonb("fields").$type<BackofficeFieldRow[]>().notNull().default([]),
     /** Campo de escolha usado como etapa no quadro. */
     statusField: text("status_field"),
+    rules: jsonb("rules").$type<BackofficeRule[]>().notNull().default([]),
     position: integer("position").notNull().default(0),
     archivedAt: moment("archived_at"),
     ...stamps,
@@ -86,6 +104,30 @@ export const backofficeRecords = pgTable(
   (table) => [
     index("backoffice_records_list_idx").on(table.listId, table.createdAt),
     uniqueIndex("backoffice_records_external_unique").on(table.listId, table.externalId),
+  ],
+);
+
+/** Cada automação roda uma vez por registro e ocasião. Também é o histórico. */
+export const backofficeRuleRuns = pgTable(
+  "backoffice_rule_runs",
+  {
+    recordId: uuid("record_id")
+      .notNull()
+      .references(() => backofficeRecords.id, { onDelete: "cascade" }),
+    ruleId: text("rule_id").notNull(),
+    stamp: text("stamp").notNull(),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => backofficeLists.id, { onDelete: "cascade" }),
+    result: text("result").notNull(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "backoffice_rule_runs_pk",
+      columns: [table.recordId, table.ruleId, table.stamp],
+    }),
+    index("backoffice_rule_runs_list_idx").on(table.listId, table.createdAt),
   ],
 );
 

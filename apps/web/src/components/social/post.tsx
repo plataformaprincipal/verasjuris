@@ -69,14 +69,20 @@ function rich(
 
 export function Composer({
   value,
+  groupId,
   onDone,
   onCancel,
 }: {
   value?: Post;
+  groupId?: string;
   onDone: (post: Post) => void;
   onCancel?: () => void;
 }) {
   const id = useId();
+  const [kind, setKind] = useState<Post["kind"]>(value?.kind ?? "post");
+  const [title, setTitle] = useState(value?.title ?? "");
+  const [options, setOptions] = useState(["", ""]);
+  const [days, setDays] = useState(3);
   const [body, setBody] = useState(value?.body ?? "");
   const [files, setFiles] = useState<Media[]>(value?.attachments ?? []);
   const [mentions, setMentions] = useState(value?.mentions ?? []);
@@ -109,6 +115,16 @@ export function Composer({
             .filter((item) => body.includes(`@${item.name}`))
             .map((item) => item.userId),
           visibility,
+          ...(kind === "article" ? { title: title.trim() } : {}),
+          ...(value
+            ? {}
+            : {
+                kind,
+                ...(groupId ? { groupId } : {}),
+                ...(kind === "poll"
+                  ? { poll: { options: options.map((item) => item.trim()).filter(Boolean), days } }
+                  : {}),
+              }),
         };
         const res = value ? await network.edit(value.id, input) : await network.publish(input);
         setBusy(false);
@@ -117,21 +133,100 @@ export function Composer({
           setBody("");
           setFiles([]);
           setMentions([]);
+          setTitle("");
+          setOptions(["", ""]);
+          setKind("post");
         }
         onDone(res.post);
       }}
     >
+      {value ? null : (
+        <fieldset className="vj-inline-actions" aria-label="Tipo de publicação">
+          {(
+            [
+              ["post", "Publicação"],
+              ["article", "Artigo"],
+              ["poll", "Enquete"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className="vj-chat-switch"
+              aria-pressed={kind === key}
+              onClick={() => setKind(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {kind === "article" ? (
+        <input
+          className="vj-input"
+          aria-label="Título do artigo"
+          placeholder="Título do artigo"
+          required
+          maxLength={160}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      ) : null}
       <label htmlFor={id} className="vj-visually-hidden">
         Texto da publicação
       </label>
       <Textarea
         id={id}
-        rows={3}
-        maxLength={5_000}
+        rows={kind === "article" ? 14 : 3}
+        maxLength={kind === "article" ? 60_000 : 5_000}
         value={body}
         onChange={(event) => setBody(event.target.value)}
-        placeholder="Compartilhe algo. Use #assunto e @nome."
+        placeholder={
+          kind === "poll"
+            ? "Qual é a pergunta?"
+            : kind === "article"
+              ? "Escreva o artigo. Cite as fontes."
+              : "Compartilhe algo. Use #assunto e @nome."
+        }
       />
+      {kind === "poll" && !value ? (
+        <fieldset className="vj-stack">
+          <legend className="vj-visually-hidden">Opções da enquete</legend>
+          {options.map((option, index) => (
+            <input
+              // biome-ignore lint/suspicious/noArrayIndexKey: a posição é a identidade da opção.
+              key={index}
+              className="vj-input"
+              aria-label={`Opção ${index + 1}`}
+              placeholder={`Opção ${index + 1}`}
+              required={index < 2}
+              maxLength={80}
+              value={option}
+              onChange={(event) =>
+                setOptions(options.map((item, at) => (at === index ? event.target.value : item)))
+              }
+            />
+          ))}
+          <div className="vj-inline-actions">
+            {options.length < 6 ? (
+              <Button variant="ghost" onClick={() => setOptions([...options, ""])}>
+                Mais uma opção
+              </Button>
+            ) : null}
+            <Select
+              aria-label="Duração"
+              value={days}
+              onChange={(event) => setDays(Number(event.target.value))}
+            >
+              {[1, 3, 7, 14, 30].map((item) => (
+                <option key={item} value={item}>
+                  {item === 1 ? "1 dia" : `${item} dias`}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </fieldset>
+      ) : null}
       {found.length ? (
         <fieldset className="vj-inline-actions" aria-label="Pessoas encontradas">
           {found.map((person) => (
@@ -154,21 +249,24 @@ export function Composer({
         value={files}
         onChange={setFiles}
         onError={setError}
+        max={10}
         label="Foto, vídeo ou arquivo"
       />
       {error ? <Alert tone="error" title={error} /> : null}
       <div className="vj-inline-actions">
-        <Select
-          aria-label="Quem pode ver"
-          value={visibility}
-          onChange={(event) => setVisibility(event.target.value)}
-        >
-          {Object.entries(VISIBILITY).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </Select>
+        {groupId || value?.group ? null : (
+          <Select
+            aria-label="Quem pode ver"
+            value={visibility}
+            onChange={(event) => setVisibility(event.target.value)}
+          >
+            {Object.entries(VISIBILITY).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        )}
         <Button type="submit" loading={busy} disabled={!body.trim() && !files.length}>
           {value ? "Salvar" : "Publicar"}
         </Button>
@@ -295,14 +393,45 @@ export function PostCard({
       </PersonLine>
       <p className="vj-meta">
         <a href={`/explorar?post=${post.id}`}>{when(post.publishedAt ?? post.createdAt)}</a>
-        {post.visibility === "public" ? "" : `, ${VISIBILITY[post.visibility] ?? ""}`}
+        {post.group ? (
+          <>
+            , em <a href={`/explorar?grupo=${post.group.id}`}>{post.group.name}</a>
+          </>
+        ) : post.visibility === "public" ? (
+          ""
+        ) : (
+          `, ${VISIBILITY[post.visibility] ?? ""}`
+        )}
       </p>
+      {post.title ? (
+        <h2 className="vj-article-title" translate="no">
+          {expanded ? post.title : <a href={`/explorar?post=${post.id}`}>{post.title}</a>}
+        </h2>
+      ) : null}
       {post.body ? (
         <p className="vj-prewrap" translate="no">
-          {rich(post.body, post.mentions ?? [], actions.onTag, actions.onOpen)}
+          {rich(
+            post.kind === "article" && !expanded ? `${post.body.slice(0, 320)}…` : post.body,
+            post.mentions ?? [],
+            actions.onTag,
+            actions.onOpen,
+          )}
         </p>
       ) : null}
-      <MediaList items={post.attachments ?? []} />
+      {post.kind === "article" && !expanded ? (
+        <p>
+          <a href={`/explorar?post=${post.id}`}>
+            Ler o artigo, {Math.max(1, Math.round(post.body.split(/\s+/).length / 200))} min
+          </a>
+        </p>
+      ) : null}
+      {post.poll ? (
+        <PollView
+          poll={post.poll}
+          onVote={(optionId) => void toggle((id) => network.vote(id, optionId))}
+        />
+      ) : null}
+      <MediaList items={post.attachments ?? []} carousel />
       <div className="vj-post-actions">
         <button
           type="button"
@@ -321,7 +450,7 @@ export function PostCard({
         >
           <MessageCircle size={18} aria-hidden="true" /> {post.commentCount}
         </button>
-        {post.visibility === "public" && !mine ? (
+        {post.visibility === "public" && !post.group && !mine ? (
           <button
             type="button"
             aria-pressed={post.repostedByMe}
@@ -358,6 +487,47 @@ export function PostCard({
         />
       ) : null}
     </article>
+  );
+}
+
+function PollView({
+  poll,
+  onVote,
+}: {
+  poll: NonNullable<Post["poll"]>;
+  onVote: (optionId: string) => void;
+}) {
+  const results = poll.options.every((option) => option.votes !== null);
+  return (
+    <div className="vj-poll">
+      {poll.options.map((option) => {
+        const share = poll.total ? Math.round(((option.votes ?? 0) / poll.total) * 100) : 0;
+        return poll.mine || poll.ended ? (
+          <div key={option.id} className="vj-poll-result">
+            <span>
+              {option.text}
+              {poll.mine === option.id ? " (seu voto)" : ""}
+            </span>
+            <span>{share}%</span>
+            <meter min={0} max={100} value={share} aria-label={`${option.text}: ${share}%`} />
+          </div>
+        ) : (
+          <button
+            key={option.id}
+            type="button"
+            className="vj-poll-option"
+            onClick={() => onVote(option.id)}
+          >
+            {option.text}
+            {results ? ` (${option.votes})` : ""}
+          </button>
+        );
+      })}
+      <p className="vj-meta">
+        {poll.total} {poll.total === 1 ? "voto" : "votos"}. {poll.ended ? "Terminou" : "Termina"} em{" "}
+        {when(poll.endsAt)}
+      </p>
+    </div>
   );
 }
 

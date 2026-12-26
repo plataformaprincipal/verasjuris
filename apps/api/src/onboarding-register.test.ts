@@ -61,7 +61,7 @@ describe("onboarding register multi-persona", () => {
       account: { user: { email: string; onboardingPersona?: string | null } };
     }>();
     expect(body.status).toBe("created");
-    expect(body.redirectTo).toBe("/portal");
+    expect(body.redirectTo).toBe("/app");
     expect(body.emailVerified).toBe(false);
     expect(body.account.user.email).toBe("ana.cliente@exemplo.com");
     expect(body.account.user.onboardingPersona).toBe("client_pf");

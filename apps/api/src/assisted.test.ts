@@ -13,7 +13,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { notifyAssistedDeadlines } from "./modules/assisted/service.js";
-import { call, registerVerified } from "./test-helpers.js";
+import { call, registerVerified, setMarketplace } from "./test-helpers.js";
 
 // biome-ignore lint/suspicious/noExplicitAny: respostas heterogêneas nos testes.
 type Json = Record<string, any>;
@@ -37,6 +37,7 @@ describe("Assistido, consultas e parceiros", () => {
   beforeAll(async () => {
     database = await started;
     await seedReferenceData(database.db);
+    await setMarketplace(database.db, { mode: "catalog", legal: true });
     app = await buildApp({
       db: database.db,
       logger: false,

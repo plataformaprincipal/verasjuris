@@ -11,6 +11,7 @@ import {
 } from "@verasjuris/ui";
 import { useEffect, useState } from "react";
 import { PostsPanel } from "../../../../components/backoffice/posts";
+import { AdminGroups } from "../../../../components/social/admin-groups";
 import { MediaList } from "../../../../components/media/media";
 import { api, dateTime, hubError, isApiFailure } from "../../../../lib/integration-hub";
 import type { Media } from "../../../../lib/media";
@@ -143,6 +144,7 @@ export default function AdminSocialPage() {
         </article>
       ))}
       <PostsPanel />
+      <AdminGroups />
     </div>
   );
 }

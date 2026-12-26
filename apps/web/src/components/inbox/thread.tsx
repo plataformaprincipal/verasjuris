@@ -7,6 +7,7 @@ import { hubError, isApiFailure } from "../../lib/integration-hub";
 import type { Media } from "../../lib/media";
 import type { ApiFailure } from "../../lib/types";
 import { MediaList, MediaPicker } from "../media/media";
+import { VoiceNote } from "../media/voice-note";
 
 type Result = Promise<Conversation | ApiFailure>;
 
@@ -49,7 +50,7 @@ export function ThreadView({
     // Só busca de novo com a tela aberta.
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void load();
-    }, 15_000);
+    }, 8_000);
     return () => window.clearInterval(timer);
   }, [load]);
   const count = data?.items.length ?? 0;
@@ -137,6 +138,7 @@ export function ThreadView({
         />
         <div className="vj-chat-compose-bar">
           <MediaPicker value={files} onChange={setFiles} onError={setError} />
+          <VoiceNote onError={setError} onDone={(media) => setFiles((all) => [...all, media])} />
           <span className="vj-chat-send">
             <Button type="submit" loading={busy} disabled={!text.trim() && !files.length}>
               Enviar

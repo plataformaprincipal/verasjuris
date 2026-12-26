@@ -3,11 +3,18 @@
 import { Alert, Button, ButtonLink, Dialog, EmptyState, LoadingState } from "@verasjuris/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { hubError, isApiFailure } from "../../lib/integration-hub";
-import { network, type Connection, type Person, type Post } from "../../lib/network";
+import {
+  network,
+  type Connection,
+  type GroupPage,
+  type Person,
+  type Post,
+} from "../../lib/network";
 import { withRedirect } from "../../lib/safe-redirect";
 import { NoticeList } from "../notices";
 import { PersonLine } from "./avatar";
 import { Composer, PostCard, type CardActions } from "./post";
+import { GroupHeader, Groups } from "./groups";
 import { ProfileHeader } from "./profile";
 import { ReportDialog, type ReportTarget } from "./report";
 import { Stories } from "./stories";
@@ -18,12 +25,15 @@ type View =
   | { kind: "search"; q: string }
   | { kind: "post"; id: string }
   | { kind: "profile"; id: string }
+  | { kind: "groups" }
+  | { kind: "group"; id: string }
   | { kind: "people" }
   | { kind: "notices" };
 
 const FEEDS = [
   ["recent", "Recentes"],
   ["trending", "Em alta"],
+  ["articles", "Artigos"],
   ["following", "Seguindo"],
   ["saved", "Salvos"],
 ] as const;
@@ -36,6 +46,8 @@ function fromUrl(): View {
   if (get("perfil")) return { kind: "profile", id: get("perfil")! };
   if (get("assunto")) return { kind: "tag", tag: get("assunto")! };
   if (get("busca")) return { kind: "search", q: get("busca")! };
+  if (get("grupo")) return { kind: "group", id: get("grupo")! };
+  if (get("aba") === "grupos") return { kind: "groups" };
   if (get("aba") === "pessoas") return { kind: "people" };
   if (get("aba") === "avisos") return { kind: "notices" };
   return { kind: "feed", mode: FEEDS.find(([key]) => key === get("aba"))?.[0] ?? "recent" };
@@ -52,7 +64,11 @@ function toUrl(view: View) {
             ? { busca: view.q }
             : view.kind === "feed"
               ? { aba: view.mode }
-              : { aba: view.kind === "people" ? "pessoas" : "avisos" };
+              : view.kind === "group"
+                ? { grupo: view.id }
+                : view.kind === "groups"
+                  ? { aba: "grupos" }
+                  : { aba: view.kind === "people" ? "pessoas" : "avisos" };
   return `/explorar?${new URLSearchParams(query)}`;
 }
 
@@ -90,8 +106,19 @@ export function Network() {
     [me, go],
   );
 
+  const [role, setRole] = useState<string | null>(null);
+  const onGroup = useCallback((page: GroupPage) => {
+    setRole(page.role);
+    // Acabou de entrar: agora dá para ler.
+    if (page.canRead) {
+      setError(null);
+      void network
+        .feed({ groupId: page.group.id })
+        .then((res) => !isApiFailure(res) && setPosts(res.items));
+    }
+  }, []);
   const load = useCallback(async (from: View, after?: string) => {
-    if (from.kind === "people" || from.kind === "notices") return;
+    if (["people", "notices", "groups"].includes(from.kind)) return;
     if (from.kind === "post") {
       const res = await network.post(from.id);
       if (isApiFailure(res)) setError(hubError(res));
@@ -105,7 +132,9 @@ export function Network() {
       return;
     }
     const res = await network.feed({
-      mode: from.kind === "feed" ? from.mode : "recent",
+      mode: from.kind === "feed" && from.mode !== "articles" ? from.mode : "recent",
+      ...(from.kind === "feed" && from.mode === "articles" ? { kind: "article" } : {}),
+      ...(from.kind === "group" ? { groupId: from.id } : {}),
       ...(from.kind === "tag" ? { hashtag: from.tag } : {}),
       ...(from.kind === "search" ? { q: from.q } : {}),
       ...(from.kind === "profile" ? { authorUserId: from.id } : {}),
@@ -118,6 +147,7 @@ export function Network() {
   useEffect(() => {
     if (!view) return;
     setPosts(null);
+    setRole(null);
     setCursor(null);
     setError(null);
     void load(view);
@@ -135,6 +165,12 @@ export function Network() {
     ),
     ...(me
       ? [
+          {
+            key: "groups",
+            label: "Grupos",
+            to: { kind: "groups" as const },
+            on: view.kind === "groups" || view.kind === "group",
+          },
           {
             key: "people",
             label: "Pessoas",
@@ -209,7 +245,21 @@ export function Network() {
       {view.kind === "profile" ? (
         <ProfileHeader key={view.id} userId={view.id} actions={actions} />
       ) : null}
-      {view.kind === "people" ? (
+      {view.kind === "group" && me ? (
+        <GroupHeader
+          key={view.id}
+          id={view.id}
+          onPage={onGroup}
+          onLeft={() => go({ kind: "groups" })}
+          onPerson={actions.onOpen}
+        />
+      ) : null}
+      {view.kind === "group" && role ? (
+        <Composer groupId={view.id} onDone={(post) => setPosts((now) => [post, ...(now ?? [])])} />
+      ) : null}
+      {view.kind === "groups" ? (
+        <Groups onOpen={(id) => go({ kind: "group", id })} />
+      ) : view.kind === "people" ? (
         <People actions={actions} />
       ) : view.kind === "notices" ? (
         <NoticeList />

@@ -9,12 +9,14 @@ export const POLICIES = {
     title: "Política do marketplace",
     href: "/politicas/marketplace",
     body: `## Quem presta o serviço
-O serviço é prestado pelo profissional contratado, que responde por ele. O VerasJuris oferece a vitrine, o pagamento, a conversa e o atendimento. A contratação de advogado cria relação direta entre cliente e advogado, com sigilo profissional.
+O serviço é prestado pelo profissional contratado, que responde por ele. O VerasJuris organiza o pedido, o pagamento, a conversa e o atendimento. A contratação de advogado cria relação direta entre cliente e advogado, com sigilo profissional.
 
-## Quem pode anunciar
-- Advogados com inscrição na OAB conferida pela administração.
-- Profissionais de outras áreas e autores de produtos digitais aprovados pela administração.
-- Anúncios de advocacia seguem o Código de Ética da OAB e o Provimento 205/2021: sem promessa de resultado, sem comparação com colegas, sem preço, desconto ou cupom na vitrine.
+## Como o pedido chega ao profissional
+- O cliente conta o que precisa. A plataforma encaminha o pedido a um profissional por vez, conforme a área, o estado, a disponibilidade e a quantidade de atendimentos em andamento.
+- O profissional tem prazo para responder. Se recusar ou não responder, o pedido passa ao próximo. Se não houver ninguém, o cliente é avisado e nada é cobrado.
+- Não há vitrine, anúncio, destaque pago nem comparação entre profissionais. Ninguém paga para receber pedidos antes.
+- Só atende quem teve o cadastro conferido pela administração. Antes de contratar, o cliente vê o nome, a profissão e o registro de quem vai atender.
+- Serviço de advocacia só é encaminhado a advogado com a OAB conferida e quando esse encaminhamento estiver liberado na plataforma.
 
 ## Pagamento
 O cliente paga à plataforma pelo Asaas. O valor fica reservado e só é repassado ao profissional depois da entrega aceita, descontada a taxa do pagamento e a comissão, quando houver. O profissional vê todos os descontos antes de receber.
@@ -29,11 +31,11 @@ O cliente tem 7 dias para confirmar a entrega, pedir ajuste ou abrir disputa. Se
 - Em desacordo, abra uma disputa em até 30 dias. O repasse fica parado até a decisão da administração.
 
 ## O que não é permitido
-- Anúncio falso, ilegal ou com dados de terceiros.
+- Cadastro falso, serviço ilegal ou uso de dados de terceiros.
 - Pagamento por fora para fugir das regras de proteção.
 - Avaliação comprada ou combinada.
 
-O descumprimento pode levar à retirada do anúncio, à suspensão da conta e à devolução ao cliente.`,
+O descumprimento pode levar à suspensão da conta e à devolução ao cliente.`,
   },
   "uso-aceitavel": {
     title: "Política de uso aceitável",

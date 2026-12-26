@@ -98,6 +98,8 @@ export const organizations = pgTable(
     status: organizationStatusEnum("status").notNull().default("active"),
     /** Org interna VerasJuris Control — não confundir com cliente. */
     internalCompany: boolean("internal_company").notNull().default(false),
+    /** Tipo de ambiente (advogado, estudante…). Nulo = conta antiga, com todos os módulos. */
+    persona: text("persona"),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, {
       onDelete: "set null",
     }),

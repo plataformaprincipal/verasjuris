@@ -62,7 +62,7 @@ export function TopBell() {
   );
 }
 
-export function NoticeList() {
+export function NoticeList({ limit }: { limit?: number }) {
   const [items, setItems] = useState<Notice[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -81,7 +81,7 @@ export function NoticeList() {
   if (!items.length) return <p className="vj-meta">Nenhum aviso.</p>;
   return (
     <div className="vj-stack">
-      {items.some((item) => !item.read) ? (
+      {!limit && items.some((item) => !item.read) ? (
         <div>
           <Button
             variant="secondary"
@@ -95,7 +95,7 @@ export function NoticeList() {
         </div>
       ) : null}
       <ul className="vj-notices">
-        {items.map((item) => (
+        {(limit ? items.slice(0, limit) : items).map((item) => (
           <li key={item.id} className={item.read ? undefined : "is-new"}>
             {item.href ? <a href={item.href}>{item.title}</a> : <strong>{item.title}</strong>}
             {item.read ? null : <span className="vj-visually-hidden">Novo</span>}

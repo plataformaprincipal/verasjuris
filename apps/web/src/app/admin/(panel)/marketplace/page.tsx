@@ -14,13 +14,16 @@ import {
 import { ORDER_STAGE } from "@verasjuris/validation";
 import { useEffect, useState, type FormEvent } from "react";
 import { cents } from "../../../../components/market/quote-form";
+import { Routing } from "../../../../components/market/routing";
 import { hubError, isApiFailure, money } from "../../../../lib/integration-hub";
 import { marketAdmin, type Coupon, type MarketAdmin } from "../../../../lib/market-admin";
 
 const TABS = [
-  ["orders", "Pedidos"],
+  ["routing", "Solicitações"],
+  ["partners", "Parceiros"],
+  ["rules", "Regras"],
+  ["orders", "Contratados"],
   ["disputes", "Disputas"],
-  ["services", "Anúncios"],
   ["categories", "Categorias"],
   ["coupons", "Cupons"],
 ] as const;
@@ -30,7 +33,7 @@ type Run = (action: () => ReturnType<typeof marketAdmin.all>) => Promise<boolean
 export default function AdminMarketplacePage() {
   const [data, setData] = useState<MarketAdmin | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("orders");
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("routing");
   useEffect(() => {
     void marketAdmin
       .all()
@@ -96,12 +99,12 @@ export default function AdminMarketplacePage() {
         ))}
       </nav>
       {error ? <Alert tone="error" title={error} /> : null}
-      {tab === "orders" ? (
+      {tab === "routing" || tab === "partners" || tab === "rules" ? (
+        <Routing view={tab} />
+      ) : tab === "orders" ? (
         <Orders data={data} run={run} />
       ) : tab === "disputes" ? (
         <Disputes data={data} run={run} />
-      ) : tab === "services" ? (
-        <Services data={data} run={run} />
       ) : tab === "categories" ? (
         <Categories data={data} run={run} />
       ) : (
@@ -254,38 +257,6 @@ function Disputes({ data, run }: { data: MarketAdmin; run: Run }) {
   );
 }
 
-function Services({ data, run }: { data: MarketAdmin; run: Run }) {
-  if (!data.services.length) return <p className="vj-meta">Nenhum anúncio ainda.</p>;
-  return (
-    <ul className="vj-rows">
-      {data.services.map((item) => (
-        <li key={item.id}>
-          <div>
-            <a href={`/marketplace-juridico/${item.id}`}>{item.title}</a>
-            <p className="vj-meta">
-              {item.partner}, {item.category}
-            </p>
-            <Badge tone={item.hiddenReason ? "error" : item.active ? "success" : "neutral"}>
-              {item.hiddenReason ? "Retirado" : item.active ? "No ar" : "Pausado"}
-            </Badge>
-            {item.hiddenReason ? <p>{item.hiddenReason}</p> : null}
-          </div>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              if (item.hiddenReason) return void run(() => marketAdmin.hide(item.id, null));
-              const reason = window.prompt("Motivo, que o profissional vai ler:");
-              if (reason?.trim()) void run(() => marketAdmin.hide(item.id, reason.trim()));
-            }}
-          >
-            {item.hiddenReason ? "Voltar ao ar" : "Retirar do ar"}
-          </Button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Categories({ data, run }: { data: MarketAdmin; run: Run }) {
   const [open, setOpen] = useState<string | null>(null);
   const editing = data.categories.find((item) => item.id === open);
@@ -305,6 +276,10 @@ function Categories({ data, run }: { data: MarketAdmin; run: Run }) {
               parentId: form.get("parent") || null,
               regulated: form.get("regulated") === "on",
               active: form.get("active") === "on",
+              questions: String(form.get("questions") ?? "")
+                .split("\n")
+                .map((line) => line.trim())
+                .filter(Boolean),
             }),
           );
           if (ok) {
@@ -347,9 +322,18 @@ function Categories({ data, run }: { data: MarketAdmin; run: Run }) {
               ))}
           </Select>
         </label>
+        <label className="vj-stack" htmlFor="c-perguntas">
+          Perguntas ao cliente, uma por linha
+          <Textarea
+            id="c-perguntas"
+            name="questions"
+            rows={4}
+            defaultValue={editing?.questions.join("\n")}
+          />
+        </label>
         <label className="vj-check">
           <input type="checkbox" name="regulated" defaultChecked={editing?.regulated ?? true} />
-          Serviço de advocacia (sem preço e sem cupom na vitrine, regra da OAB)
+          Serviço de advocacia (só vai a advogado com OAB conferida)
         </label>
         <label className="vj-check">
           <input type="checkbox" name="active" defaultChecked={editing?.active ?? true} />

@@ -386,7 +386,9 @@ export async function createConnection(
   input: z.infer<typeof connectionInputSchema>,
   meta: RequestMeta,
 ) {
-  await openArea(ctx.db, account, areaKey, "manage");
+  requirePlatformPermission(account, "platform.backoffice.manage");
+  const owner = await openArea(ctx.db, account, areaKey, "manage");
+  if (owner.organizationId) throw new AppError("NOT_FOUND", "Área não encontrada.");
   const def = providerDef(input.provider)!;
   await assertList(ctx.db, areaKey, input.listId, def.kind);
   const { config, secret } = splitFields(def, input.fields, {});

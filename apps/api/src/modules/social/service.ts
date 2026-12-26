@@ -12,6 +12,8 @@ import {
   socialFollows,
   socialHides,
   socialNotifications,
+  socialGroups,
+  socialPollVotes,
   socialPostLikes,
   socialPosts,
   socialProfiles,
@@ -25,6 +27,7 @@ import { and, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from "dr
 import { escapeLike, iso } from "../ai/shared.js";
 import type { RequestMeta } from "../auth/service.js";
 import { attachMedia } from "../media/service.js";
+import { canReadGroup, requireMember } from "./groups.js";
 
 type DbTx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
@@ -160,8 +163,18 @@ async function serializePost(
     bookmarkedByMe = Boolean(bookmark);
     repostedByMe = Boolean(repost);
   }
+  const [group, poll] = await Promise.all([
+    row.groupId
+      ? db.query.socialGroups.findFirst({ where: eq(socialGroups.id, row.groupId) })
+      : null,
+    row.poll ? readPoll(db, row, viewerUserId ?? null) : null,
+  ]);
   return {
     id: row.id,
+    kind: row.kind,
+    title: row.title,
+    group: group ? { id: group.id, name: group.name } : null,
+    poll,
     authorUserId: row.authorUserId,
     organizationId: row.organizationId,
     body: row.body,
@@ -188,6 +201,59 @@ async function serializePost(
     repostedByMe,
     author,
   };
+}
+
+/** O resultado aparece para quem votou, para o autor e para todos quando termina. */
+async function readPoll(
+  db: AppDatabase | DbTx,
+  row: typeof socialPosts.$inferSelect,
+  viewerId: string | null,
+) {
+  const votes = await db
+    .select({
+      optionId: socialPollVotes.optionId,
+      n: sql<number>`count(*)::int`,
+      mine: sql<boolean>`coalesce(bool_or(${socialPollVotes.userId} = ${viewerId}::uuid), false)`,
+    })
+    .from(socialPollVotes)
+    .where(eq(socialPollVotes.postId, row.id))
+    .groupBy(socialPollVotes.optionId);
+  const mine = votes.find((vote) => vote.mine)?.optionId ?? null;
+  const ended = new Date(row.poll!.endsAt) <= new Date();
+  const show = ended || mine !== null || row.authorUserId === viewerId;
+  return {
+    endsAt: row.poll!.endsAt,
+    ended,
+    mine,
+    total: votes.reduce((sum, vote) => sum + vote.n, 0),
+    options: row.poll!.options.map((option) => ({
+      ...option,
+      votes: show ? (votes.find((vote) => vote.optionId === option.id)?.n ?? 0) : null,
+    })),
+  };
+}
+
+export async function votePoll(
+  db: AppDatabase,
+  account: SessionAccount,
+  postId: string,
+  optionId: string,
+) {
+  const post = await readablePost(db, account.user.id, postId);
+  if (post.groupId) await requireMember(db, post.groupId, account.user.id);
+  if (!post.poll?.options.some((option) => option.id === optionId)) {
+    throw new AppError("NOT_FOUND", "Esta opção não existe.");
+  }
+  if (new Date(post.poll.endsAt) <= new Date()) {
+    throw new AppError("CONFLICT", "Esta enquete já terminou.");
+  }
+  const [vote] = await db
+    .insert(socialPollVotes)
+    .values({ postId, userId: account.user.id, optionId })
+    .onConflictDoNothing()
+    .returning();
+  if (!vote) throw new AppError("CONFLICT", "Você já votou nesta enquete.");
+  return { post: await serializePost(db, post, account.user.id) };
 }
 
 function serializeComment(
@@ -219,6 +285,31 @@ async function requirePost(
     throw new AppError("NOT_FOUND", "Não encontramos esta publicação.");
   }
   return row;
+}
+
+/** Porta única de leitura: rascunho, só eu, conexões, grupo e bloqueio. */
+async function readablePost(
+  db: AppDatabase,
+  viewerId: string | null,
+  postId: string,
+  options: { ignoreBlock?: boolean } = {},
+) {
+  const row = await requirePost(db, postId);
+  const missing = () => new AppError("NOT_FOUND", "Não encontramos esta publicação.");
+  if (!options.ignoreBlock && viewerId) {
+    if ((await viewerBlockSet(db, viewerId)).has(row.authorUserId)) throw missing();
+  }
+  if (row.authorUserId === viewerId) return row;
+  if (row.status !== "published") throw missing();
+  if (row.groupId) {
+    if (!(await canReadGroup(db, row.groupId, viewerId))) throw missing();
+    return row;
+  }
+  if (row.visibility === "public") return row;
+  if (row.visibility === "connections" && viewerId) {
+    if (await areConnected(db, viewerId, row.authorUserId)) return row;
+  }
+  throw missing();
 }
 
 async function viewerBlockSet(db: AppDatabase | DbTx, viewerUserId: string) {
@@ -350,13 +441,35 @@ export async function createPost(
     status?: "published" | "draft";
     mediaIds?: string[];
     mentionUserIds?: string[];
+    kind?: "post" | "article" | "poll";
+    title?: string;
+    groupId?: string;
+    poll?: { options: string[]; days: number };
   },
   meta: RequestMeta,
   deps?: SocialModuleDeps,
 ) {
   consumeRateLimit(deps, `social:post:${account.user.id}`, "publicação");
   await ensureSocialProfile(db, account.user.id);
-  const visibility = input.visibility ?? "public";
+  const kind = input.kind ?? "post";
+  if (kind === "article" && (!input.title || input.body.length < 200)) {
+    throw new AppError("VALIDATION_ERROR", "O artigo precisa de título e de ao menos 200 letras.");
+  }
+  if (kind !== "article" && input.body.length > 5_000) {
+    throw new AppError("VALIDATION_ERROR", "A publicação passa de 5.000 letras. Use um artigo.");
+  }
+  if (kind === "poll" && (!input.poll || !input.body)) {
+    throw new AppError("VALIDATION_ERROR", "Escreva a pergunta e as opções da enquete.");
+  }
+  const group = input.groupId
+    ? (await requireMember(db, input.groupId, account.user.id)).group
+    : null;
+  // No grupo quem decide é o grupo: fechado, só membros leem.
+  const visibility = group
+    ? group.privacy === "public"
+      ? "public"
+      : "private"
+    : (input.visibility ?? "public");
   let status = input.status ?? "published";
   if (visibility === "draft") status = "draft";
   const now = new Date();
@@ -372,6 +485,19 @@ export async function createPost(
     .values({
       attachments,
       mentions,
+      kind,
+      title: input.title ? sanitizeText(input.title) : null,
+      groupId: group?.id ?? null,
+      poll:
+        kind === "poll"
+          ? {
+              options: input.poll!.options.map((text, i) => ({
+                id: `o${i + 1}`,
+                text: sanitizeText(text),
+              })),
+              endsAt: new Date(now.getTime() + input.poll!.days * 86_400_000).toISOString(),
+            }
+          : null,
       authorUserId: account.user.id,
       body: sanitizeText(input.body),
       visibility,
@@ -442,6 +568,7 @@ export async function updatePost(
     hashtags?: string;
     linkUrl?: string;
     status?: "published" | "draft";
+    title?: string;
   },
   meta: RequestMeta,
 ) {
@@ -456,6 +583,14 @@ export async function updatePost(
     patch.hashtags = hashtagsOf(input.body);
     patch.mentions = existing.mentions.filter((item) => input.body!.includes(`@${item.name}`));
   }
+  if (input.title !== undefined && existing.kind === "article") {
+    patch.title = sanitizeText(input.title) || existing.title;
+  }
+  if (existing.kind !== "article" && (input.body?.length ?? 0) > 5_000) {
+    throw new AppError("VALIDATION_ERROR", "A publicação passa de 5.000 letras.");
+  }
+  // Em grupo a visibilidade é a do grupo e não muda na edição.
+  if (existing.groupId) input = { ...input, visibility: undefined };
   if (input.visibility !== undefined) patch.visibility = input.visibility;
   if (input.legalCategory !== undefined) {
     patch.legalCategory = input.legalCategory ? sanitizeText(input.legalCategory) : null;
@@ -531,8 +666,13 @@ export async function getFeed(
     q?: string;
     hashtag?: string;
     authorUserId?: string;
+    groupId?: string;
+    kind?: "article" | "poll";
   },
 ) {
+  if (query.groupId && !(await canReadGroup(db, query.groupId, account?.user.id ?? null))) {
+    throw new AppError("AUTHORIZATION_ERROR", "Entre no grupo para ler as publicações.");
+  }
   const mode = query.mode ?? "recent";
   const limit = query.limit ?? 20;
   const viewerId = account?.user.id ?? null;
@@ -546,7 +686,10 @@ export async function getFeed(
 
   const filters: SQL[] = [eq(socialPosts.status, "published"), isNull(socialPosts.deletedAt)];
 
-  if (mode === "saved") {
+  if (query.kind) filters.push(eq(socialPosts.kind, query.kind));
+  if (query.groupId) {
+    filters.push(eq(socialPosts.groupId, query.groupId));
+  } else if (mode === "saved") {
     // visibility filter applied after join via bookmarks
   } else if (mode === "following") {
     // authors filtered below
@@ -567,7 +710,16 @@ export async function getFeed(
       sql`(${socialPosts.authorUserId} = ${query.authorUserId} or ${socialPosts.visibility} = 'public' and exists (select 1 from ${socialReposts} r where r.post_id = ${socialPosts.id} and r.user_id = ${query.authorUserId}))`,
     );
   }
-  if (query.q) filters.push(ilike(socialPosts.body, `%${escapeLike(query.q)}%`));
+  // Fora do grupo, o que é dele não aparece no perfil nem no feed de quem não participa.
+  if (!query.groupId && mode !== "saved") {
+    filters.push(
+      sql`(${socialPosts.groupId} is null or exists (select 1 from ${socialGroups} g where g.id = ${socialPosts.groupId} and g.privacy = 'public' and g.removed_at is null))`,
+    );
+  }
+  if (query.q) {
+    const term = `%${escapeLike(query.q)}%`;
+    filters.push(or(ilike(socialPosts.body, term), ilike(socialPosts.title, term))!);
+  }
   if (query.hashtag) {
     filters.push(sql`${query.hashtag} = any(string_to_array(${socialPosts.hashtags}, ' '))`);
   }
@@ -664,6 +816,11 @@ export async function getFeed(
 
   const items = [];
   for (const row of filtered) {
+    if (mode === "saved") {
+      // Salvou quando podia ler: se o autor fechou, a publicação sai da lista.
+      const ok = await readablePost(db, viewerId, row.id).catch(() => null);
+      if (!ok) continue;
+    }
     items.push(await serializePost(db, row, viewerId));
   }
   const last = filtered[filtered.length - 1];
@@ -674,32 +831,8 @@ export async function getFeed(
 }
 
 export async function getPost(db: AppDatabase, account: SessionAccount | null, postId: string) {
-  const row = await requirePost(db, postId);
   const viewerId = account?.user.id ?? null;
-
-  if (row.status !== "published" || row.visibility !== "public") {
-    if (!viewerId) {
-      throw new AppError("NOT_FOUND", "Não encontramos esta publicação.");
-    }
-    if (row.authorUserId !== viewerId) {
-      if (row.visibility === "connections") {
-        const ok = await areConnected(db, viewerId, row.authorUserId);
-        if (!ok || row.status !== "published") {
-          throw new AppError("NOT_FOUND", "Não encontramos esta publicação.");
-        }
-      } else if (row.authorUserId !== viewerId) {
-        throw new AppError("NOT_FOUND", "Não encontramos esta publicação.");
-      }
-    }
-  }
-
-  if (viewerId) {
-    const blocked = await viewerBlockSet(db, viewerId);
-    if (blocked.has(row.authorUserId)) {
-      throw new AppError("NOT_FOUND", "Não encontramos esta publicação.");
-    }
-  }
-
+  const row = await readablePost(db, viewerId, postId);
   return { post: await serializePost(db, row, viewerId) };
 }
 
@@ -731,7 +864,8 @@ export async function createComment(
   deps?: SocialModuleDeps,
 ) {
   consumeRateLimit(deps, `social:comment:${account.user.id}`, "comentário");
-  const post = await requirePost(db, postId);
+  const post = await readablePost(db, account.user.id, postId);
+  if (post.groupId) await requireMember(db, post.groupId, account.user.id);
   if (post.status !== "published") {
     throw new AppError("CONFLICT", "Não é possível comentar nesta publicação.");
   }
@@ -877,7 +1011,7 @@ export async function toggleLike(
   postId: string,
   meta: RequestMeta,
 ) {
-  const post = await requirePost(db, postId);
+  const post = await readablePost(db, account.user.id, postId);
   if (post.status !== "published") {
     throw new AppError("CONFLICT", "Não é possível curtir esta publicação.");
   }
@@ -957,7 +1091,7 @@ export async function toggleBookmark(
   postId: string,
   meta: RequestMeta,
 ) {
-  await requirePost(db, postId);
+  await readablePost(db, account.user.id, postId);
   const existing = await db.query.socialBookmarks.findFirst({
     where: and(eq(socialBookmarks.postId, postId), eq(socialBookmarks.userId, account.user.id)),
   });
@@ -1021,7 +1155,10 @@ export async function createRepost(
   input: { commentary?: string },
   meta: RequestMeta,
 ) {
-  const post = await requirePost(db, postId);
+  const post = await readablePost(db, account.user.id, postId);
+  if (post.visibility !== "public" || post.groupId) {
+    throw new AppError("CONFLICT", "Só dá para republicar o que é público.");
+  }
   if (post.status !== "published") {
     throw new AppError("CONFLICT", "Não é possível republicar esta publicação.");
   }
@@ -1083,7 +1220,7 @@ export async function hidePost(
   postId: string,
   meta: RequestMeta,
 ) {
-  await requirePost(db, postId);
+  await readablePost(db, account.user.id, postId);
   try {
     await db.insert(socialHides).values({ userId: account.user.id, postId });
   } catch (error) {
@@ -1192,7 +1329,10 @@ export async function reportPost(
   input: { reasonCode: string; description?: string },
   meta: RequestMeta,
 ) {
-  const post = await requirePost(db, postId);
+  const post = await readablePost(db, account.user.id, postId, {
+    // Quem bloqueou uma pessoa continua podendo denunciá-la.
+    ignoreBlock: true,
+  });
   const [row] = await db
     .insert(socialReports)
     .values({

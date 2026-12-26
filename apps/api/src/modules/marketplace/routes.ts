@@ -24,6 +24,7 @@ import {
   uuidSchema,
 } from "@verasjuris/validation";
 import { AppError } from "@verasjuris/types";
+import { routingSettings } from "./routing.js";
 import { salesStatus } from "../store/sales.js";
 import type { FastifyInstance } from "fastify";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
@@ -102,10 +103,25 @@ export function marketplaceDeps(deps: ApiDeps): MarketplaceModuleDeps {
   };
 }
 
+const CATALOG_ONLY =
+  /\/marketplace\/(public\/catalog|catalog|professionals|offers|favorites|seller|services|requests|cart|proposals\/mine|profile$)/;
+
 export async function registerMarketplaceRoutes(app: FastifyInstance, deps: ApiDeps) {
   const root = "/organizations/:organizationId";
   const org = (params: Params) => parseInput(uuidSchema, params.organizationId);
   const moduleDeps = () => marketplaceDeps(deps);
+
+  // Modelo centralizado: vitrine, perfil e proposta entre desconhecidos não existem.
+  app.addHook("preHandler", async (request) => {
+    const path = request.routeOptions.url ?? "";
+    if (path.includes("/platform/") || !CATALOG_ONLY.test(path)) return;
+    if ((await routingSettings(deps.db)).mode === "central") {
+      throw new AppError(
+        "NOT_FOUND",
+        "O marketplace é centralizado: conte o que precisa e nós encaminhamos.",
+      );
+    }
+  });
 
   app.get("/marketplace/categories", async (request) => {
     await requireAccount(deps, request);

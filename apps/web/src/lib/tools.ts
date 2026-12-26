@@ -169,10 +169,10 @@ export const TOOLS: Tool[] = [
     slug: "marketplace-juridico",
     group: "marketplace",
     name: "Marketplace",
-    text: "Contrate ou ofereça serviços.",
+    text: "Conte o que precisa e acompanhe até a entrega.",
     points: [
-      "Orçamento, pagamento, entrega e avaliação",
-      "OAB conferida pela administração",
+      "Encaminhamento, proposta, pagamento, entrega e avaliação",
+      "Registro profissional conferido pela equipe",
       "O valor só é repassado depois da entrega",
     ],
     href: "/app/marketplace",
@@ -250,7 +250,7 @@ export const TOOLS: Tool[] = [
     name: "Fluxos automáticos",
     text: "Regras que criam tarefas e avisos.",
     points: ["Você define o gatilho", "Histórico de cada execução"],
-    href: "/app/control/automacoes",
+    href: "/app/espacos",
   },
 ];
 
@@ -314,7 +314,7 @@ export const SOLUTIONS = [
   {
     slug: "clientes",
     title: "Para quem precisa de um advogado",
-    text: "Encontre um profissional ou faça o pedido com ajuda.",
+    text: "Conte o que precisa ou faça o pedido com ajuda.",
     tools: ["marketplace-juridico", "protocolo-inss", "assistente-ia", "portal-cliente"],
   },
 ] as const;

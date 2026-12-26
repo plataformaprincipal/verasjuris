@@ -26,6 +26,7 @@ import type {
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { requireOrganizationPermission } from "../auth/routes.js";
+import { requireLegalRouting } from "../marketplace/routing.js";
 import type { RequestMeta } from "../auth/service.js";
 import { openSecret, type HubContext } from "../integration-hub/context.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
@@ -96,6 +97,7 @@ export async function callLawyer(
   meta: RequestMeta,
 ) {
   requireOrganizationPermission(account, organizationId, "administrative_process.manage_requests");
+  await requireLegalRouting(ctx.db);
   const request = await ctx.db.query.assistedRequests.findFirst({
     where: and(
       eq(assistedRequests.id, requestId),

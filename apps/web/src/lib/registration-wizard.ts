@@ -36,6 +36,9 @@ export const PUBLIC_PERSONAS = [
   "corporate_legal",
   "partner_legal",
   "partner_service",
+  "student",
+  "teacher",
+  "institution",
 ] as const;
 
 export type WizardPersona = (typeof PUBLIC_PERSONAS)[number];
@@ -211,12 +214,17 @@ export function isPublicPersona(value: unknown): value is WizardPersona {
 }
 
 export function personaNeedsBirthDate(persona: WizardState["persona"]): boolean {
-  return persona === "client_pf" || persona === "lawyer";
+  return persona === "client_pf" || persona === "lawyer" || persona === "student";
 }
 
 /** Pessoas jurídicas que exigem organização, CNPJ e declaração de representação. */
 export function personaIsOrganization(persona: WizardState["persona"]): boolean {
-  return persona === "client_pj" || persona === "law_firm" || persona === "corporate_legal";
+  return (
+    persona === "client_pj" ||
+    persona === "law_firm" ||
+    persona === "corporate_legal" ||
+    persona === "institution"
+  );
 }
 
 export function personaNeedsOab(persona: WizardState["persona"]): boolean {
@@ -229,7 +237,7 @@ export function personaIsPartner(persona: WizardState["persona"]): boolean {
 
 /** Cliente pessoa física não possui campos profissionais específicos. */
 export function personaHasProfileStep(persona: WizardState["persona"]): boolean {
-  return persona !== "" && persona !== "client_pf";
+  return persona !== "" && !["client_pf", "student", "teacher"].includes(persona);
 }
 
 export function getWizardSteps(persona: WizardState["persona"]): WizardStepId[] {

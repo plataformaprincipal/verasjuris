@@ -21,7 +21,18 @@ export type List = {
   name: string;
   fields: BackofficeField[];
   statusField: string | null;
+  rules: Rule[];
   archived: boolean;
+};
+export type Rule = {
+  id?: string;
+  on: "created" | "stage" | "due";
+  stage?: string;
+  field?: string;
+  days?: number;
+  do: "notify" | "task";
+  personField?: string;
+  text: string;
 };
 export type Connection = {
   id: string;
@@ -41,6 +52,8 @@ export type AreaPage = {
   people: Array<{ id: string; name: string }>;
   canWrite: boolean;
   canManage: boolean;
+  /** Integrações externas: só no sistema interno. */
+  canConnect: boolean;
 };
 export type Row = {
   id: string;

@@ -44,6 +44,8 @@ export type SessionAccount = {
     organizationId: string;
     organizationName: string;
     organizationSlug: string;
+    /** Tipo de ambiente; nulo = conta antiga, sem recorte. */
+    persona: string | null;
     organizationStatus: "active" | "suspended";
     membershipStatus: "active" | "suspended" | "removed";
     roles: string[];
@@ -152,6 +154,7 @@ export async function findSession(
         membershipId: membership.id,
         organizationId: membership.organizationId,
         organizationName: membership.organization.name,
+        persona: membership.organization.persona,
         organizationSlug: membership.organization.slug,
         organizationStatus: membership.organization.status,
         membershipStatus: membership.status,
@@ -182,6 +185,7 @@ export function toPublicSession(account: SessionAccount) {
         membershipId: membership.membershipId,
         organizationId: membership.organizationId,
         organizationName: membership.organizationName,
+        persona: membership.persona,
         organizationSlug: membership.organizationSlug,
         organizationStatus: membership.organizationStatus,
         membershipStatus: membership.membershipStatus,

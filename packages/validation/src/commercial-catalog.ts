@@ -11,7 +11,7 @@ import { SERVICE_TEMPLATES } from "./services.js";
 
 export const COMMERCIAL_VERSION = "2026-09" as const;
 /** Mude ao editar o catálogo: a produção sincroniza sozinha quando este valor é novo. */
-export const CATALOG_REVISION = "2026-12-24.3";
+export const CATALOG_REVISION = "2026-12-25.1";
 
 export const COMMERCIAL_TYPES = [
   "plan",
@@ -533,7 +533,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     refundPolicyKey: POLICY.addonCancel,
     homologationStatus: "homologated",
     entitlements: [{ featureKey: "marketplace.sponsored", limitType: "count", limitValue: 1 }],
-    public: true,
+    public: false,
     sortOrder: 220,
   },
   {
@@ -556,7 +556,7 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       { featureKey: "marketplace.pro", limitType: "boolean", limitValue: 1 },
       { featureKey: "marketplace.sponsored", limitType: "count", limitValue: 3 },
     ],
-    public: true,
+    public: false,
     sortOrder: 230,
   },
 

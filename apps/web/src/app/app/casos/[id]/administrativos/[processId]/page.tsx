@@ -105,7 +105,7 @@ export default function ProcessoAdministrativoDetailPage() {
   const [canRead, setCanRead] = useState(true);
   const [matterTitle, setMatterTitle] = useState("Caso");
   const [matterRef, setMatterRef] = useState("");
-  const [process, setProcess] = useState<AdministrativeProcessDetail | null>(null);
+  const [caseFile, setCaseFile] = useState<AdministrativeProcessDetail | null>(null);
   const [requests, setRequests] = useState<AdministrativeRequest[]>([]);
   const [requirements, setRequirements] = useState<AdministrativeRequirement[]>([]);
   const [deadlines, setDeadlines] = useState<AdministrativeDeadline[]>([]);
@@ -139,7 +139,7 @@ export default function ProcessoAdministrativoDetailPage() {
         setLoading(false);
         return;
       }
-      setProcess(detail);
+      setCaseFile(detail);
 
       const [
         requestsData,
@@ -199,7 +199,7 @@ export default function ProcessoAdministrativoDetailPage() {
     { label: "Casos", href: "/app/casos" },
     { label: matterRef || matterTitle, href: `/app/casos/${matterId}` },
     { label: "Processos administrativos", href: `/app/casos/${matterId}/administrativos` },
-    { label: process?.number ?? "Processo" },
+    { label: caseFile?.number ?? "Processo" },
   ];
 
   if (!canRead) {
@@ -215,7 +215,7 @@ export default function ProcessoAdministrativoDetailPage() {
 
   if (loading) return <LoadingState label="Carregando processo administrativo" />;
 
-  if (error && !process) {
+  if (error && !caseFile) {
     return (
       <div className="vj-stack">
         <Breadcrumb items={breadcrumb} />
@@ -224,10 +224,10 @@ export default function ProcessoAdministrativoDetailPage() {
     );
   }
 
-  if (!process) return null;
+  if (!caseFile) return null;
 
   const processProtocolNote = protocolStatusLabel({
-    protocolNumber: process.protocolNumber,
+    protocolNumber: caseFile.protocolNumber,
   });
 
   const sortedTimeline = [...timeline].sort(
@@ -241,13 +241,13 @@ export default function ProcessoAdministrativoDetailPage() {
     <div className="vj-stack">
       <Breadcrumb items={breadcrumb} />
       <PageHeader
-        title={process.number}
-        eyebrow={bodyLabel(process)}
-        description={`${matterTitle} · ${ADMIN_STATUS_LABELS[process.status]}`}
+        title={caseFile.number}
+        eyebrow={bodyLabel(caseFile)}
+        description={`${matterTitle} · ${ADMIN_STATUS_LABELS[caseFile.status]}`}
         actions={
           <div className="vj-inline-actions">
             <ButtonLink
-              href={`/app/casos/${matterId}/documentos?ownerType=administrative_process&ownerId=${process.id}`}
+              href={`/app/casos/${matterId}/documentos?ownerType=administrative_process&ownerId=${caseFile.id}`}
               variant="secondary"
             >
               Documentos
@@ -260,8 +260,8 @@ export default function ProcessoAdministrativoDetailPage() {
       />
 
       <GuidedProtocolPanel
-        processId={process.id}
-        agencyCode={(process.administrativeBody ?? process.body)?.code ?? null}
+        processId={caseFile.id}
+        agencyCode={(caseFile.administrativeBody ?? caseFile.body)?.code ?? null}
         onChanged={() => {
           void getActiveOrgId().then((id) => (id ? reload(id) : undefined));
         }}
@@ -270,42 +270,42 @@ export default function ProcessoAdministrativoDetailPage() {
       <div className="vj-detail-grid">
         <div className="vj-stack">
           <DataBlock title="Órgão" id="ap-body">
-            <MetaRow label="Órgão" value={bodyLabel(process)} />
+            <MetaRow label="Órgão" value={bodyLabel(caseFile)} />
           </DataBlock>
 
           <DataBlock title="Número" id="ap-number">
             <MetaRow
               label="Número"
-              value={<span className="vj-technical">{process.number}</span>}
+              value={<span className="vj-technical">{caseFile.number}</span>}
             />
-            {process.normalizedNumber ? (
+            {caseFile.normalizedNumber ? (
               <MetaRow
                 label="Normalizado"
-                value={<span className="vj-technical">{process.normalizedNumber}</span>}
+                value={<span className="vj-technical">{caseFile.normalizedNumber}</span>}
               />
             ) : null}
-            {process.externalReference ? (
-              <MetaRow label="Referência externa" value={process.externalReference} />
+            {caseFile.externalReference ? (
+              <MetaRow label="Referência externa" value={caseFile.externalReference} />
             ) : null}
           </DataBlock>
 
           <DataBlock title="Protocolo" id="ap-protocol">
-            {process.protocolNumber ? (
+            {caseFile.protocolNumber ? (
               <>
                 <MetaRow
                   label="Protocolo"
-                  value={<span className="vj-technical">{process.protocolNumber}</span>}
+                  value={<span className="vj-technical">{caseFile.protocolNumber}</span>}
                 />
-                {process.protocolDate ? (
+                {caseFile.protocolDate ? (
                   <MetaRow
                     label="Data"
-                    value={new Date(process.protocolDate).toLocaleDateString("pt-BR")}
+                    value={new Date(caseFile.protocolDate).toLocaleDateString("pt-BR")}
                   />
                 ) : null}
                 {processProtocolNote ? <p className="vj-meta">{processProtocolNote}</p> : null}
                 <SourceMeta
-                  source={process.protocolSource}
-                  sourceReference={process.protocolReference}
+                  source={caseFile.protocolSource}
+                  sourceReference={caseFile.protocolReference}
                 />
               </>
             ) : (
@@ -314,9 +314,9 @@ export default function ProcessoAdministrativoDetailPage() {
           </DataBlock>
 
           <DataBlock title="Assunto" id="ap-subject">
-            <MetaRow label="Assunto" value={process.subject} />
-            {process.description ? (
-              <p className="vj-prose">{process.description}</p>
+            <MetaRow label="Assunto" value={caseFile.subject} />
+            {caseFile.description ? (
+              <p className="vj-prose">{caseFile.description}</p>
             ) : (
               <EmptyNote>Sem descrição adicional.</EmptyNote>
             )}
@@ -324,34 +324,34 @@ export default function ProcessoAdministrativoDetailPage() {
 
           <DataBlock title="Status" id="ap-status">
             <div className="vj-inline-actions">
-              <Badge tone={administrativeStatusTone(process.status)}>
-                {ADMIN_STATUS_LABELS[process.status]}
+              <Badge tone={administrativeStatusTone(caseFile.status)}>
+                {ADMIN_STATUS_LABELS[caseFile.status]}
               </Badge>
-              <Badge>{ADMIN_PRIORITY_LABELS[process.priority]}</Badge>
+              <Badge>{ADMIN_PRIORITY_LABELS[caseFile.priority]}</Badge>
             </div>
-            <MetaRow label="Fase atual" value={process.currentPhase ?? "—"} />
-            {process.filedAt ? (
+            <MetaRow label="Fase atual" value={caseFile.currentPhase ?? "—"} />
+            {caseFile.filedAt ? (
               <MetaRow
                 label="Protocolado / ajuizado em"
-                value={new Date(process.filedAt).toLocaleDateString("pt-BR")}
+                value={new Date(caseFile.filedAt).toLocaleDateString("pt-BR")}
               />
             ) : null}
-            {process.startedAt ? (
+            {caseFile.startedAt ? (
               <MetaRow
                 label="Início"
-                value={new Date(process.startedAt).toLocaleDateString("pt-BR")}
+                value={new Date(caseFile.startedAt).toLocaleDateString("pt-BR")}
               />
             ) : null}
-            {process.closedAt ? (
+            {caseFile.closedAt ? (
               <MetaRow
                 label="Encerrado em"
-                value={new Date(process.closedAt).toLocaleString("pt-BR")}
+                value={new Date(caseFile.closedAt).toLocaleString("pt-BR")}
               />
             ) : null}
           </DataBlock>
 
           <DataBlock title="Responsável" id="ap-responsible">
-            <p>{process.responsible?.displayName ?? "Não atribuído"}</p>
+            <p>{caseFile.responsible?.displayName ?? "Não atribuído"}</p>
           </DataBlock>
 
           <DataBlock title="Requerimentos" id="ap-requests">
@@ -523,7 +523,7 @@ export default function ProcessoAdministrativoDetailPage() {
               do caso.
             </p>
             <ButtonLink
-              href={`/app/casos/${matterId}/documentos?ownerType=administrative_process&ownerId=${process.id}`}
+              href={`/app/casos/${matterId}/documentos?ownerType=administrative_process&ownerId=${caseFile.id}`}
               variant="primary"
             >
               Abrir documentos
@@ -533,10 +533,10 @@ export default function ProcessoAdministrativoDetailPage() {
           <DataBlock title="Origem" id="ap-source">
             <MetaRow
               label="Origem"
-              value={ADMIN_DATA_SOURCE_LABELS[process.source] ?? process.source}
+              value={ADMIN_DATA_SOURCE_LABELS[caseFile.source] ?? caseFile.source}
             />
-            {process.sourceReference ? (
-              <MetaRow label="Referência" value={process.sourceReference} />
+            {caseFile.sourceReference ? (
+              <MetaRow label="Referência" value={caseFile.sourceReference} />
             ) : null}
             <p className="vj-meta">
               Dados informados no cadastro. Não há sincronização com o órgão nesta etapa.
@@ -546,18 +546,18 @@ export default function ProcessoAdministrativoDetailPage() {
           <DataBlock title="Última atualização" id="ap-updated">
             <MetaRow
               label="Atualizado em"
-              value={new Date(process.updatedAt).toLocaleString("pt-BR")}
+              value={new Date(caseFile.updatedAt).toLocaleString("pt-BR")}
             />
-            {process.lastActivityAt ? (
+            {caseFile.lastActivityAt ? (
               <MetaRow
                 label="Última atividade"
-                value={new Date(process.lastActivityAt).toLocaleString("pt-BR")}
+                value={new Date(caseFile.lastActivityAt).toLocaleString("pt-BR")}
               />
             ) : null}
-            {process.sourceUpdatedAt ? (
+            {caseFile.sourceUpdatedAt ? (
               <MetaRow
                 label="Fonte atualizada em"
-                value={new Date(process.sourceUpdatedAt).toLocaleString("pt-BR")}
+                value={new Date(caseFile.sourceUpdatedAt).toLocaleString("pt-BR")}
               />
             ) : null}
           </DataBlock>

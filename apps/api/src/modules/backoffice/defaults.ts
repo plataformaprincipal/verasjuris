@@ -542,6 +542,7 @@ const MODULES: Area[] = [
   screen("dinheiro", "repasses", "Repasses", "banknote", "platform.finance.read"),
   screen("pessoas", "usuarios", "Usuários", "users", "platform.users.read"),
   screen("pessoas", "organizacoes", "Organizações", "building", "platform.orgs.read"),
+  screen("pessoas", "ambientes", "Ambientes", "workflow", "platform.backoffice.manage"),
   screen("pessoas", "equipe", "Equipe", "team", "platform.staff.manage"),
   screen("pessoas", "parceiros", "Parceiros", "handshake", "platform.marketplace.moderate"),
   screen("pessoas", "empresas", "Grandes clientes", "briefcase", "platform.orgs.read"),

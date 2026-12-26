@@ -264,6 +264,12 @@ describe("Peticionamento e importação", () => {
         target: lawyerProfiles.userId,
         set: { professionalName: "Advogada Teste", oabNumber: "12345", oabUf: "PB" },
       });
+    // Inscrição só digitada não autoriza: precisa ter sido conferida.
+    expect((await send(id)).statusCode).toBe(403);
+    await database.db
+      .update(lawyerProfiles)
+      .set({ oabVerificationStatus: "verified" })
+      .where(eq(lawyerProfiles.userId, userId));
     expect((await send(id, { authorize: false })).statusCode).toBe(400);
     const unsigned = await send(id, { certificate: undefined });
     expect(unsigned.statusCode).toBe(400);

@@ -9,6 +9,7 @@ import {
   backofficeRecords,
   type AppDatabase,
   type BackofficeFieldRow,
+  type BackofficeRule,
 } from "@verasjuris/database";
 import { AppError } from "@verasjuris/types";
 import type {
@@ -18,6 +19,7 @@ import type {
   listPatchSchema,
   recordPatchSchema,
   recordQuerySchema,
+  ruleSchema,
 } from "@verasjuris/validation";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { z } from "zod";
@@ -25,16 +27,18 @@ import type { RequestMeta } from "../auth/service.js";
 import type { HubContext } from "../integration-hub/context.js";
 import { readTable } from "../imports/parse.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
-import { canOpen, openArea, openList, teamNames, type List } from "./access.js";
+import { canOpen, openArea, openList, peopleOf, type Area, type List } from "./access.js";
 import { connectionView } from "./connections.js";
 import { ensureAreas } from "./defaults.js";
+import { runRules } from "./rules.js";
+import { spaceMenu } from "./spaces.js";
 import { announce } from "./outbox.js";
 import { plain, readValues } from "./values.js";
 
 const PAGE = 200;
 const MAX_ROWS = 20_000;
 
-const areaView = (area: typeof backofficeAreas.$inferSelect) => ({
+export const areaView = (area: typeof backofficeAreas.$inferSelect) => ({
   key: area.key,
   section: area.section,
   name: area.name,
@@ -50,6 +54,7 @@ const listView = (list: List) => ({
   name: list.name,
   fields: list.fields,
   statusField: list.statusField,
+  rules: list.rules,
   archived: Boolean(list.archivedAt),
 });
 type Row = typeof backofficeRecords.$inferSelect;
@@ -70,10 +75,11 @@ export async function audit(
   resourceId: string,
   before: Record<string, unknown> | null,
   after: Record<string, unknown> | null,
+  organizationId: string | null = null,
 ): Promise<void> {
   await recordAudit(db, {
     actorUserId: account?.user.id ?? null,
-    organizationId: null,
+    organizationId,
     action: `backoffice.${action}`,
     resourceType: "backoffice",
     resourceId,
@@ -91,6 +97,7 @@ export async function getMenu(db: AppDatabase, account: SessionAccount) {
   const platform = requirePlatformPermission(account, "platform.backoffice.read");
   await ensureAreas(db);
   const areas = await db.query.backofficeAreas.findMany({
+    where: isNull(backofficeAreas.organizationId),
     orderBy: [asc(backofficeAreas.position), asc(backofficeAreas.name)],
   });
   return {
@@ -137,8 +144,17 @@ export async function updateArea(
     .set({ ...input, updatedAt: new Date() })
     .where(eq(backofficeAreas.key, key))
     .returning();
-  await audit(db, account, meta, "area_updated", key, areaView(area), areaView(saved!));
-  return getMenu(db, account);
+  await audit(
+    db,
+    account,
+    meta,
+    "area_updated",
+    key,
+    areaView(area),
+    areaView(saved!),
+    area.organizationId,
+  );
+  return area.organizationId ? spaceMenu(db, account, area.organizationId) : getMenu(db, account);
 }
 
 export async function orderAreas(
@@ -150,7 +166,10 @@ export async function orderAreas(
   requirePlatformPermission(account, "platform.backoffice.manage");
   await db.transaction(async (tx) => {
     for (const [position, key] of keys.entries()) {
-      await tx.update(backofficeAreas).set({ position }).where(eq(backofficeAreas.key, key));
+      await tx
+        .update(backofficeAreas)
+        .set({ position })
+        .where(and(eq(backofficeAreas.key, key), isNull(backofficeAreas.organizationId)));
     }
   });
   await audit(db, account, meta, "menu_ordered", "menu", null, { keys });
@@ -168,14 +187,18 @@ export async function deleteArea(
     throw new AppError("VALIDATION_ERROR", "Esta área faz parte do sistema. Você pode ocultá-la.");
   }
   await db.delete(backofficeAreas).where(eq(backofficeAreas.key, key));
-  await audit(db, account, meta, "area_deleted", key, areaView(area), null);
-  return getMenu(db, account);
+  await audit(db, account, meta, "area_deleted", key, areaView(area), null, area.organizationId);
+  return area.organizationId ? spaceMenu(db, account, area.organizationId) : getMenu(db, account);
 }
 
 export async function getArea(db: AppDatabase, account: SessionAccount, key: string) {
-  await ensureAreas(db);
+  if (account.platform) await ensureAreas(db);
   const area = await openArea(db, account, key, "read");
-  const manage = account.platform!.permissions.includes("platform.backoffice.manage");
+  const allowed = (mode: "write" | "manage") =>
+    area.organizationId
+      ? canOpen(account, area, mode)
+      : account.platform!.permissions.includes(`platform.backoffice.${mode}`);
+  const manage = allowed("manage");
   const lists = await db.query.backofficeLists.findMany({
     where: and(
       eq(backofficeLists.areaKey, key),
@@ -183,20 +206,23 @@ export async function getArea(db: AppDatabase, account: SessionAccount, key: str
     ),
     orderBy: [asc(backofficeLists.position), asc(backofficeLists.createdAt)],
   });
-  const connections = manage
-    ? await db.query.backofficeConnections.findMany({
-        where: eq(backofficeConnections.areaKey, key),
-        orderBy: [asc(backofficeConnections.createdAt)],
-      })
-    : [];
-  const people = await teamNames(db);
+  // Integrações de fora são só do sistema interno; no espaço do cliente ficam as automações.
+  const connections =
+    manage && !area.organizationId
+      ? await db.query.backofficeConnections.findMany({
+          where: eq(backofficeConnections.areaKey, key),
+          orderBy: [asc(backofficeConnections.createdAt)],
+        })
+      : [];
+  const people = await peopleOf(db, area);
   return {
     area: areaView(area),
     lists: lists.map(listView),
     connections: connections.map(connectionView),
     people: [...people].map(([id, name]) => ({ id, name })),
-    canWrite: account.platform!.permissions.includes("platform.backoffice.write"),
+    canWrite: allowed("write"),
     canManage: manage,
+    canConnect: manage && !area.organizationId,
   };
 }
 
@@ -238,7 +264,7 @@ export async function createList(
   input: z.infer<typeof listInputSchema>,
   meta: RequestMeta,
 ) {
-  await openArea(db, account, areaKey, "manage");
+  const area = await openArea(db, account, areaKey, "manage");
   const fields = buildFields(input.fields, []);
   const [last] = await db
     .select({ position: sql<number>`coalesce(max(${backofficeLists.position}), -1)::int` })
@@ -254,7 +280,16 @@ export async function createList(
       position: (last?.position ?? -1) + 1,
     })
     .returning();
-  await audit(db, account, meta, "list_created", list!.id, null, listView(list!));
+  await audit(
+    db,
+    account,
+    meta,
+    "list_created",
+    list!.id,
+    null,
+    listView(list!),
+    area.organizationId,
+  );
   return { id: list!.id, ...(await getArea(db, account, areaKey)) };
 }
 
@@ -265,7 +300,7 @@ export async function updateList(
   input: z.infer<typeof listPatchSchema>,
   meta: RequestMeta,
 ) {
-  const { list } = await openList(db, account, id, "manage");
+  const { list, area } = await openList(db, account, id, "manage");
   const fields = input.fields ? buildFields(input.fields, list.fields) : list.fields;
   for (const field of fields) {
     const old = list.fields.find((item) => item.key === field.key);
@@ -292,13 +327,23 @@ export async function updateList(
         fields,
         input.statusField === undefined ? list.statusField : input.statusField,
       ),
+      ...(input.rules ? { rules: checkRules(fields, input.rules) } : {}),
       archivedAt:
         input.archived === undefined ? list.archivedAt : input.archived ? new Date() : null,
       updatedAt: new Date(),
     })
     .where(eq(backofficeLists.id, id))
     .returning();
-  await audit(db, account, meta, "list_updated", id, listView(list), listView(saved!));
+  await audit(
+    db,
+    account,
+    meta,
+    "list_updated",
+    id,
+    listView(list),
+    listView(saved!),
+    area.organizationId,
+  );
   return getArea(db, account, list.areaKey);
 }
 
@@ -308,7 +353,7 @@ export async function deleteList(
   id: string,
   meta: RequestMeta,
 ) {
-  const { list } = await openList(db, account, id, "manage");
+  const { list, area } = await openList(db, account, id, "manage");
   const [rows] = await db
     .select({ n: count() })
     .from(backofficeRecords)
@@ -322,8 +367,28 @@ export async function deleteList(
     id,
     { ...listView(list), records: rows?.n ?? 0 },
     null,
+    area.organizationId,
   );
   return getArea(db, account, list.areaKey);
+}
+
+/** Automação só aponta para campo e etapa que existem na lista. */
+function checkRules(
+  fields: BackofficeFieldRow[],
+  rules: z.infer<typeof ruleSchema>[],
+): BackofficeRule[] {
+  const typed = (key: string | undefined, type: string) =>
+    fields.find((field) => field.key === key && field.type === type);
+  return rules.map((rule) => {
+    const bad =
+      (rule.on === "due" && !typed(rule.field, "date")) ||
+      (rule.on === "stage" && !fields.some((field) => field.options?.includes(rule.stage ?? ""))) ||
+      (rule.personField && !typed(rule.personField, "person"));
+    if (bad) {
+      throw new AppError("VALIDATION_ERROR", "A automação usa um campo que não está na lista.");
+    }
+    return { ...rule, id: rule.id ?? `r_${randomBytes(4).toString("hex")}` } as BackofficeRule;
+  });
 }
 
 /* —— Registros —— */
@@ -413,8 +478,8 @@ export async function createRecord(
   meta: RequestMeta,
 ) {
   const { db } = ctx;
-  const { list } = await openList(db, account, listId, "write");
-  const values = readValues(list.fields, input, {}, { people: await teamNames(db) });
+  const { list, area } = await openList(db, account, listId, "write");
+  const values = readValues(list.fields, input, {}, { people: await peopleOf(db, area) });
   if (Object.keys(values).length === 0) {
     throw new AppError("VALIDATION_ERROR", "Preencha ao menos um campo.");
   }
@@ -423,13 +488,26 @@ export async function createRecord(
     .insert(backofficeRecords)
     .values({ listId, values, createdByUserId: account.user.id, updatedByUserId: account.user.id })
     .returning();
-  await audit(db, account, meta, "record_created", row!.id, null, { listId, values });
+  await audit(
+    db,
+    account,
+    meta,
+    "record_created",
+    row!.id,
+    null,
+    trail(area, { listId }, values),
+    area.organizationId,
+  );
+  await runRules(db, area, list, row!, null);
   await announce(ctx, list, "created", row!);
   return recordView(row!);
 }
 
+/** No espaço do cliente o conteúdo é sigiloso: a auditoria guarda quem e quando, não o texto. */
+const trail = (area: Area, facts: Record<string, unknown>, values: Record<string, unknown>) =>
+  area.organizationId ? { ...facts, fields: Object.keys(values) } : { ...facts, values };
+
 async function openRecord(db: AppDatabase, account: SessionAccount, id: string) {
-  requirePlatformPermission(account, "platform.backoffice.write");
   const row = await db.query.backofficeRecords.findFirst({ where: eq(backofficeRecords.id, id) });
   if (!row) throw new AppError("NOT_FOUND", "Registro não encontrado.");
   return { row, ...(await openList(db, account, row.listId, "write")) };
@@ -443,8 +521,8 @@ export async function updateRecord(
   meta: RequestMeta,
 ) {
   const { db } = ctx;
-  const { row, list } = await openRecord(db, account, id);
-  const people = await teamNames(db);
+  const { row, list, area } = await openRecord(db, account, id);
+  const people = await peopleOf(db, area);
   // Quem saiu da equipe continua escrito nos registros antigos.
   for (const field of list.fields) {
     const value = row.values[field.key];
@@ -472,9 +550,11 @@ export async function updateRecord(
     meta,
     "record_updated",
     id,
-    { values: row.values, archived: Boolean(row.archivedAt) },
-    { values, archived: Boolean(saved!.archivedAt) },
+    trail(area, { archived: Boolean(row.archivedAt) }, row.values),
+    trail(area, { archived: Boolean(saved!.archivedAt) }, values),
+    area.organizationId,
   );
+  await runRules(db, area, list, saved!, row);
   await announce(ctx, list, saved!.archivedAt ? "archived" : "updated", saved!);
   return recordView(saved!);
 }
@@ -485,11 +565,20 @@ export async function deleteRecord(
   id: string,
   meta: RequestMeta,
 ) {
-  const { row } = await openRecord(ctx.db, account, id);
+  const { row, area } = await openRecord(ctx.db, account, id);
   if (!row.archivedAt)
     throw new AppError("VALIDATION_ERROR", "Arquive o registro antes de apagar.");
   await ctx.db.delete(backofficeRecords).where(eq(backofficeRecords.id, id));
-  await audit(ctx.db, account, meta, "record_deleted", id, { values: row.values }, null);
+  await audit(
+    ctx.db,
+    account,
+    meta,
+    "record_deleted",
+    id,
+    trail(area, {}, row.values),
+    null,
+    area.organizationId,
+  );
   return { deleted: true };
 }
 
@@ -527,7 +616,7 @@ export async function importRecords(
   file: { filename: string; data: Buffer },
   meta: RequestMeta,
 ) {
-  const { list } = await openList(db, account, listId, "write");
+  const { list, area } = await openList(db, account, listId, "write");
   const [header = [], ...body] = readTable(file).filter((row) => row.some((cell) => cell.trim()));
   const columns = header.map((name) =>
     list.fields.find((field) => plain(field.label) === plain(name)),
@@ -542,7 +631,7 @@ export async function importRecords(
     throw new AppError("VALIDATION_ERROR", "Envie até 5.000 linhas por vez.");
   }
   await assertRoom(db, listId, body.length);
-  const people = await teamNames(db);
+  const people = await peopleOf(db, area);
   const { extra, onOption } = optionCollector();
   const rejected: Array<{ line: number; reason: string }> = [];
   const rows = body.flatMap((cells, i) => {
@@ -570,10 +659,19 @@ export async function importRecords(
       );
     }
   });
-  await audit(db, account, meta, "records_imported", listId, null, {
-    created: rows.length,
-    rejected: rejected.length,
-  });
+  await audit(
+    db,
+    account,
+    meta,
+    "records_imported",
+    listId,
+    null,
+    {
+      created: rows.length,
+      rejected: rejected.length,
+    },
+    area.organizationId,
+  );
   return {
     created: rows.length,
     rejected: rejected.slice(0, 50),
@@ -588,13 +686,13 @@ export async function exportRecords(
   listId: string,
   meta: RequestMeta,
 ) {
-  const { list } = await openList(db, account, listId, "read");
+  const { list, area } = await openList(db, account, listId, "read");
   const rows = await db.query.backofficeRecords.findMany({
     where: and(eq(backofficeRecords.listId, listId), isNull(backofficeRecords.archivedAt)),
     orderBy: [desc(backofficeRecords.createdAt)],
     limit: MAX_ROWS,
   });
-  const people = await teamNames(db);
+  const people = await peopleOf(db, area);
   const cell = (field: BackofficeFieldRow, value: unknown): string => {
     if (value === undefined || value === null) return "";
     if (field.type === "money") return (Number(value) / 100).toFixed(2).replace(".", ",");
@@ -611,7 +709,16 @@ export async function exportRecords(
     list.fields.map((field) => quote(field.label)),
     ...rows.map((row) => list.fields.map((field) => quote(cell(field, row.values[field.key])))),
   ];
-  await audit(db, account, meta, "records_exported", listId, null, { rows: rows.length });
+  await audit(
+    db,
+    account,
+    meta,
+    "records_exported",
+    listId,
+    null,
+    { rows: rows.length },
+    area.organizationId,
+  );
   return {
     filename: `${plain(list.name).replaceAll(" ", "-") || "lista"}.csv`,
     // O sinal no começo faz o Excel ler os acentos.

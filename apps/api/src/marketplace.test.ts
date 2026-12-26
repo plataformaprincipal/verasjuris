@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
-import { approveSellers } from "./test-helpers.js";
+import { approveSellers, setMarketplace } from "./test-helpers.js";
 import { writeSetting } from "./modules/platform-admin/settings.js";
 import { bootstrapEtapa6, createDocumentWithFile, type Etapa6Setup } from "./etapa6.fixtures.js";
 import { call, registerVerified } from "./test-helpers.js";
@@ -68,6 +68,7 @@ describe("Etapa 17 — Marketplace jurídico API", () => {
   beforeAll(async () => {
     database = await started;
     await seedReferenceData(database.db);
+    await setMarketplace(database.db, { mode: "catalog", legal: true });
     await writeSetting(database.db, "commercial", { showLegalPrices: true }, null);
     storageRoot = await mkdtemp(path.join(tmpdir(), "vj-marketplace-"));
     app = await buildApp({

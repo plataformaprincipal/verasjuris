@@ -55,6 +55,7 @@ import {
   type OnboardingPersona,
   type OnboardingRegisterInput,
 } from "@verasjuris/validation";
+import { seedSpaces } from "../backoffice/spaces.js";
 import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { corporateLoginRequired } from "../corporate/login-policy.js";
 import { ensureCrmCatalog } from "../crm/catalog.js";
@@ -386,7 +387,12 @@ export async function registerAccount(
 
       const [organization] = await tx
         .insert(organizations)
-        .values({ name: orgName, slug, createdByUserId: user.id })
+        .values({
+          name: orgName,
+          slug,
+          createdByUserId: user.id,
+          persona: persona === "legacy" ? null : persona,
+        })
         .returning({ id: organizations.id });
       if (!organization) {
         throw new AppError(
@@ -478,6 +484,7 @@ export async function registerAccount(
 
     // Cliente PF: cria registro CRM próprio e vínculo portal na org pessoal,
     // para /portal não cair em "não vinculado" logo após o cadastro.
+    await seedSpaces(db, created.organizationId, persona === "legacy" ? null : persona);
     if (persona === "client_pf") {
       await ensurePersonalPortalClientLink(db, {
         userId: created.userId,

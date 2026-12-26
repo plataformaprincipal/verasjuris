@@ -46,8 +46,14 @@ function realType(data: Uint8Array): string | null {
   if (/^GIF8[79]a/.test(ascii(data, 0, 6))) return "image/gif";
   if (ascii(data, 4, 8) === "ftyp") {
     const brand = ascii(data, 8, 12);
+    if (/^(M4A |M4B )/.test(brand)) return "audio/mp4";
     if (/^(heic|heix|mif1)/.test(brand)) return null;
     return brand === "qt  " ? "video/quicktime" : "video/mp4";
+  }
+  if (ascii(data, 0, 4) === "OggS") return "audio/ogg";
+  if (ascii(data, 0, 4) === "RIFF" && ascii(data, 8, 12) === "WAVE") return "audio/wav";
+  if (ascii(data, 0, 3) === "ID3" || (data[0] === 0xff && (data[1]! & 0xe6) === 0xe2)) {
+    return "audio/mpeg";
   }
   if (data[0] === 0x1a && data[1] === 0x45 && data[2] === 0xdf && data[3] === 0xa3) {
     return "video/webm";
@@ -68,7 +74,12 @@ export async function saveMedia(
   userId: string,
   file: UploadedFilePayload,
 ): Promise<MediaRef> {
-  const mimeType = realType(file.data);
+  const found = realType(file.data);
+  // Gravação de voz usa a mesma embalagem do vídeo; o nome do arquivo diz que é só som.
+  const mimeType =
+    found && /^video\/(webm|mp4)$/.test(found) && /^voz-[\w-]+\.(webm|m4a|mp4)$/.test(file.filename)
+      ? found.replace("video", "audio")
+      : found;
   if (!mimeType || file.data.length === 0) {
     throw new AppError(
       "VALIDATION_ERROR",
@@ -178,8 +189,17 @@ async function socialVisible(db: AppDatabase, me: string | null, id: string): Pr
         eq(socialPosts.status, "published"),
         isNull(socialPosts.deletedAt),
         or(
-          eq(socialPosts.visibility, "public"),
-          and(eq(socialPosts.visibility, "connections"), friend(sql`${socialPosts.authorUserId}`)),
+          and(
+            isNull(socialPosts.groupId),
+            or(
+              eq(socialPosts.visibility, "public"),
+              and(
+                eq(socialPosts.visibility, "connections"),
+                friend(sql`${socialPosts.authorUserId}`),
+              ),
+            ),
+          ),
+          sql`exists (select 1 from social_groups g left join social_group_members m on m.group_id = g.id and m.user_id = ${me} where g.id = ${socialPosts.groupId} and g.removed_at is null and (m.status = 'active' or (g.privacy = 'public' and m.status is distinct from 'banned')))`,
         ),
       ),
     );

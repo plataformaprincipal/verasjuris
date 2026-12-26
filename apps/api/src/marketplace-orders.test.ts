@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { fakeAsaas, type Json } from "./asaas.fixtures.js";
-import { call, registerVerified } from "./test-helpers.js";
+import { call, registerVerified, setMarketplace } from "./test-helpers.js";
 
 const TOKEN = "token-de-teste-com-mais-de-32-letras";
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
@@ -120,6 +120,7 @@ describe("marketplace entre contas diferentes", () => {
     storageRoot = await mkdtemp(join(tmpdir(), "vj-pedidos-"));
     database = await started;
     await seedReferenceData(database.db);
+    await setMarketplace(database.db, { mode: "catalog", legal: true });
     app = await buildApp({
       db: database.db,
       logger: false,

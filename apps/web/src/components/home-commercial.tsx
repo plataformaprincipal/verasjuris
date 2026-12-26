@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { isApiFailure } from "../lib/integration-hub";
 import { store, type StoreProduct } from "../lib/store";
 import { HomeTry } from "./home-try";
-import { Catalog } from "./market/catalog";
+import { Needs } from "./market/needs";
 import { PublicPageShell, PublicSection } from "./public-page-shell";
 import { PlanGrid } from "./store/plan-grid";
 
@@ -54,7 +54,7 @@ const FEATURES = [
   {
     icon: Store,
     title: "Marketplace",
-    text: "Encontre profissionais ou ofereça seus serviços.",
+    text: "Conte o que precisa e acompanhe até a entrega.",
   },
   {
     icon: MessagesSquare,
@@ -68,7 +68,7 @@ const PATHS = [
   { title: "Tenho um escritório", text: "Equipe, financeiro e processos.", href: "/planos" },
   {
     title: "Preciso de ajuda jurídica",
-    text: "Encontre um profissional.",
+    text: "Conte o que precisa e veja o caminho.",
     href: "/marketplace-juridico",
   },
 ] as const;
@@ -156,8 +156,8 @@ export function HomeCommercial({ home }: { home?: SiteSettings["home"] }) {
         </ul>
       </PublicSection>
 
-      <PublicSection title="Serviços no marketplace">
-        <Catalog compact />
+      <PublicSection title="O que você precisa resolver?">
+        <Needs base="/app/marketplace?aba=ajuda&necessidade=" />
       </PublicSection>
 
       {plans.length ? (
