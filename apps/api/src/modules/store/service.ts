@@ -26,6 +26,7 @@ import { AppError } from "@verasjuris/types";
 import {
   COMMERCIAL_VERSION,
   JUDGE_SKU,
+  PETITION_SKU,
   STUDY_INSTITUTION_MIN,
   WITHDRAWAL_DAYS,
   isValidCnpj,
@@ -40,7 +41,7 @@ import { commercialSettings } from "../platform-admin/settings.js";
 import { addDays, revokeOrder, type fulfillOrder } from "./fulfillment.js";
 import { listMyProposals, payableProposal } from "./proposals.js";
 import { afterFilingPaid, filingDelivered } from "../filings/service.js";
-import { judgeSearchAvailable } from "../practice/judge.js";
+import { coverage } from "../strategic/sources.js";
 import { insightsReady } from "../study/insights.js";
 import { statisticsAvailable } from "./statistics-check.js";
 import { courseDiscount } from "../study/service.js";
@@ -98,13 +99,13 @@ async function loadProducts(db: AppDatabase, sku?: string) {
   const [statistics, insights, judges] = await Promise.all([
     statisticsAvailable(db),
     insightsReady(db),
-    judgeSearchAvailable(db),
+    coverage(db).then((known) => Object.values(known).some((item) => item.ok)),
   ]);
   if (statistics && insights && judges) return rows;
   // Só vende o que tem conteúdo de verdade por trás agora.
   return rows.map((row) =>
     (!statistics && row.key === "AI_JURIMETRIA") ||
-    (!judges && row.key === JUDGE_SKU) ||
+    (!judges && [JUDGE_SKU, PETITION_SKU].includes(row.key)) ||
     (!insights && row.commercialType === "study")
       ? { ...row, homologationStatus: "partial" as const }
       : row,

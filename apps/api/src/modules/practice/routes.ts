@@ -1,11 +1,11 @@
-import type { DjenProvider } from "@verasjuris/ai";
 import { AppError } from "@verasjuris/types";
 import {
-  judgeSearchSchema,
+  customPieceSchema,
   listenNoteSchema,
   newFlowSchema,
   newListenSchema,
   parseInput,
+  profileSearchSchema,
   radarSchema,
   saveFlowSchema,
   savePromptSchema,
@@ -17,9 +17,10 @@ import { z } from "zod";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
 import type { HubContext } from "../integration-hub/context.js";
 import { readMultipartFile } from "../documents/upload.js";
-import * as judge from "./judge.js";
 import * as listen from "./listen.js";
+import * as profile from "../strategic/profile.js";
 import * as office from "./office.js";
+import type { SourceDeps } from "../strategic/sources.js";
 import { removeRecord, type RecordKind, type Who } from "./records.js";
 
 const AUDIO = new Set(["audio/webm", "audio/mp4", "audio/mpeg", "audio/wav"]);
@@ -28,9 +29,9 @@ export async function registerPracticeRoutes(
   app: FastifyInstance,
   deps: ApiDeps,
   hub: HubContext,
-  djen: DjenProvider,
+  source: SourceDeps,
 ): Promise<void> {
-  const ctx: judge.JudgeDeps = { hub, studio: deps.studio ?? null, djen };
+  const ctx: profile.ProfileDeps = { hub, studio: deps.studio ?? null, source };
   const { db } = deps;
   const param = (request: FastifyRequest, key: string) =>
     (request.params as Record<string, string>)[key];
@@ -60,28 +61,49 @@ export async function registerPracticeRoutes(
 
   app.get(base, async (request) => office.practicePanel(ctx, await who(request)));
 
-  /* ─── Jurimetria do juiz ─── */
-  app.get(`${base}/judges`, async (request) => judge.listJudges(ctx, await who(request)));
+  /* ─── Jurimetria por pessoa ─── */
+  app.get(`${base}/judges`, async (request) => profile.profileDesk(ctx, await who(request)));
   app.post(`${base}/judges`, paced(5), async (request, reply) =>
     reply
       .status(201)
       .send(
-        await judge.searchJudge(
+        await profile.searchProfile(
           ctx,
           await who(request),
-          parseInput(judgeSearchSchema, request.body),
+          parseInput(profileSearchSchema, request.body),
           meta(request),
         ),
       ),
   );
   app.get(`${base}/judges/:id`, async (request) =>
-    judge.getJudge(ctx, await who(request), id(request)),
+    profile.getProfile(ctx, await who(request), id(request)),
   );
   app.post(`${base}/judges/:id/report`, paced(5), async (request) =>
-    judge.writeJudgeReport(ctx, await who(request), id(request), meta(request)),
+    profile.writeProfile(ctx, await who(request), id(request), meta(request)),
   );
-  app.get(`${base}/judges/:id/:format`, async (request, reply) =>
-    file(reply, await judge.judgeFile(ctx, await who(request), id(request), format(request))),
+  app.post(`${base}/judges/:id/petition`, paced(5), async (request) =>
+    profile.writePetition(
+      ctx,
+      await who(request),
+      id(request),
+      parseInput(
+        z.object({ caseText: z.string().trim().max(12_000).optional() }),
+        request.body ?? {},
+      ),
+      meta(request),
+    ),
+  );
+  app.get(`${base}/judges/:id/:part/:format`, async (request, reply) =>
+    file(
+      reply,
+      await profile.profileFile(
+        ctx,
+        await who(request),
+        id(request),
+        parseInput(z.enum(["report", "petition"]), param(request, "part")),
+        format(request),
+      ),
+    ),
   );
   remove("judges", "judge");
 
@@ -174,6 +196,29 @@ export async function registerPracticeRoutes(
       await who(request),
       parseInput(z.string().max(80), param(request, "key")),
     ),
+  );
+  app.post(`${base}/my-pieces`, async (request, reply) =>
+    reply
+      .status(201)
+      .send(
+        await office.saveCustomPiece(
+          db,
+          await who(request),
+          null,
+          parseInput(customPieceSchema, request.body),
+        ),
+      ),
+  );
+  app.put(`${base}/my-pieces/:id`, async (request) =>
+    office.saveCustomPiece(
+      db,
+      await who(request),
+      id(request),
+      parseInput(customPieceSchema, request.body),
+    ),
+  );
+  app.delete(`${base}/my-pieces/:id`, async (request) =>
+    office.removeCustomPiece(db, await who(request), id(request)),
   );
   app.post(`${base}/pieces`, paced(6), async (request, reply) =>
     reply

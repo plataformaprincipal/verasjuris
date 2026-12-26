@@ -221,7 +221,7 @@ import {
 import { registerCaseRoutes } from "./modules/cases/routes.js";
 import { sendNoticeAlerts, syncNotices } from "./modules/filings/notices.js";
 import { registerFilingRoutes } from "./modules/filings/routes.js";
-import { checkJudgeSearch } from "./modules/practice/judge.js";
+import { checkCoverage, type SourceDeps } from "./modules/strategic/sources.js";
 import { sendRadar } from "./modules/practice/office.js";
 import { registerPracticeRoutes } from "./modules/practice/routes.js";
 import { remindLate } from "./modules/filings/service.js";
@@ -335,6 +335,8 @@ export type BuildAppOptions = {
   paymentProvider?: PaymentProvider;
   asaas?: AsaasCommerce | null;
   studio?: OpenAIStudio | null;
+  /** Portais públicos de decisões e notícias. Nos testes, uma resposta gravada. */
+  publicFetch?: typeof fetch;
   /** Só nos testes: no lugar do serviço de avisos do navegador. */
   pushSender?: Parameters<typeof configurePush>[1]["send"];
   /** Padrão: FiscalDocumentProvider NOT_CONFIGURED (nunca inventa NF). */
@@ -629,6 +631,13 @@ export async function buildApp(options: BuildAppOptions) {
     ...options.integrationHub,
   };
   const hubContext = createHubContext(deps, hubOptions);
+  const sourceDeps: SourceDeps = {
+    db: options.db,
+    djen,
+    studio: options.studio ?? null,
+    fetchImpl: options.publicFetch ?? fetch,
+    liveCalls: hubContext.liveCalls,
+  };
   // A chave colada no Admin vale mais que a do ambiente: o CNJ troca a chave sem aviso.
   const datajud = async () => {
     const apiKey = await nativePlatformToken(hubContext, "datajud");
@@ -712,7 +721,7 @@ export async function buildApp(options: BuildAppOptions) {
           email: deps.email,
           webOrigin: deps.webOrigin,
         }),
-        judges: hubContext.liveCalls ? await checkJudgeSearch(options.db, djen) : "desligado",
+        judges: hubContext.liveCalls ? await checkCoverage(sourceDeps) : "desligado",
         radar: await sendRadar({
           db: options.db,
           email: deps.email,
@@ -787,7 +796,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerAssistedRoutes(v1, deps, hubContext);
       await registerCaseRoutes(v1, deps, hubContext);
       await registerFilingRoutes(v1, deps, hubContext);
-      await registerPracticeRoutes(v1, deps, hubContext, djen);
+      await registerPracticeRoutes(v1, deps, hubContext, sourceDeps);
       await registerStudyRoutes(v1, deps);
       await registerCourtCommunicationRoutes(v1, deps, {
         djen,

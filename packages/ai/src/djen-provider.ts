@@ -299,7 +299,8 @@ export class DjenProvider {
    */
   async searchByText(input: {
     text: string;
-    tribunal: string;
+    /** Sem tribunal, procura em todos. */
+    tribunal?: string | undefined;
     availableFrom: string;
     availableTo: string;
     pages: number;
@@ -310,7 +311,7 @@ export class DjenProvider {
     for (; page <= Math.min(input.pages, this.maxPages); page += 1) {
       const params = new URLSearchParams({
         texto: input.text,
-        siglaTribunal: input.tribunal.toUpperCase(),
+        ...(input.tribunal ? { siglaTribunal: input.tribunal.toUpperCase() } : {}),
         dataDisponibilizacaoInicio: input.availableFrom,
         dataDisponibilizacaoFim: input.availableTo,
         pagina: String(page),

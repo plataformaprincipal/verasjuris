@@ -407,6 +407,13 @@
       "when": 1796800401000,
       "tag": "0057_practice",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796800402000,
+      "tag": "0058_strategic",
+      "breakpoints": true
     }
   ]
 }

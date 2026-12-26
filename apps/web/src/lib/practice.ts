@@ -10,6 +10,15 @@ export type PracticeSummary = {
   sources: number;
   createdAt: string;
 };
+export type CustomPiece = {
+  id: string;
+  key: string;
+  name: string;
+  area: string;
+  documentType: string;
+  prompt: string;
+};
+export type PieceDesk = { prompts: Record<string, string>; mine: CustomPiece[] };
 export type PracticePanel = {
   open: boolean;
   flows: PracticeSummary[];
@@ -79,11 +88,13 @@ export const practice = {
     api<Flow>(base(org, `/flows/${id}`), "PUT", body),
   removeFlow: (org: string, id: string) => remove(org, `/flows/${id}`),
 
-  prompts: (org: string) => api<{ prompts: Record<string, string> }>(base(org, "/prompts")),
+  prompts: (org: string) => api<PieceDesk>(base(org, "/prompts")),
+  savePiece: (org: string, id: string | null, body: unknown) =>
+    api<PieceDesk>(base(org, id ? `/my-pieces/${id}` : "/my-pieces"), id ? "PUT" : "POST", body),
+  removePiece: (org: string, id: string) => api<PieceDesk>(base(org, `/my-pieces/${id}`), "DELETE"),
   savePrompt: (org: string, key: string, prompt: string) =>
-    api<{ prompts: Record<string, string> }>(base(org, `/prompts/${key}`), "PUT", { prompt }),
-  resetPrompt: (org: string, key: string) =>
-    api<{ prompts: Record<string, string> }>(base(org, `/prompts/${key}`), "DELETE"),
+    api<PieceDesk>(base(org, `/prompts/${key}`), "PUT", { prompt }),
+  resetPrompt: (org: string, key: string) => api<PieceDesk>(base(org, `/prompts/${key}`), "DELETE"),
   writePiece: (org: string, body: unknown) =>
     api<{ draft: { id: string } }>(base(org, "/pieces"), "POST", body),
   fileUrl: (org: string, kind: "judges" | "listen", id: string, format: "pdf" | "docx") =>

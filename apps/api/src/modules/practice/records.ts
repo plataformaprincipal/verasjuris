@@ -125,7 +125,9 @@ export async function saveRecord(
   deps: PracticeDeps,
   row: RecordRow,
   content: unknown,
-  patch: Partial<Pick<RecordRow, "title" | "status" | "seconds" | "sources" | "grantId">> = {},
+  patch: Partial<
+    Pick<RecordRow, "title" | "status" | "seconds" | "sources" | "grantId" | "extraGrantId">
+  > = {},
 ): Promise<RecordRow> {
   const [next] = await deps.hub.db
     .update(practiceRecords)
@@ -187,7 +189,13 @@ export async function freeGrant(db: AppDatabase, organizationId: string, feature
   const [grant] = await db
     .select({ id: organizationCommercialGrants.id })
     .from(organizationCommercialGrants)
-    .leftJoin(practiceRecords, eq(practiceRecords.grantId, organizationCommercialGrants.id))
+    .leftJoin(
+      practiceRecords,
+      or(
+        eq(practiceRecords.grantId, organizationCommercialGrants.id),
+        eq(practiceRecords.extraGrantId, organizationCommercialGrants.id),
+      ),
+    )
     .where(
       and(
         eq(organizationCommercialGrants.organizationId, organizationId),

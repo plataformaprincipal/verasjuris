@@ -8,9 +8,8 @@
 import { z } from "zod";
 import { KIT_KEYS, KITS } from "./case-story.js";
 import { AI_MODULES, moduleFeature } from "./ai-modules.js";
+import { JUDGE_FEATURE, JUDGE_SKU, PETITION_FEATURE, PETITION_SKU } from "./jurimetry.js";
 import {
-  JUDGE_FEATURE,
-  JUDGE_SKU,
   LISTEN_FEATURE,
   LISTEN_MINUTES,
   LISTEN_ONCE_FEATURE,
@@ -689,11 +688,19 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       ],
       [
         JUDGE_SKU,
-        "Jurimetria do juiz",
-        "Relatório em PDF com o entendimento do juiz sobre o assunto e sugestão de petição para o seu caso.",
+        "Jurimetria por pessoa",
+        "Relatório e card de estratégia sobre juiz, ministro, conselheiro, promotor, procurador, defensor, perito ou advogado, com decisões públicas.",
         149.9,
         "one_time",
         [[JUDGE_FEATURE, "count", 1]],
+      ],
+      [
+        PETITION_SKU,
+        "Petição voltada ao juízo",
+        "A peça do seu caso escrita para quem vai decidir, a partir de um relatório de jurimetria.",
+        99.9,
+        "one_time",
+        [[PETITION_FEATURE, "count", 1]],
       ],
     ] as const
   ).map(

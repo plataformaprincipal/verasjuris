@@ -107,6 +107,17 @@ const GUIDE: Record<Kind, string> = {
 4. Riscos e conclusão objetiva.`,
 };
 
+export const PIECE_KINDS = {
+  initial_petition: "Petição inicial ou ação",
+  defense: "Defesa",
+  motion: "Petição no processo",
+  appeal: "Recurso",
+  contract: "Contrato",
+  administrative_request: "Requerimento a órgão",
+  notice: "Notificação",
+  legal_opinion: "Parecer",
+  other: "Outro documento",
+} as const;
 type DraftType =
   | "initial_petition"
   | "defense"

@@ -33,6 +33,7 @@ import {
 import { AppError } from "@verasjuris/types";
 import { LEGAL_DRAFT_CHECKLIST_ITEM_KEYS } from "@verasjuris/validation";
 import { and, asc, count, desc, eq, ilike, inArray, max, type SQL } from "drizzle-orm";
+import { buildFile, FILE_MIME } from "../assistant/files.js";
 import {
   recordAiNotConfigured,
   recordInProcessJob,
@@ -1702,6 +1703,28 @@ export async function exportLegalDraft(
     throw new AppError("CONFLICT", "A minuta não possui conteúdo para exportar.");
   }
 
+  if (format !== "html") {
+    // Sai no padrão de peça: Cambria 12, justificado, pronta para assinar.
+    const markdown = draft.content
+      .replace(/<br\s*\/?>|<\/(p|div|h\d|li)>/gi, "\n\n")
+      .replace(/<[a-z/][^>]*>/gi, "");
+    return {
+      format,
+      mimeType: FILE_MIME[format],
+      filenameHint: `${
+        draft.title
+          .normalize("NFD")
+          .replace(/[^\w\s-]/g, "")
+          .trim()
+          .replace(/\s+/g, "-")
+          .slice(0, 80) || "minuta"
+      }.${format}`,
+      body: Buffer.from(
+        await buildFile({ format, title: draft.title.slice(0, 120), markdown }),
+      ).toString("base64"),
+      encoding: "base64",
+    };
+  }
   const html = draft.content.includes("<")
     ? draft.content
     : `<!DOCTYPE html><html><body><pre>${draft.content

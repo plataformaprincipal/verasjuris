@@ -586,7 +586,7 @@ describe("Etapa 7 — minutas jurídicas + workflow", () => {
     expect(assist.json<DraftBundle>().draft.content).toContain("Excelentíssimo");
   });
 
-  it("export HTML ok; PDF NOT_CONFIGURED", async () => {
+  it("exporta em HTML e em PDF", async () => {
     const created = await call(
       app,
       "POST",
@@ -613,8 +613,9 @@ describe("Etapa 7 — minutas jurídicas + workflow", () => {
       undefined,
       s.ownerA,
     );
-    expect(pdf.statusCode).toBe(503);
-    expect(pdf.json<{ error: { code: string } }>().error.code).toBe("NOT_CONFIGURED");
+    expect(pdf.statusCode).toBe(200);
+    const { body } = pdf.json<{ body: string }>();
+    expect(Buffer.from(body, "base64").subarray(0, 4).toString()).toBe("%PDF");
   });
 
   it("cross-tenant: minuta de A é 404 em B", async () => {

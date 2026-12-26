@@ -74,14 +74,12 @@ export default function MinutaDetailPage() {
   const [protocolNumber, setProtocolNumber] = useState("");
   const [filingNotes, setFilingNotes] = useState("");
   const [confirmEvidenceId, setConfirmEvidenceId] = useState("");
-  const [exportFormat, setExportFormat] = useState<"html" | "pdf" | "docx">("html");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notConfigured, setNotConfigured] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checklistPending, setChecklistPending] = useState<string | null>(null);
-  const [exportResult, setExportResult] = useState<string | null>(null);
   const [convertedDocId, setConvertedDocId] = useState<string | null>(null);
 
   const load = useCallback(
@@ -254,18 +252,19 @@ export default function MinutaDetailPage() {
     setBusy(false);
   }
 
-  async function onExport() {
+  async function onExport(format: "pdf" | "docx") {
     if (!org.orgId || !draft) return;
     setBusy(true);
     setActionError(null);
-    const data = await exportLegalDraft(org.orgId, draft.id, exportFormat);
-    if (isApiFailure(data)) {
-      setActionError(aiErrorMessage(data, "Não foi possível exportar."));
-      setExportResult(null);
-    } else {
-      setExportResult(
-        typeof data.content === "string" ? data.content.slice(0, 4000) : "Exportação pronta.",
-      );
+    const data = await exportLegalDraft(org.orgId, draft.id, format);
+    if (isApiFailure(data)) setActionError(aiErrorMessage(data, "Não foi possível baixar."));
+    else {
+      const bytes = Uint8Array.from(atob(data.body), (char) => char.charCodeAt(0));
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([bytes], { type: data.mimeType }));
+      link.download = data.filenameHint;
+      link.click();
+      URL.revokeObjectURL(link.href);
     }
     setBusy(false);
   }
@@ -548,24 +547,16 @@ export default function MinutaDetailPage() {
               >
                 Converter em documento
               </Button>
-              <FormField id="draft-export-format" label="Formato">
-                <Select
-                  id="draft-export-format"
-                  value={exportFormat}
-                  onChange={(e) => setExportFormat(e.target.value as "html" | "pdf" | "docx")}
-                >
-                  <option value="html">HTML</option>
-                  <option value="pdf">PDF</option>
-                  <option value="docx">DOCX</option>
-                </Select>
-              </FormField>
+              <Button type="button" disabled={busy} onClick={() => void onExport("pdf")}>
+                Baixar em PDF
+              </Button>
               <Button
                 type="button"
                 variant="secondary"
                 disabled={busy}
-                onClick={() => void onExport()}
+                onClick={() => void onExport("docx")}
               >
-                Exportar
+                Baixar em Word
               </Button>
             </div>
             {convertedDocId ? (
@@ -581,14 +572,6 @@ export default function MinutaDetailPage() {
                   {draft.currentDocumentId.slice(0, 8)}
                 </a>
               </p>
-            ) : null}
-            {exportResult ? (
-              <pre
-                className="vj-prose"
-                style={{ whiteSpace: "pre-wrap", maxHeight: "16rem", overflow: "auto" }}
-              >
-                {exportResult}
-              </pre>
             ) : null}
           </section>
 

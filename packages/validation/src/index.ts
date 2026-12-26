@@ -835,6 +835,7 @@ export * from "./filing-catalog.js";
 export * from "./filings.js";
 export * from "./pieces.js";
 export * from "./practice.js";
+export * from "./jurimetry.js";
 export * from "./marketplace-routing.js";
 export * from "./workspace.js";
 export * from "./juris-one-public.js";

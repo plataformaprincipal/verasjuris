@@ -1,10 +1,7 @@
 /** GestaoJuris, Jurimetria do juiz, Fixador de casos e criador de petições. */
 import { z } from "zod";
+import { PIECE_KINDS } from "./pieces.js";
 
-export const JUDGE_SKU = "JURIMETRIA_JUIZ";
-export const JUDGE_FEATURE = "judge.report";
-/** Menos que isso não mostra posicionamento: o relatório não é cobrado. */
-export const JUDGE_MINIMUM = 5;
 export const LISTEN_SKU = "FIXADOR_MENSAL";
 export const LISTEN_ONCE_SKU = "FIXADOR_AVULSO";
 export const LISTEN_FEATURE = "listen.minutes";
@@ -14,36 +11,6 @@ export const LISTEN_MINUTES = 900;
 export const LISTEN_SESSION_MINUTES = 180;
 export const PRACTICE_SKU = "GESTAO_JURIS";
 export const PRACTICE_FEATURE = "gestao.juris";
-
-/** Tribunais com publicação no Diário de Justiça Eletrônico Nacional. */
-export const JUDGE_COURTS = [
-  "STJ",
-  ...["1", "2", "3", "4", "5", "6"].map((n) => `TRF${n}`),
-  ..."AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO"
-    .split(" ")
-    .map((uf) => (uf === "DF" ? "TJDFT" : `TJ${uf}`)),
-  ...Array.from({ length: 24 }, (_, index) => `TRT${index + 1}`),
-];
-
-export const judgeSearchSchema = z
-  .object({
-    judge: z
-      .string()
-      .trim()
-      .min(5)
-      .max(120)
-      .refine((value) => value.split(/\s+/).length >= 2, "Escreva nome e sobrenome do juiz."),
-    court: z.string().refine((value) => JUDGE_COURTS.includes(value), "Escolha o tribunal."),
-    /** Palavras que a decisão precisa ter, como "plano de saúde". */
-    subject: z.string().trim().min(3).max(120),
-    caseText: z.string().trim().max(8_000).default(""),
-    storyId: z.string().uuid().optional(),
-  })
-  .refine((value) => value.storyId || value.caseText.length >= 40, {
-    message: "Conte o caso em pelo menos 40 letras.",
-    path: ["caseText"],
-  });
-export type JudgeSearchInput = z.output<typeof judgeSearchSchema>;
 
 export const LISTEN_MODES = {
   atendimento: {
@@ -135,6 +102,16 @@ export const writePieceSchema = z
   });
 export type WritePieceInput = z.output<typeof writePieceSchema>;
 export const savePromptSchema = z.object({ prompt: z.string().trim().min(20).max(8_000) });
+
+export const customPieceSchema = z.object({
+  name: z.string().trim().min(3).max(120),
+  /** Uma área da lista ou outra que a pessoa escrever. */
+  area: z.string().trim().min(2).max(60),
+  documentType: z.enum(Object.keys(PIECE_KINDS) as [PieceKind, ...PieceKind[]]).default("other"),
+  prompt: z.string().trim().min(20).max(8_000),
+});
+export type CustomPieceInput = z.output<typeof customPieceSchema>;
+type PieceKind = keyof typeof PIECE_KINDS;
 
 export const radarSchema = z
   .object({
