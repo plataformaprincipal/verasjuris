@@ -475,7 +475,8 @@ describe("extrajudicial, percentual, leilões", () => {
       "3 avisos",
     );
     await syncNotices(database.db, { fetchImpl: fetchNotices, pauseMs: 0 });
-    expect(urls.map((url) => new URL(url).searchParams.get("pagina")).slice(0, 2)).toEqual([
+    expect(urls.map((url) => new URL(url).searchParams.get("pagina")).slice(0, 3)).toEqual([
+      "1",
       "1",
       "2",
     ]);
