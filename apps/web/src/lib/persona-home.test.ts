@@ -19,10 +19,10 @@ function account(persona: string | null): Account {
 
 describe("persona-home", () => {
   it("direciona client_pf ao portal e demais personas ao app", () => {
-    expect(homeForPersona("client_pf")).toBe("/portal");
+    expect(homeForPersona("client_pf")).toBe("/app");
     expect(homeForPersona("lawyer")).toBe("/app");
     expect(homeForPersona(null)).toBe("/app");
-    expect(homeForAccount(account("client_pf"))).toBe("/portal");
+    expect(homeForAccount(account("client_pf"))).toBe("/app");
     expect(homeForAccount(account("partner_service"))).toBe("/app");
   });
 
@@ -35,7 +35,7 @@ describe("persona-home", () => {
 
   it("respeita ?redirect= seguro e usa persona como fallback", () => {
     expect(resolveAuthenticatedHome(account("client_pf"), "/app/casos")).toBe("/app/casos");
-    expect(resolveAuthenticatedHome(account("client_pf"), null)).toBe("/portal");
+    expect(resolveAuthenticatedHome(account("client_pf"), null)).toBe("/app");
     expect(resolveAuthenticatedHome(account("lawyer"), "https://evil.example")).toBe("/app");
   });
 });

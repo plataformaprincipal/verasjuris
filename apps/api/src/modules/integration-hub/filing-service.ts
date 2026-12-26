@@ -299,6 +299,7 @@ async function findLawyer(ctx: HubContext, account: SessionAccount) {
   });
   if (!profile?.oabNumber || !profile.oabUf) return null;
   return {
+    verified: profile.oabVerificationStatus === "verified",
     name: profile.professionalName?.trim() || account.user.displayName || account.user.email,
     oab: `${profile.oabUf}${profile.oabNumber}`,
   };
@@ -368,6 +369,13 @@ export async function sendFiling(
     throw new AppError(
       "AUTHORIZATION_ERROR",
       "Só um advogado com a OAB preenchida no perfil pode autorizar o protocolo.",
+    );
+  }
+  // Ato privativo de advogado: inscrição digitada não basta, precisa ter sido conferida.
+  if (!lawyer.verified) {
+    throw new AppError(
+      "AUTHORIZATION_ERROR",
+      "Sua OAB ainda não foi conferida. Envie a carteira em Verificação da OAB.",
     );
   }
   const { filing, key, name } = await loadFiling(ctx, organizationId, id);

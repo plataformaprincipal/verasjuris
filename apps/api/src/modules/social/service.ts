@@ -288,10 +288,17 @@ async function requirePost(
 }
 
 /** Porta única de leitura: rascunho, só eu, conexões, grupo e bloqueio. */
-async function readablePost(db: AppDatabase, viewerId: string | null, postId: string) {
+async function readablePost(
+  db: AppDatabase,
+  viewerId: string | null,
+  postId: string,
+  options: { ignoreBlock?: boolean } = {},
+) {
   const row = await requirePost(db, postId);
   const missing = () => new AppError("NOT_FOUND", "Não encontramos esta publicação.");
-  if (viewerId && (await viewerBlockSet(db, viewerId)).has(row.authorUserId)) throw missing();
+  if (!options.ignoreBlock && viewerId) {
+    if ((await viewerBlockSet(db, viewerId)).has(row.authorUserId)) throw missing();
+  }
   if (row.authorUserId === viewerId) return row;
   if (row.status !== "published") throw missing();
   if (row.groupId) {
@@ -1322,7 +1329,10 @@ export async function reportPost(
   input: { reasonCode: string; description?: string },
   meta: RequestMeta,
 ) {
-  const post = await readablePost(db, account.user.id, postId);
+  const post = await readablePost(db, account.user.id, postId, {
+    // Quem bloqueou uma pessoa continua podendo denunciá-la.
+    ignoreBlock: true,
+  });
   const [row] = await db
     .insert(socialReports)
     .values({

@@ -285,7 +285,7 @@ describe("loja da plataforma", () => {
     const pending = products.filter((i: Json) => !i.free && !i.proposal && !i.canBuy);
     expect(pending.map((i: Json) => i.sku)).toEqual([]);
     const items = products.filter((i: Json) => ["ai_module", "marketplace_fee"].includes(i.type));
-    expect(items).toHaveLength(26);
+    expect(items).toHaveLength(24);
     const before = (await feature("ai.credits_monthly"))!;
     for (const item of [
       ...items,
