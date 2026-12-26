@@ -25,6 +25,15 @@ export default function InsightsPage() {
   const [data, setData] = useState<InsightPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState<{ area?: string; q?: string; page: number }>({ page: 1 });
+  const [total, setTotal] = useState<number | null>(null);
+  useEffect(() => {
+    void study
+      .shelf()
+      .then(
+        (res) =>
+          !isApiFailure(res) && setTotal(res.insights.reduce((sum, area) => sum + area.total, 0)),
+      );
+  }, []);
   const load = useCallback(async () => {
     if (!orgId) return;
     const res = await study.insights(orgId, query);
@@ -47,8 +56,12 @@ export default function InsightsPage() {
       {error ? <Alert tone="error" title={error} /> : null}
       {access && !subscribed ? (
         <section className="vj-card vj-stack">
-          <p>Assine uma área ou todas para ler e pesquisar.</p>
-          <div className="vj-inline-actions">
+          <p>
+            {total
+              ? `${total.toLocaleString("pt-BR")} decisões para ler e pesquisar. Assine uma área ou todas.`
+              : "Em breve. Estamos reunindo as primeiras decisões."}
+          </p>
+          <div className="vj-inline-actions" hidden={!total}>
             <ButtonLink href="/app/assinatura?plano=STUDY_ENT_AREA">Uma área</ButtonLink>
             <ButtonLink href="/app/assinatura?plano=STUDY_ENT_TODAS" variant="secondary">
               Todas as áreas

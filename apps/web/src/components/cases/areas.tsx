@@ -10,6 +10,7 @@ export function CaseAreas() {
           <details key={area.key} className="vj-tile">
             <summary>
               <strong>{area.name}</strong>
+              <span className="vj-meta">{area.cases.length} casos</span>
             </summary>
             <ul className="vj-case-list">
               {area.cases.map((item) => (

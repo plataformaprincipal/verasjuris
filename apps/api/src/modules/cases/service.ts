@@ -319,7 +319,14 @@ async function askAi(
   return reply.text;
 }
 
-const SENTENCE = /[^.!?\n]+[.!?]?/g;
+/** Ponto só encerra a frase quando vem espaço depois: "R$ 3.200" continua inteiro. */
+const SENTENCE = /(?:[^.!?\n]|[.!?](?=\S))+[.!?]?/g;
+const MONTHS =
+  "janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro";
+const DATE = new RegExp(
+  `\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|(?:${MONTHS})(?: de (?:19|20)\\d{2})?|\\b(?:19|20)\\d{2}\\b`,
+  "i",
+);
 /** Sem IA, o relato continua útil: vai inteiro no resumo e a área sai das palavras usadas. */
 function organizeByRules(text: string): OrganizedStory {
   const sentences = (text.match(SENTENCE) ?? [text]).map((item) => item.trim()).filter(Boolean);
@@ -327,7 +334,7 @@ function organizeByRules(text: string): OrganizedStory {
     title: "",
     summary: text.slice(0, 1_500),
     facts: sentences.slice(0, 20).map((what) => ({
-      when: what.match(/\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\b(?:19|20)\d{2}\b/)?.[0] ?? "",
+      when: what.match(DATE)?.[0] ?? "",
       what: what.slice(0, 800),
     })),
     people: [],

@@ -7671,6 +7671,13 @@ html[data-theme="dark"] .vj-sidebar :is(.vj-nav a, .vj-nav summary, .vj-brand-te
   min-height: 44px;
   cursor: pointer;
 }
+.vj-case-areas summary {
+  justify-content: space-between;
+  gap: var(--vj-space-3);
+}
+.vj-inline-actions[hidden] {
+  display: none;
+}
 .vj-case-list,
 .vj-case-paths {
   display: grid;

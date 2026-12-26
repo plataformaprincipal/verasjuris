@@ -255,7 +255,7 @@ function PartnerForm({
           defaultValue={partner?.presentation}
         />
       </label>
-      <fieldset className="vj-stack">
+      <fieldset className="vj-stack vj-plain">
         <legend>Serviços que atende</legend>
         {services.map((item) => (
           <label key={item.id} className="vj-check">
@@ -270,7 +270,7 @@ function PartnerForm({
         ))}
       </fieldset>
       {kind === "legal" ? (
-        <fieldset className="vj-stack">
+        <fieldset className="vj-stack vj-plain">
           <legend>Áreas do direito em que atua</legend>
           <p className="vj-hint">Você só recebe casos das áreas marcadas.</p>
           {LEGAL_AREA_GROUPS.map((group) => (

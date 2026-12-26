@@ -25,7 +25,7 @@ export function StudyShelf() {
   return (
     <>
       <section className="vj-stack" aria-labelledby="materiais">
-        <h2 id="materiais" className="vj-subtitle">
+        <h2 id="materiais" className="vj-section-title">
           Materiais e trilhas
         </h2>
         <div className="vj-plan-grid">
@@ -55,7 +55,7 @@ export function StudyShelf() {
       </section>
       {products.length ? (
         <section className="vj-stack" aria-labelledby="entendimentos">
-          <h2 id="entendimentos" className="vj-subtitle">
+          <h2 id="entendimentos" className="vj-section-title">
             Entendimentos e turmas
           </h2>
           {total ? (

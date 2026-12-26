@@ -35,7 +35,10 @@ export function Offers({
             const points =
               template?.points ??
               kit?.includes ??
-              item.limits.map(limitText).filter((text) => text);
+              item.limits
+                .filter((limit) => item.type !== "study" || limit.key !== "seats")
+                .map(limitText)
+                .filter((text) => text);
             const price = item.oneTimeCents ?? item.monthlyCents;
             return (
               <article key={item.sku} className="vj-plan" aria-labelledby={`of-${item.sku}`}>

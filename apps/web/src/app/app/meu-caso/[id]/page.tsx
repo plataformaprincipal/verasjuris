@@ -20,7 +20,7 @@ import {
   type OrganizedStory,
 } from "@verasjuris/validation";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Markdown } from "../../../../components/assistant/markdown";
 import { AreaOptions } from "../../../../components/cases/area-options";
 import { uploadOrgDocument } from "../../../../components/document-picker";
@@ -254,7 +254,7 @@ function Review({ orgId, story, act, busy, onSaved }: Props & { onSaved: () => v
           defaultValue={organized.summary}
         />
       </label>
-      <fieldset className="vj-stack">
+      <fieldset className="vj-stack vj-plain">
         <legend>Fatos, em ordem</legend>
         {facts.map((fact, index) => (
           <div key={fact.id} className="vj-fact">
@@ -311,7 +311,7 @@ function Review({ orgId, story, act, busy, onSaved }: Props & { onSaved: () => v
           defaultValue={organized.wants}
         />
       </label>
-      <fieldset className="vj-stack">
+      <fieldset className="vj-stack vj-plain">
         <legend>Para completar (opcional)</legend>
         {questions.map((question, index) => (
           <label key={question} className="vj-stack" htmlFor={`r-q${index}`}>
@@ -351,17 +351,27 @@ function Review({ orgId, story, act, busy, onSaved }: Props & { onSaved: () => v
   );
 }
 
-function Documents({ orgId, story, act, busy }: Props) {
+function Documents({ orgId, story, act }: Props) {
   const [message, setMessage] = useState<string | null>(null);
-  if (!story.documents.length) return null;
-  const save = (label: string, patch: { done?: boolean; documentId?: string }) =>
-    act(() =>
-      cases.update(orgId, story.id, {
-        documents: story.documents.map((item) =>
-          item.label === label ? { ...item, ...patch } : item,
-        ),
-      }),
+  // A marca aparece na hora; o servidor recebe a lista inteira logo depois.
+  const [items, setItems] = useState(story.documents);
+  const latest = useRef(items);
+  const labels = story.documents.map((item) => item.label).join("|");
+  const [shown, setShown] = useState(labels);
+  if (shown !== labels) {
+    setShown(labels);
+    setItems(story.documents);
+    latest.current = story.documents;
+  }
+  if (!items.length) return null;
+  const save = (label: string, patch: { done?: boolean; documentId?: string }) => {
+    const documents = latest.current.map((item) =>
+      item.label === label ? { ...item, ...patch } : item,
     );
+    latest.current = documents;
+    setItems(documents);
+    void act(() => cases.update(orgId, story.id, { documents }));
+  };
   return (
     <section className="vj-card vj-stack" aria-labelledby="docs">
       <h2 id="docs" className="vj-card-title">
@@ -370,14 +380,13 @@ function Documents({ orgId, story, act, busy }: Props) {
       <p className="vj-hint">Marque o que você já tem. Guardar o arquivo é opcional.</p>
       {message ? <Alert tone="error" title={message} /> : null}
       <ul className="vj-checklist">
-        {story.documents.map((item) => (
+        {items.map((item) => (
           <li key={item.label}>
             <label className="vj-check">
               <input
                 type="checkbox"
                 checked={item.done}
-                disabled={busy}
-                onChange={(event) => void save(item.label, { done: event.target.checked })}
+                onChange={(event) => save(item.label, { done: event.target.checked })}
               />
               <span>{item.label}</span>
             </label>
@@ -388,7 +397,6 @@ function Documents({ orgId, story, act, busy }: Props) {
                 type="file"
                 className="vj-visually-hidden"
                 accept="application/pdf,image/*"
-                disabled={busy}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = "";
@@ -396,7 +404,7 @@ function Documents({ orgId, story, act, busy }: Props) {
                   setMessage(null);
                   void uploadOrgDocument(orgId, file, item.label).then((res) => {
                     if ("message" in res) setMessage(res.message);
-                    else void save(item.label, { done: true, documentId: res.id });
+                    else save(item.label, { done: true, documentId: res.id });
                   });
                 }}
               />
@@ -506,6 +514,7 @@ function Kit({ orgId, story, act, busy }: Props) {
   }
   const best = findLegalArea(story.areaKey)?.kit;
   const product = (key: KitKey) => shop?.products.find((item) => item.sku === KITS[key].sku);
+  const tracking = shop?.products.find((item) => item.sku === "ADDON_ACOMPANHAMENTO");
   const wanted = buying ? product(buying) : null;
   return (
     <section className="vj-stack" aria-labelledby="kits">
@@ -531,7 +540,10 @@ function Kit({ orgId, story, act, busy }: Props) {
         />
       ) : (
         <div className="vj-plan-grid">
-          {KIT_KEYS.map((key) => {
+          {KIT_KEYS.filter(
+            (key) =>
+              key !== "empresarial" || best === "empresarial" || story.kitsReady.includes(key),
+          ).map((key) => {
             const item = product(key);
             const ready = story.kitsReady.includes(key);
             return (
@@ -572,6 +584,15 @@ function Kit({ orgId, story, act, busy }: Props) {
           })}
         </div>
       )}
+      {tracking?.canBuy && !buying ? (
+        <p>
+          Já tem processo?{" "}
+          <a href={`/app/assinatura?plano=${tracking.sku}`}>
+            Acompanhe até 3 por {money(tracking.monthlyCents ?? 0)} por mês
+          </a>
+          .
+        </p>
+      ) : null}
     </section>
   );
 }

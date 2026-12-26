@@ -51,14 +51,18 @@ export default function EducacaoHomePage() {
       {!loading && !error ? (
         <>
           <StudyShelf />
-          <section className="vj-stack">
-            <h2 className="vj-subtitle">Cursos em destaque</h2>
-            <CoursesCards items={courses} />
-          </section>
-          <section className="vj-stack">
-            <h2 className="vj-subtitle">Trilhas</h2>
-            <TracksList items={tracks} />
-          </section>
+          {courses.length ? (
+            <section className="vj-stack">
+              <h2 className="vj-section-title">Cursos em destaque</h2>
+              <CoursesCards items={courses} />
+            </section>
+          ) : null}
+          {tracks.length ? (
+            <section className="vj-stack">
+              <h2 className="vj-section-title">Trilhas</h2>
+              <TracksList items={tracks} />
+            </section>
+          ) : null}
         </>
       ) : null}
     </div>
