@@ -230,9 +230,9 @@ async function saveFile(
 }
 
 /** Reserva, executa e devolve o crédito se der errado. */
-async function charged<T>(
-  deps: AssistantDeps,
-  who: AssistantCaller,
+export async function charged<T>(
+  deps: Pick<AssistantDeps, "db">,
+  who: Pick<AssistantCaller, "account" | "organizationId">,
   input: { kind: AiKind; feature: string; key: string; units?: number },
   run: (reservation: AiReservation) => Promise<T>,
 ): Promise<T> {
@@ -247,7 +247,8 @@ async function charged<T>(
   try {
     return await run(reservation);
   } catch (error) {
-    await refundAi(deps.db, who.organizationId, reservation);
+    // Clique repetido não devolve o crédito do pedido que deu certo.
+    if (!reservation.repeated) await refundAi(deps.db, who.organizationId, reservation);
     throw error;
   }
 }

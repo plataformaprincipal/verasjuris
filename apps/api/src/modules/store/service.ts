@@ -25,6 +25,7 @@ import type { EmailProvider } from "@verasjuris/email";
 import { AppError } from "@verasjuris/types";
 import {
   COMMERCIAL_VERSION,
+  JUDGE_SKU,
   STUDY_INSTITUTION_MIN,
   WITHDRAWAL_DAYS,
   isValidCnpj,
@@ -39,6 +40,7 @@ import { commercialSettings } from "../platform-admin/settings.js";
 import { addDays, revokeOrder, type fulfillOrder } from "./fulfillment.js";
 import { listMyProposals, payableProposal } from "./proposals.js";
 import { afterFilingPaid, filingDelivered } from "../filings/service.js";
+import { judgeSearchAvailable } from "../practice/judge.js";
 import { insightsReady } from "../study/insights.js";
 import { statisticsAvailable } from "./statistics-check.js";
 import { courseDiscount } from "../study/service.js";
@@ -61,6 +63,7 @@ const SELLABLE = new Set([
   "study",
   "course",
   "filing",
+  "practice",
   "ai_credit_pack",
   "service",
   "api_package",
@@ -92,11 +95,17 @@ async function loadProducts(db: AppDatabase, sku?: string) {
     ),
     with: { prices: true, commercialEntitlements: true },
   });
-  const [statistics, insights] = await Promise.all([statisticsAvailable(db), insightsReady(db)]);
-  if (statistics && insights) return rows;
+  const [statistics, insights, judges] = await Promise.all([
+    statisticsAvailable(db),
+    insightsReady(db),
+    judgeSearchAvailable(db),
+  ]);
+  if (statistics && insights && judges) return rows;
   // Só vende o que tem conteúdo de verdade por trás agora.
   return rows.map((row) =>
-    (!statistics && row.key === "AI_JURIMETRIA") || (!insights && row.commercialType === "study")
+    (!statistics && row.key === "AI_JURIMETRIA") ||
+    (!judges && row.key === JUDGE_SKU) ||
+    (!insights && row.commercialType === "study")
       ? { ...row, homologationStatus: "partial" as const }
       : row,
   );

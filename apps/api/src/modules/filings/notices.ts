@@ -17,7 +17,7 @@ import type {
   NoticeKind,
   noticeQuerySchema,
 } from "@verasjuris/validation";
-import { and, asc, count, desc, eq, gt, ilike, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { RequestMeta } from "../auth/service.js";
 import { dispatchTransactionalEmail } from "../email/dispatch.js";
@@ -301,7 +301,10 @@ export async function sendNoticeAlerts(deps: {
 }): Promise<number> {
   const { db } = deps;
   const due = await db.query.noticeAlerts.findMany({
-    where: lt(noticeAlerts.checkedAt, new Date(Date.now() - 20 * HOUR)),
+    where: and(
+      inArray(noticeAlerts.kind, ["auction", "tender"]),
+      lt(noticeAlerts.checkedAt, new Date(Date.now() - 20 * HOUR)),
+    ),
     orderBy: asc(noticeAlerts.checkedAt),
     limit: 200,
   });

@@ -8,11 +8,22 @@
 import { z } from "zod";
 import { KIT_KEYS, KITS } from "./case-story.js";
 import { AI_MODULES, moduleFeature } from "./ai-modules.js";
+import {
+  JUDGE_FEATURE,
+  JUDGE_SKU,
+  LISTEN_FEATURE,
+  LISTEN_MINUTES,
+  LISTEN_ONCE_FEATURE,
+  LISTEN_ONCE_SKU,
+  LISTEN_SKU,
+  PRACTICE_FEATURE,
+  PRACTICE_SKU,
+} from "./practice.js";
 import { SERVICE_TEMPLATES } from "./services.js";
 
 export const COMMERCIAL_VERSION = "2026-09" as const;
 /** Mude ao editar o catálogo: a produção sincroniza sozinha quando este valor é novo. */
-export const CATALOG_REVISION = "2026-12-26.2";
+export const CATALOG_REVISION = "2026-12-26.3";
 
 export const COMMERCIAL_TYPES = [
   "plan",
@@ -28,6 +39,7 @@ export const COMMERCIAL_TYPES = [
   "study",
   "course",
   "filing",
+  "practice",
 ] as const;
 
 export const HOMOLOGATION_STATUSES = [
@@ -638,6 +650,77 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
     public: true,
     sortOrder: 990,
   },
+  /* ─── Escritório: preço cobre IA, taxa de pagamento e impostos, com margem ─── */
+  ...(
+    [
+      [
+        PRACTICE_SKU,
+        "GestaoJuris",
+        "Radar de jurisprudência, peças, fluxogramas, agenda, prazos, processos, clientes e financeiro, em uma mensalidade.",
+        249.9,
+        "monthly",
+        [
+          [PRACTICE_FEATURE, "boolean", 1],
+          ["insights.all", "boolean", 1],
+          [moduleFeature("AI_PECAS"), "boolean", 1],
+          ["clients.active", "unlimited", null],
+          ["matters.active", "unlimited", null],
+          ["processes.active", "count", 500],
+          ["processes.monitored", "count", 200],
+          ["storage.gb", "storage", 30],
+          ["ai.credits_monthly", "credit", 2_000],
+        ],
+      ],
+      [
+        LISTEN_SKU,
+        "Fixador de casos",
+        "Escuta atendimentos, audiências, negociações e despachos, sugere perguntas por texto e entrega a estratégia. 15 horas por mês.",
+        179.9,
+        "monthly",
+        [[LISTEN_FEATURE, "count", LISTEN_MINUTES]],
+      ],
+      [
+        LISTEN_ONCE_SKU,
+        "Fixador de casos: um encontro",
+        "Um encontro de até 3 horas, com sugestões ao vivo, transcrição e estratégia.",
+        49.9,
+        "one_time",
+        [[LISTEN_ONCE_FEATURE, "count", 1]],
+      ],
+      [
+        JUDGE_SKU,
+        "Jurimetria do juiz",
+        "Relatório em PDF com o entendimento do juiz sobre o assunto e sugestão de petição para o seu caso.",
+        149.9,
+        "one_time",
+        [[JUDGE_FEATURE, "count", 1]],
+      ],
+    ] as const
+  ).map(
+    ([sku, name, description, reais, interval, features], i): CommercialSkuDefinition => ({
+      sku,
+      name,
+      description,
+      commercialType: "practice",
+      productType: interval === "monthly" ? "addon" : "one_time_service",
+      amountCents: brl(reais),
+      currency: "BRL",
+      interval,
+      priceMode: "fixed",
+      requiresProposal: false,
+      entitlements: features.map(([featureKey, limitType, limitValue]) => ({
+        featureKey,
+        limitType,
+        limitValue,
+      })),
+      placementPaths: ["/planos", "/app/gestao"],
+      cancelPolicyKey: interval === "monthly" ? POLICY.addonCancel : POLICY.refundService,
+      refundPolicyKey: interval === "monthly" ? POLICY.addonCancel : POLICY.refundService,
+      homologationStatus: "homologated",
+      public: true,
+      sortOrder: 150 + i,
+    }),
+  ),
   {
     sku: "ADDON_SUPPORT_PREMIUM",
     name: "Suporte Premium",

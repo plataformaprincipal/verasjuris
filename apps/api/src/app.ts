@@ -221,6 +221,9 @@ import {
 import { registerCaseRoutes } from "./modules/cases/routes.js";
 import { sendNoticeAlerts, syncNotices } from "./modules/filings/notices.js";
 import { registerFilingRoutes } from "./modules/filings/routes.js";
+import { checkJudgeSearch } from "./modules/practice/judge.js";
+import { sendRadar } from "./modules/practice/office.js";
+import { registerPracticeRoutes } from "./modules/practice/routes.js";
 import { remindLate } from "./modules/filings/service.js";
 import { syncInsights } from "./modules/study/insights.js";
 import { registerStudyRoutes } from "./modules/study/routes.js";
@@ -709,6 +712,12 @@ export async function buildApp(options: BuildAppOptions) {
           email: deps.email,
           webOrigin: deps.webOrigin,
         }),
+        judges: hubContext.liveCalls ? await checkJudgeSearch(options.db, djen) : "desligado",
+        radar: await sendRadar({
+          db: options.db,
+          email: deps.email,
+          webOrigin: deps.webOrigin,
+        }),
         insights: hubContext.liveCalls ? await syncInsights(options.db) : "desligado",
         translations: await fillUiTranslations(
           { db: options.db, studio: options.studio ?? null },
@@ -778,6 +787,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerAssistedRoutes(v1, deps, hubContext);
       await registerCaseRoutes(v1, deps, hubContext);
       await registerFilingRoutes(v1, deps, hubContext);
+      await registerPracticeRoutes(v1, deps, hubContext, djen);
       await registerStudyRoutes(v1, deps);
       await registerCourtCommunicationRoutes(v1, deps, {
         djen,

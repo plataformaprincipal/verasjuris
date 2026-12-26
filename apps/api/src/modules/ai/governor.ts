@@ -78,6 +78,10 @@ async function spent(db: AppDatabase, since: Date, filter?: SQL): Promise<number
   return Number(row?.total ?? 0);
 }
 
+/** Uso já pago por relatório ou por hora. Conta no gasto da casa, não no limite da pessoa. */
+export const PREPAID = "paid.";
+const everyday = sql`${aiUsage.feature} not like ${`${PREPAID}%`}`;
+
 const budget = (message: string) => new AppError("AI_BUDGET_EXCEEDED", message);
 
 async function assertCaps(
@@ -88,7 +92,7 @@ async function assertCaps(
   if (!settings.enabled) throw budget("A IA está pausada pela administração. Tente mais tarde.");
   const { caps } = settings;
   const [day, month] = [periodStart("day"), periodStart("month")];
-  const user = eq(aiUsage.userId, who.userId);
+  const user = and(eq(aiUsage.userId, who.userId), everyday);
   const [platformDay, platformMonth, userDay, userMonth, publicDay, publicMonth] =
     await Promise.all([
       spent(db, day),
@@ -111,7 +115,11 @@ async function assertCaps(
     featureKey: "ai.credits_monthly",
   });
   if (!paid.allowed) {
-    const used = await spent(db, month, eq(aiUsage.organizationId, who.organizationId));
+    const used = await spent(
+      db,
+      month,
+      and(eq(aiUsage.organizationId, who.organizationId), everyday),
+    );
     if (used >= caps.freeMonthMicros) {
       throw budget("O uso gratuito de IA deste mês acabou. Veja os planos em Assinatura.");
     }

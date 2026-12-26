@@ -25,6 +25,7 @@ const LINKS: Record<string, (id: string | null) => string> = {
   public_notice: () => "/app/leiloes/buscar",
   public_tender: () => "/app/oportunidades-publicas/buscar",
   auctioneer: () => "/app/leiloes/leiloeiro",
+  legal_insight: () => "/app/entendimentos",
   partner_case: () => "/app/parceiro",
   chat_thread: (id) => `/app/mensagens?conversa=${id}`,
   social_report: () => "/explorar?aba=avisos",

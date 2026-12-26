@@ -833,6 +833,8 @@ export * from "./legal-demands.js";
 export * from "./case-story.js";
 export * from "./filing-catalog.js";
 export * from "./filings.js";
+export * from "./pieces.js";
+export * from "./practice.js";
 export * from "./marketplace-routing.js";
 export * from "./workspace.js";
 export * from "./juris-one-public.js";
