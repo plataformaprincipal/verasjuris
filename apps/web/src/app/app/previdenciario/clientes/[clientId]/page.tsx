@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Breadcrumb, ErrorState, LoadingState, PageHeader } from "@verasjuris/ui";
+import { Breadcrumb, ErrorState, LoadingState, PageHeader } from "@verasjuris/ui";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { NoPermission, SectionTabs } from "../../../../../components/ai-ui";
@@ -29,7 +29,9 @@ export default function ClientePrevidenciarioPage() {
       setLoading(true);
       setError(null);
       const data = await fetchClientProfile(orgId, clientId, { maskSensitive: true });
-      if (isApiFailure(data)) {
+      if (isApiFailure(data) && data.error?.code === "NOT_FOUND") {
+        setProfile(null);
+      } else if (isApiFailure(data)) {
         setError(previdentiaryErrorMessage(data, "Não foi possível carregar o perfil."));
         setProfile(null);
       } else {
@@ -69,17 +71,13 @@ export default function ClientePrevidenciarioPage() {
       <Breadcrumb items={breadcrumb} />
       <PageHeader
         title="Perfil previdenciário do cliente"
-        description={`Cliente ${clientId.slice(0, 8)}… — NIT/PIS mascarados na listagem.`}
+        description="NIT e PIS aparecem com parte dos números escondida."
       />
       <SectionTabs
         label="Seções previdenciárias"
         items={PREVIDENCIARIO_TABS}
         current="/app/previdenciario"
       />
-      <Alert tone="info" title="Dados sensíveis">
-        NIT e PIS são exibidos mascarados quando a consulta solicita maskSensitive.
-      </Alert>
-
       {loading || !org.ready ? <LoadingState label="Carregando perfil" /> : null}
       {error ? <ErrorState title="Erro">{error}</ErrorState> : null}
       {!loading && !error ? (
