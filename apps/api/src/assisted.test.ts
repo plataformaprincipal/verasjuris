@@ -1,3 +1,4 @@
+import { CSRF_HEADER, SESSION_COOKIE } from "@verasjuris/security";
 import {
   assistedDeadlines,
   assistedRequests,
@@ -8,8 +9,11 @@ import {
 } from "@verasjuris/database";
 import { createTestDatabase } from "@verasjuris/database/testing";
 import { MemoryEmailProvider } from "@verasjuris/email";
+import { LocalPrivateStorageProvider } from "@verasjuris/storage";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { notifyAssistedDeadlines } from "./modules/assisted/service.js";
@@ -44,6 +48,7 @@ describe("Assistido, consultas e parceiros", () => {
       webOrigin: "http://localhost:3000",
       isProduction: false,
       email,
+      storage: new LocalPrivateStorageProvider(join(tmpdir(), `vj-assistido-${Date.now()}`)),
       appEncryptionKey: "chave-de-teste",
     });
     const register = async (address: string, displayName: string) => {
@@ -319,6 +324,78 @@ describe("Assistido, consultas e parceiros", () => {
     expect(
       (await call(app, "GET", `/v1/partner/cases/${third}`, undefined, lawyer)).statusCode,
     ).toBe(404);
+  });
+
+  it("advogado autorizado dá entrada e devolve o protocolo ao cliente", async () => {
+    const created = await call(
+      app,
+      "POST",
+      base("/requests"),
+      { guideKey: "inss", serviceKey: "aposentadoria", actingAs: "self" },
+      client,
+    );
+    const { id } = created.json<Json>().request;
+    const ask = (extra: Json) =>
+      call(
+        app,
+        "POST",
+        base(`/requests/${id}/lawyer`),
+        {
+          area: "Previdenciário",
+          state: "PB",
+          summary: "Quero me aposentar e prefiro que o advogado envie.",
+          shareDocuments: true,
+          consent: true,
+          ...extra,
+        },
+        client,
+      );
+    expect((await ask({ authorizeFiling: true, shareDocuments: false })).statusCode).toBe(400);
+    const file = (caseId: string, session: string, protocolDate = day(0)) => {
+      const field = (name: string, value: string) =>
+        `--vj\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`;
+      return app.inject({
+        method: "POST",
+        url: `/v1/partner/cases/${caseId}/protocol`,
+        headers: {
+          cookie: `${SESSION_COOKIE}=${session}`,
+          [CSRF_HEADER]: "1",
+          "content-type": "multipart/form-data; boundary=vj",
+        },
+        payload: [
+          field("protocolNumber", "987654321"),
+          field("protocolDate", protocolDate),
+          '--vj\r\nContent-Disposition: form-data; name="file"; filename="recibo.pdf"\r\n',
+          "Content-Type: application/pdf\r\n\r\n%PDF-1.4\n%%EOF\r\n--vj--\r\n",
+        ].join(""),
+      });
+    };
+
+    // Sem autorização para dar entrada, o advogado só acompanha.
+    const { caseId: first } = (await ask({})).json<Json>();
+    await call(app, "POST", `/v1/partner/cases/${first}/accept`, {}, lawyer);
+    expect((await file(first, lawyer)).statusCode).toBe(403);
+    await call(app, "POST", base(`/lawyer-cases/${first}/cancel`), {}, client);
+
+    const { caseId: second } = (await ask({ authorizeFiling: true })).json<Json>();
+    await call(app, "POST", `/v1/partner/cases/${second}/accept`, {}, lawyer);
+    expect((await file(second, rival)).statusCode).toBe(404);
+    expect((await file(second, lawyer, day(5))).statusCode).toBe(400);
+    const filed = await file(second, lawyer);
+    expect(filed.statusCode, filed.body).toBe(200);
+    expect((await file(second, lawyer)).statusCode).toBe(409);
+    const seen = (await call(app, "GET", base(`/requests/${id}`), undefined, client)).json<Json>();
+    expect(seen.request).toMatchObject({
+      status: "filed",
+      protocolNumber: "987654321",
+      receiptDocumentId: expect.any(String),
+      lawyer: { mayFile: true },
+    });
+    const told = await database.db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.title, "Seu pedido foi protocolado"));
+    expect(told).toHaveLength(1);
   });
 
   it("Admin edita e pausa roteiro sem programar", async () => {

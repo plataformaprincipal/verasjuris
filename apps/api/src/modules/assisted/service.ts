@@ -180,6 +180,7 @@ async function detail(ctx: HubContext, row: Request) {
             caseId: lawyerCase.id,
             status: lawyerCase.status,
             sharesDocuments: lawyerCase.shareDocuments,
+            mayFile: lawyerCase.filingAuthorizedAt !== null,
             lawyer: lawyer ?? null,
           }
         : null,
@@ -333,6 +334,42 @@ function assertPast(date: string) {
   }
 }
 
+/** Registra o protocolo e conta os prazos. Quem chama já conferiu a permissão. */
+export async function registerProtocol(
+  ctx: HubContext,
+  current: Request,
+  input: { protocolNumber: string; protocolDate: string; receiptDocumentId?: string | undefined },
+): Promise<Request> {
+  assertPast(input.protocolDate);
+  const { service } = await loadService(ctx.db, current.guideKey, current.serviceKey);
+  const rules = service.deadlines.filter((item) => item.from === "protocol");
+  const deadlines = await Promise.all(
+    rules.map(async (rule) => ({
+      requestId: current.id,
+      label: rule.label,
+      actor: rule.actor,
+      basis: rule.basis,
+      dueOn: await dueDate(input.protocolDate, rule),
+    })),
+  );
+  return ctx.db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(assistedRequests)
+      .set({
+        status: "filed",
+        protocolNumber: input.protocolNumber,
+        protocolDate: input.protocolDate,
+        receiptDocumentId: input.receiptDocumentId ?? null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(assistedRequests.id, current.id), eq(assistedRequests.status, "preparing")))
+      .returning();
+    if (!updated) throw new AppError("CONFLICT", "Este pedido já tem protocolo registrado.");
+    if (deadlines.length > 0) await tx.insert(assistedDeadlines).values(deadlines);
+    return updated;
+  });
+}
+
 export async function fileRequest(
   ctx: HubContext,
   account: SessionAccount,
@@ -345,33 +382,7 @@ export async function fileRequest(
   assertPast(input.protocolDate);
   const current = await requireRequest(ctx.db, organizationId, id);
   await assertDocuments(ctx.db, organizationId, [input.receiptDocumentId]);
-  const { service } = await loadService(ctx.db, current.guideKey, current.serviceKey);
-  const rules = service.deadlines.filter((item) => item.from === "protocol");
-  const deadlines = await Promise.all(
-    rules.map(async (rule) => ({
-      requestId: id,
-      label: rule.label,
-      actor: rule.actor,
-      basis: rule.basis,
-      dueOn: await dueDate(input.protocolDate, rule),
-    })),
-  );
-  const row = await ctx.db.transaction(async (tx) => {
-    const [updated] = await tx
-      .update(assistedRequests)
-      .set({
-        status: "filed",
-        protocolNumber: input.protocolNumber,
-        protocolDate: input.protocolDate,
-        receiptDocumentId: input.receiptDocumentId ?? null,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(assistedRequests.id, id), eq(assistedRequests.status, "preparing")))
-      .returning();
-    if (!updated) throw new AppError("CONFLICT", "Este pedido já tem protocolo registrado.");
-    if (deadlines.length > 0) await tx.insert(assistedDeadlines).values(deadlines);
-    return updated;
-  });
+  const row = await registerProtocol(ctx, current, input);
   await audit(ctx.db, account, row, "filed", meta, { protocolDate: input.protocolDate });
   return detail(ctx, row);
 }

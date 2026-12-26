@@ -358,6 +358,7 @@ export async function api<T>(
   body?: unknown,
 ): Promise<T | ApiFailure> {
   let response: Response;
+  const form = body instanceof FormData;
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
@@ -365,9 +366,9 @@ export async function api<T>(
       cache: "no-store",
       headers: {
         [CSRF_HEADER]: "1",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body === undefined || form ? {} : { "content-type": "application/json" }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: form ? body : JSON.stringify(body) }),
     });
   } catch {
     return {

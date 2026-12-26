@@ -1,7 +1,13 @@
 "use client";
 
 import { Alert, Button, FormField, Select, Textarea } from "@verasjuris/ui";
-import { BRAZIL_STATES, PARTNER_AREAS } from "@verasjuris/validation";
+import {
+  BRAZIL_STATES,
+  officialAccess,
+  PARTNER_AREAS,
+  representationTerm,
+} from "@verasjuris/validation";
+import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { assisted, type AssistedRequest } from "../../lib/assisted";
 import { hubError, isApiFailure } from "../../lib/integration-hub";
@@ -26,6 +32,7 @@ export function CallLawyer({
     state: "",
     summary: "",
     shareDocuments: true,
+    authorizeFiling: request.status === "preparing",
     consent: false,
   });
   const [busy, setBusy] = useState(false);
@@ -66,7 +73,7 @@ export function CallLawyer({
   return (
     <section className="vj-card vj-stack" aria-labelledby="advogado">
       <h2 id="advogado" className="vj-card-title">
-        Advogado
+        {active ? "Advogado" : "Quer que um advogado dê entrada por você?"}
       </h2>
       {notice ? <Alert tone="success" title={notice} /> : null}
       {error ? <Alert tone="error" title={error} /> : null}
@@ -80,10 +87,13 @@ export function CallLawyer({
         <p>Aguardando um advogado aceitar.</p>
       ) : (
         <p>
-          Prefere ajuda? Um advogado parceiro, com inscrição conferida na OAB, pode assumir. Os
-          honorários são combinados direto com ele.
+          Um advogado com inscrição conferida na OAB dá entrada com o acesso dele e devolve o
+          protocolo aqui. Os honorários são combinados direto com ele.
         </p>
       )}
+      {active?.lawyer && active.mayFile && request.status === "preparing" ? (
+        <Authorize request={request} lawyer={active.lawyer} />
+      ) : null}
       {active && !locked ? (
         <div>
           <Button
@@ -158,10 +168,32 @@ export function CallLawyer({
             <input
               type="checkbox"
               checked={form.shareDocuments}
-              onChange={(e) => setForm({ ...form, shareDocuments: e.target.checked })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  shareDocuments: e.target.checked,
+                  authorizeFiling: e.target.checked && form.authorizeFiling,
+                })
+              }
             />
             <span>Mostrar minhas respostas e documentos a quem aceitar o caso</span>
           </label>
+          {request.status === "preparing" ? (
+            <label className="vj-check">
+              <input
+                type="checkbox"
+                checked={form.authorizeFiling}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    authorizeFiling: e.target.checked,
+                    shareDocuments: e.target.checked || form.shareDocuments,
+                  })
+                }
+              />
+              <span>Autorizo quem aceitar a dar entrada neste pedido em meu nome</span>
+            </label>
+          ) : null}
           <label className="vj-check">
             <input
               type="checkbox"
@@ -186,10 +218,59 @@ export function CallLawyer({
       ) : (
         <div>
           <Button variant="secondary" onClick={() => setOpen(true)}>
-            Chamar um advogado
+            Pedir a um advogado
           </Button>
         </div>
       )}
     </section>
+  );
+}
+
+/** A pessoa autoriza na conta oficial dela. A senha nunca passa por aqui. */
+function Authorize({
+  request,
+  lawyer,
+}: {
+  request: AssistedRequest;
+  lawyer: { name: string; oabNumber: string; oabState: string };
+}) {
+  const [copied, setCopied] = useState(false);
+  const access = officialAccess(request.guideKey);
+  const term = representationTerm({
+    client: request.answers.nome ?? "",
+    lawyer,
+    service: request.title,
+  });
+  return (
+    <div className="vj-stack">
+      <h3 className="vj-card-title">{access.title}</h3>
+      <ol className="vj-steps">
+        {access.steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <div className="vj-form-actions">
+        <a
+          className="vj-button vj-button-primary"
+          href={access.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {access.buttonLabel} <ExternalLink size={16} aria-hidden="true" />
+          <span className="vj-visually-hidden">(abre em nova aba)</span>
+        </a>
+        <Button
+          variant="secondary"
+          onClick={() => void navigator.clipboard.writeText(term).then(() => setCopied(true))}
+        >
+          {copied ? "Termo copiado" : "Copiar termo"}
+        </Button>
+      </div>
+      <pre className="vj-ready-text">{term}</pre>
+      <p className="vj-hint">
+        Não passe a sua senha do gov.br a ninguém, nem ao advogado. O protocolo aparece aqui assim
+        que ele der entrada.
+      </p>
+    </div>
   );
 }

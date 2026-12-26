@@ -17,6 +17,7 @@ import { AppError } from "@verasjuris/types";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { meta, requireAccount, type ApiDeps } from "../auth/routes.js";
+import { readUploadForm } from "../documents/upload.js";
 import type { HubContext } from "../integration-hub/context.js";
 import * as partners from "./partner-service.js";
 import * as assisted from "./service.js";
@@ -147,6 +148,26 @@ export async function registerAssistedRoutes(
   app.post("/partner/cases/:id/decline", async (request) =>
     partners.declineCase(ctx, await requireAccount(deps, request), id(request), meta(request)),
   );
+  app.post("/partner/cases/:id/protocol", async (request) => {
+    const account = await requireAccount(deps, request);
+    if (!deps.storage || !deps.malwareScanner) {
+      throw new AppError("NOT_CONFIGURED", "Armazenamento não configurado.");
+    }
+    const maxUploadBytes = deps.documentMaxUploadBytes ?? 10 * 1024 * 1024;
+    const { file, fields } = await readUploadForm(request, maxUploadBytes);
+    return partners.fileCase(
+      ctx,
+      account,
+      id(request),
+      parseInput(fileAssistedRequestSchema, {
+        protocolNumber: fields.protocolNumber,
+        protocolDate: fields.protocolDate,
+      }),
+      file,
+      { storage: deps.storage, malwareScanner: deps.malwareScanner, maxUploadBytes },
+      meta(request),
+    );
+  });
   app.post("/partner/cases/:id/close", async (request) => {
     const account = await requireAccount(deps, request);
     const { feeCents } = parseInput(closePartnerCaseSchema, request.body ?? {});

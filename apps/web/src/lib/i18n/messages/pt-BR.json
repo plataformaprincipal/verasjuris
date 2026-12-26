@@ -819,7 +819,7 @@
   "matters.noOrg": "Nenhuma organização ativa.",
   "matters.noPermissionBody": "Você não tem permissão para consultar casos nesta organização.",
   "matters.open": "Abrir caso",
-  "matters.pageDescription": "Unidade jurídica de trabalho: contexto da demanda, situação operacional, responsável e próxima ação registrada.",
+  "matters.pageDescription": "Cada caso reúne cliente, processos, prazos e documentos.",
   "matters.priority": "Prioridade",
   "matters.searchPlaceholder": "Referência, título ou cliente",
   "matters.title": "Casos",
