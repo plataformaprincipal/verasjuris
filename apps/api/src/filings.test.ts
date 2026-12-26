@@ -459,6 +459,8 @@ describe("extrajudicial, percentual, leilões", () => {
     const urls: string[] = [];
     const fetchNotices = (async (url: string) => {
       urls.push(url);
+      // Recusa por excesso: vem uma página de erro, e a segunda tentativa funciona.
+      if (urls.length === 1) return new Response("<html>", { status: 200 });
       const code = new URL(url).searchParams.get("codigoModalidadeContratacao");
       if (code !== "1") return new Response(null, { status: 204 });
       const page = Number(new URL(url).searchParams.get("pagina"));
@@ -469,13 +471,16 @@ describe("extrajudicial, percentual, leilões", () => {
         ),
       });
     }) as unknown as typeof fetch;
-    expect(await syncNotices(database.db, { fetchImpl: fetchNotices, pages: 1 })).toBe("3 avisos");
-    await syncNotices(database.db, { fetchImpl: fetchNotices });
-    expect(urls.map((url) => new URL(url).searchParams.get("pagina")).slice(0, 2)).toEqual([
+    expect(await syncNotices(database.db, { fetchImpl: fetchNotices, pages: 1, pauseMs: 0 })).toBe(
+      "3 avisos",
+    );
+    await syncNotices(database.db, { fetchImpl: fetchNotices, pauseMs: 0 });
+    expect(urls.map((url) => new URL(url).searchParams.get("pagina")).slice(0, 3)).toEqual([
+      "1",
       "1",
       "2",
     ]);
-    expect(await syncNotices(database.db, { fetchImpl: fetchNotices })).toBe("em dia");
+    expect(await syncNotices(database.db, { fetchImpl: fetchNotices, pauseMs: 0 })).toBe("em dia");
     const board = `/organizations/${maria.org}/notices`;
     const sample = await as(maria, "GET", `${board}?kind=auction`);
     expect(sample).toMatchObject({ open: false, total: 6 });

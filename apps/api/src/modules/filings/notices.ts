@@ -105,10 +105,29 @@ export function readNotices(
   });
 }
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** O PNCP recusa rajadas com uma página de erro: espaça os pedidos e tenta de novo com calma. */
+async function readPage(fetchImpl: Fetch, url: string, pauseMs: number): Promise<Json> {
+  for (let attempt = 1; ; attempt += 1) {
+    await pause(pauseMs * attempt ** 2);
+    const res = await fetchImpl(url, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(20_000),
+    });
+    // 204 = não há mais nada nesta modalidade.
+    if (res.status === 204) return {};
+    const body = res.ok ? ((await res.json().catch(() => null)) as Json | null) : null;
+    if (body) return body;
+    if (attempt === 3) {
+      throw new Error(`O PNCP não respondeu agora (${res.status}). A carga continua sozinha.`);
+    }
+  }
+}
+
 /** Continua de onde parou, em fatias, e recomeça a cada seis horas. */
 export async function syncNotices(
   db: AppDatabase,
-  { fetchImpl = fetch as Fetch, budgetMs = 40_000, pages = 40 } = {},
+  { fetchImpl = fetch as Fetch, budgetMs = 60_000, pages = 40, pauseMs = 700 } = {},
 ): Promise<string> {
   const saved = ((await readSetting(db, KEY))?.value ?? {}) as Partial<Cursor>;
   let { step = 0, page = 1 } = saved;
@@ -126,13 +145,11 @@ export async function syncNotices(
   for (let i = 0; i < pages && step < MODALITIES.length && Date.now() < stopAt; i += 1) {
     const [code, kind] = MODALITIES[step]!;
     try {
-      const res = await fetchImpl(
+      const body = await readPage(
+        fetchImpl,
         `${API}?dataFinal=${until}&codigoModalidadeContratacao=${code}&pagina=${page}&tamanhoPagina=${PAGE_SIZE}`,
-        { headers: { accept: "application/json" }, signal: AbortSignal.timeout(20_000) },
+        pauseMs,
       );
-      // 204 = não há mais nada nesta modalidade.
-      const body = res.status === 204 ? {} : ((await res.json()) as Json);
-      if (!res.ok) throw new Error(`O PNCP respondeu ${res.status}.`);
       const rows = readNotices(body.data, kind);
       if (rows.length) {
         await db
