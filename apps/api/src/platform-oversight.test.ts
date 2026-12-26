@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mediaFiles, platformStaff, profiles, seedReferenceData } from "@verasjuris/database";
 import { createTestDatabase } from "@verasjuris/database/testing";
 import { MemoryEmailProvider } from "@verasjuris/email";
@@ -6,6 +7,8 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import type { Json } from "./asaas.fixtures.js";
+import { draftReplacedPolicies } from "./modules/platform-admin/oversight.js";
+import { writeSetting } from "./modules/platform-admin/settings.js";
 import { call, registerVerified } from "./test-helpers.js";
 
 describe("administração: políticas, auditoria, sessões e painel", () => {
@@ -62,6 +65,20 @@ describe("administração: políticas, auditoria, sessões e painel", () => {
     const after = (await get("/public/policies/ia")).json<Json>();
     expect(after.published.version).toBe(1);
     expect(after.body).toBe(body);
+  });
+
+  it("texto padrão que mudou vira rascunho e não troca o que está publicado", async () => {
+    const old = "Texto padrão antigo da política.";
+    const digest = createHash("md5").update(old).digest("hex");
+    const published = { body: old, version: 1, at: new Date().toISOString() };
+    await writeSetting(database.db, "policy:marketplace", { published }, null);
+    expect(await draftReplacedPolicies(database.db, { marketplace: digest })).toBe(1);
+    expect(await draftReplacedPolicies(database.db, { marketplace: digest })).toBe(0);
+    expect((await get("/public/policies/marketplace")).json<Json>().body).toBe(old);
+    const { items } = (await get("/platform/policies", admin)).json<Json>();
+    const row = items.find((item: Json) => item.slug === "marketplace");
+    expect(row.hasDraft).toBe(true);
+    expect(row.body).toContain("Não há vitrine");
   });
 
   it("auditoria e sessões são só da equipe", async () => {

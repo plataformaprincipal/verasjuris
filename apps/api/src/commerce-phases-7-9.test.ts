@@ -42,13 +42,12 @@ describe("Commerce phases 7–9", () => {
     const body = res.json<{
       purchaseReady: boolean;
       status: string;
-      phases: Record<string, string>;
       homologationChecklistSummary: { readyForLive: boolean; blockingCount: number };
     }>();
     expect(body.purchaseReady).toBe(false);
     expect(body.status).toBe("NOT_HOMOLOGATED");
-    expect(body.phases.offerSurface).toBe("implemented");
-    expect(body.phases.fiscalDocuments).toBe("not_configured_records");
+    // Rota aberta: não conta detalhe interno.
+    expect(body).not.toHaveProperty("phases");
     expect(body.homologationChecklistSummary.readyForLive).toBe(false);
     expect(body.homologationChecklistSummary.blockingCount).toBeGreaterThan(0);
   });
