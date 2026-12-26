@@ -101,3 +101,15 @@ CREATE INDEX IF NOT EXISTS "push_subscriptions_user_idx" ON "push_subscriptions"
 ALTER TABLE "push_subscriptions" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "pushed_at" timestamp with time zone;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "calendar_feeds" (
+  "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+  "organization_id" uuid NOT NULL REFERENCES "organizations"("id") ON DELETE cascade,
+  "token_hash" text NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT "calendar_feeds_pk" PRIMARY KEY ("user_id", "organization_id")
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "calendar_feeds_token_unique" ON "calendar_feeds" ("token_hash");
+--> statement-breakpoint
+ALTER TABLE "calendar_feeds" ENABLE ROW LEVEL SECURITY;

@@ -68,8 +68,8 @@ function serializeEvent(row: typeof calendarEvents.$inferSelect) {
     createdByMembershipId: row.createdByMembershipId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    externalSync: "NOT_CONFIGURED" as const,
-    note: "Sem sincronização Google/Outlook nesta versão.",
+    externalSync: "ICS_FEED" as const,
+    note: "Google, Apple e Outlook leem pelo endereço da agenda.",
   };
 }
 
@@ -161,7 +161,7 @@ export async function listCalendarEvents(
   return {
     events: rows.map(serializeEvent),
     total: totalRow[0]?.value ?? 0,
-    externalSync: "NOT_CONFIGURED" as const,
+    externalSync: "ICS_FEED" as const,
   };
 }
 
@@ -585,5 +585,5 @@ export async function countCalendarOverview(
         ),
       ),
     );
-  return { upcomingWeek: upcoming?.value ?? 0, externalSync: "NOT_CONFIGURED" as const };
+  return { upcomingWeek: upcoming?.value ?? 0, externalSync: "ICS_FEED" as const };
 }

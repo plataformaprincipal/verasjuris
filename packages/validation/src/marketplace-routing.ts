@@ -11,6 +11,7 @@ export type Need = {
   actions: NeedAction[];
 };
 const guide = (label: string) => ({ label, href: "/app/assistido" });
+const voice = { label: "Contar por voz", href: "/app/juris-one?voz=1" };
 const explain = { label: "Entender a situação com a IA", href: "/app/juris-one" };
 
 export const NEEDS: Need[] = [
@@ -27,37 +28,37 @@ export const NEEDS: Need[] = [
     key: "trabalho",
     name: "Trabalho",
     text: "Demissão, verbas, horas extras, assédio.",
-    actions: [{ label: "Calcular verbas", href: "/app/trabalhista" }, explain],
+    actions: [{ label: "Calcular verbas", href: "/app/trabalhista" }, explain, voice],
   },
   {
     key: "consumidor",
     name: "Consumidor",
     text: "Compra com defeito, cobrança indevida, plano de saúde.",
-    actions: [guide("Reclamar nos canais oficiais, passo a passo"), explain],
+    actions: [guide("Reclamar nos canais oficiais, passo a passo"), explain, voice],
   },
   {
     key: "familia",
     name: "Família e herança",
     text: "Divórcio, pensão, guarda, inventário.",
-    actions: [explain],
+    actions: [explain, voice],
   },
   {
     key: "imoveis",
     name: "Imóveis",
     text: "Aluguel, compra, condomínio, registro.",
-    actions: [guide("Pedir certidões e registros"), explain],
+    actions: [guide("Pedir certidões e registros"), explain, voice],
   },
   {
     key: "banco",
     name: "Banco e dívidas",
     text: "Juros, fraude, nome negativado.",
-    actions: [guide("Ver Registrato, Serasa e SPC"), explain],
+    actions: [guide("Ver Registrato, Serasa e SPC"), explain, voice],
   },
   {
     key: "impostos",
     name: "Impostos",
     text: "Dívida ativa, restituição, MEI, Simples.",
-    actions: [guide("Resolver na Receita e na PGFN"), explain],
+    actions: [guide("Resolver na Receita e na PGFN"), explain, voice],
   },
   {
     key: "orgaos",
@@ -81,31 +82,31 @@ export const NEEDS: Need[] = [
     key: "acidentes",
     name: "Danos e acidentes",
     text: "Acidente, dano moral, responsabilidade.",
-    actions: [explain],
+    actions: [explain, voice],
   },
   {
     key: "criminal",
     name: "Criminal",
     text: "Intimação da polícia, defesa, audiência.",
-    actions: [explain],
+    actions: [explain, voice],
   },
   {
     key: "saude",
     name: "Saúde",
     text: "Remédio, cirurgia ou exame negado.",
-    actions: [guide("Reclamar na ANS e no SUS"), explain],
+    actions: [guide("Reclamar na ANS e no SUS"), explain, voice],
   },
   {
     key: "direitos",
     name: "Direitos fundamentais",
     text: "Discriminação, dados pessoais, documentos.",
-    actions: [explain],
+    actions: [explain, voice],
   },
   {
     key: "outros",
     name: "Outra necessidade",
     text: "Conte e ajudamos a organizar.",
-    actions: [explain],
+    actions: [explain, voice],
   },
 ];
 

@@ -1,3 +1,5 @@
+import { createFeed, deleteFeed, feedState, readFeed } from "./feed.js";
+import { z } from "zod";
 import {
   addCalendarParticipantSchema,
   calendarListQuerySchema,
@@ -57,6 +59,43 @@ export async function registerCalendarRoutes(app: FastifyInstance, deps: ApiDeps
     return reply.status(201).send(result);
   });
 
+  app.get("/organizations/:organizationId/calendar/feed", async (request) =>
+    feedState(
+      deps.db,
+      await requireAccount(deps, request),
+      orgId(request.params as { organizationId?: string }),
+    ),
+  );
+  app.post("/organizations/:organizationId/calendar/feed", async (request) =>
+    createFeed(
+      deps.db,
+      await requireAccount(deps, request),
+      orgId(request.params as { organizationId?: string }),
+      deps.webOrigin,
+    ),
+  );
+  app.delete("/organizations/:organizationId/calendar/feed", async (request) =>
+    deleteFeed(
+      deps.db,
+      await requireAccount(deps, request),
+      orgId(request.params as { organizationId?: string }),
+    ),
+  );
+  /** Lido pelo Google, pela Apple e pelo Outlook, sem sessão: o código no endereço é a chave. */
+  app.get(
+    "/calendar/feed/:token",
+    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const token = parseInput(
+        z.string().regex(/^[\w-]{43}$/),
+        (request.params as { token: string }).token,
+      );
+      return reply
+        .header("content-type", "text/calendar; charset=utf-8")
+        .header("cache-control", "private, max-age=900")
+        .send(await readFeed(deps.db, token));
+    },
+  );
   app.get("/organizations/:organizationId/calendar/events/:eventId", async (request) => {
     const account = await requireAccount(deps, request);
     const params = request.params as { organizationId?: string; eventId?: string };

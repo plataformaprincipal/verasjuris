@@ -18,6 +18,7 @@ import {
   FolderPlus,
   Globe,
   History,
+  AudioLines,
   Mic,
   Paperclip,
   Pencil,
@@ -46,6 +47,7 @@ import {
 } from "../../lib/assistant-app";
 import { createDocument, uploadDocumentVersion } from "../../lib/documents";
 import { hubError, isApiFailure } from "../../lib/integration-hub";
+import { VoiceTalk } from "./voice-talk";
 import { useOrgContext } from "../../lib/use-org-context";
 import { useLocale } from "../locale-provider";
 import { ActionCard } from "./action-card";
@@ -95,6 +97,7 @@ export function AssistantApp() {
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<"memory" | "project" | null>(null);
   const [editing, setEditing] = useState<Project | null>(null);
+  const [talking, setTalking] = useState(false);
   const [speaking, setSpeaking] = useState<string | null>(null);
   const [rated, setRated] = useState<Record<string, string>>({});
 
@@ -131,6 +134,7 @@ export function AssistantApp() {
       setSpecialist(wantedModule);
       setWeb(findAiModule(wantedModule)?.web ?? false);
     }
+    if (params.has("voz")) setTalking(true);
     const question = params.get("pergunta");
     if (question) setText(question.slice(0, 4_000));
   }, [data, open]);
@@ -203,9 +207,10 @@ export function AssistantApp() {
     else setText((now) => [now, res.text].filter(Boolean).join("\n\n"));
   }
 
-  async function send() {
-    const content = text.trim();
-    if (!orgId || !content || sending || uploading) return;
+  /** Devolve a resposta, ou nulo quando não foi (o motivo aparece na tela). */
+  async function send(spoken?: string): Promise<string | null> {
+    const content = (spoken ?? text).trim();
+    if (!orgId || !content || sending || (uploading && !spoken)) return null;
     setSending(true);
     setError(null);
     const sentFiles = files;
@@ -240,9 +245,10 @@ export function AssistantApp() {
     if (isApiFailure(res)) {
       setError(hubError(res));
       setMessages((now) => now.filter((item) => item.id !== local.id));
-      setText(content);
+      if (!spoken) setText(content);
       setFiles(sentFiles);
-      return;
+      if (spoken) throw new Error(hubError(res));
+      return null;
     }
     setMessages((now) => [...now, res.message]);
     setData((now) => (now ? { ...now, credits: res.credits } : now));
@@ -250,6 +256,7 @@ export function AssistantApp() {
       setActive(res.conversationId);
       void load();
     }
+    return res.message.content;
   }
 
   async function record() {
@@ -710,6 +717,18 @@ export function AssistantApp() {
         </div>
 
         {error ? <Alert tone="error" title={error} /> : null}
+        {talking && orgId ? (
+          <VoiceTalk
+            lang={lang}
+            onClose={() => setTalking(false)}
+            ask={async (said) => (await send(said)) ?? ""}
+            transcribe={async (audio, seconds) => {
+              const res = await assistant.transcribe(orgId, audio, seconds, LANGUAGES[lang]);
+              if (isApiFailure(res)) throw new Error(hubError(res));
+              return res.text;
+            }}
+          />
+        ) : null}
         <form
           className="vj-chat-compose"
           onSubmit={(event) => {
@@ -781,6 +800,15 @@ export function AssistantApp() {
                 <Mic size={20} aria-hidden="true" />
               )}
             </IconButton>
+            <button
+              type="button"
+              className="vj-chat-switch"
+              aria-pressed={talking}
+              disabled={recording}
+              onClick={() => setTalking((now) => !now)}
+            >
+              <AudioLines size={18} aria-hidden="true" /> Conversar por voz
+            </button>
             <button
               type="button"
               className="vj-chat-switch"

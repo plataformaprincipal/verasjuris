@@ -1189,7 +1189,7 @@ import {
   socialGroupMembers,
   socialPollVotes,
 } from "./groups.js";
-import { studyCards, userDashboards } from "./workspace.js";
+import { calendarFeeds, studyCards, userDashboards } from "./workspace.js";
 import {
   serviceJobs,
   serviceSessions,
@@ -2286,6 +2286,7 @@ export const schema = {
   socialPollVotes,
   socialGroups,
   studyCards,
+  calendarFeeds,
   userDashboards,
   backofficeOutbox,
   serviceJobs,

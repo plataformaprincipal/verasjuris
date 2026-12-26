@@ -184,7 +184,7 @@ describe("Etapa 5.1 — Calendar API", () => {
     expect(foreign.statusCode).toBe(404);
   });
 
-  it("declara externalSync NOT_CONFIGURED", async () => {
+  it("declara a sincronização por endereço", async () => {
     const list = await call(
       app,
       "GET",
@@ -192,6 +192,19 @@ describe("Etapa 5.1 — Calendar API", () => {
       undefined,
       ownerA,
     );
-    expect(list.json<{ externalSync: string }>().externalSync).toBe("NOT_CONFIGURED");
+    expect(list.json<{ externalSync: string }>().externalSync).toBe("ICS_FEED");
+  });
+
+  it("endereço da agenda: lê sem sessão, some ao desligar e não vale para outra pessoa", async () => {
+    const root = `/v1/organizations/${orgA}/calendar/feed`;
+    const made = await call(app, "POST", root, {}, ownerA);
+    const path = new URL(made.json<{ url: string }>().url).pathname.replace("/api", "");
+    const feed = await call(app, "GET", path);
+    expect(feed.statusCode, feed.body).toBe(200);
+    expect(feed.headers["content-type"]).toContain("text/calendar");
+    expect(feed.body).toContain("BEGIN:VEVENT");
+    expect(feed.body.split("\r\n").every((line) => Buffer.byteLength(line) <= 75)).toBe(true);
+    await call(app, "DELETE", root, undefined, ownerA);
+    expect((await call(app, "GET", path)).statusCode).toBe(404);
   });
 });

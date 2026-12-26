@@ -8,6 +8,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { organizations, users } from "./identity.js";
@@ -57,4 +58,23 @@ export const studyCards = pgTable(
     updatedAt: moment("updated_at").notNull().defaultNow(),
   },
   (table) => [index("study_cards_due_idx").on(table.userId, table.dueOn)],
+);
+
+/** Endereço secreto para Google Agenda, Apple e Outlook lerem a agenda. Só o resumo do código fica aqui. */
+export const calendarFeeds = pgTable(
+  "calendar_feeds",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "calendar_feeds_pk", columns: [table.userId, table.organizationId] }),
+    uniqueIndex("calendar_feeds_token_unique").on(table.tokenHash),
+  ],
 );
