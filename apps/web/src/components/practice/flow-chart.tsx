@@ -99,8 +99,9 @@ export function FlowChart({ title, steps }: { title: string; steps: FlowStep[] }
                 />
                 {link.label ? (
                   <text
-                    x={down ? (x1 * 2 + x2) / 3 + 6 : from.x + WIDTH + 6}
-                    y={down ? y1 + 22 : from.y + HEIGHT / 2 - 6}
+                    x={down ? (x1 * 2 + x2) / 3 + (x2 < x1 ? -8 : 8) : from.x + WIDTH + 6}
+                    textAnchor={down && x2 < x1 ? "end" : "start"}
+                    y={down ? y1 + 18 : from.y + HEIGHT / 2 - 6}
                     fill="currentColor"
                     fontWeight="600"
                   >

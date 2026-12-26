@@ -162,7 +162,7 @@ export function upfrontCents(
 
 export const FILING_STATUS = {
   quoting: "Aguardando orçamento",
-  quoted: "Aguardando seu aceite",
+  quoted: "Aguardando aceite",
   awaiting_payment: "Aguardando pagamento",
   documents: "Falta enviar documentos",
   review: "Em conferência",
@@ -173,7 +173,7 @@ export const FILING_STATUS = {
 } as const;
 export type FilingStatus = keyof typeof FILING_STATUS;
 export const SHARE_STATUS = {
-  proposed: "Confira o valor",
+  proposed: "Aguardando conferência",
   contested: "Contestado",
   awaiting_payment: "Aguardando pagamento",
   paid: "Pago",

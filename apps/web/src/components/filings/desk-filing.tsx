@@ -70,7 +70,7 @@ export function DeskFilingView({ id, onClose }: { id: string; onClose: () => voi
         </ul>
       </section>
       {working ? <Draft {...props} /> : null}
-      {working ? <Steps {...props} /> : null}
+      {working ? <Steps key={data.status} {...props} /> : null}
       {shared && (working || data.status === "done") ? <Share {...props} /> : null}
       <Form
         title="Escrever ao cliente"

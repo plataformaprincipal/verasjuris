@@ -333,7 +333,7 @@ function markdown(content: Content): string | null {
     section(
       "Decisões lidas",
       [
-        "| Nº | Processo | Data | Resultado | O que decidiu |",
+        "| N | Processo | Data | Resultado | O que decidiu |",
         "| --- | --- | --- | --- | --- |",
         ...sources.map((item, index) => {
           const found = report.findings[index];
