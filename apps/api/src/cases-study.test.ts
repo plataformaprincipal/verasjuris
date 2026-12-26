@@ -331,6 +331,19 @@ describe("casos, kits e estudos", () => {
     expect(await canBuy("STUDY_ENT_AREA")).toBe(false);
     expect(insightArea("PENAL. HABEAS CORPUS. TRÁFICO DE DROGAS.")).toBe("criminal");
     expect(insightArea("CIVIL. PLANO DE SAÚDE. NEGATIVA DE COBERTURA.")).toBe("saude");
+    // Palavras parecidas não levam a decisão para a área errada.
+    expect(insightArea("TRIBUTÁRIO. ICMS. IMPORTAÇÃO DE ALIMENTOS. GUARDA DE BENS.")).toBe(
+      "tributario",
+    );
+    expect(insightArea("ADMINISTRATIVO. REFORMA AGRÁRIA. ADOÇÃO DE LAUDO OFICIAL.")).toBe(
+      "agrario_e_rural",
+    );
+    expect(insightArea("CIVIL. CONTRATO. CLÁUSULA PENAL. TRÂNSITO EM JULGADO.")).toBe(
+      "civel_e_contratos",
+    );
+    expect(insightArea("PROCESSUAL CIVIL. EMBARGOS. 1. Não há omissão patente.")).toBe(
+      "civel_e_contratos",
+    );
     expect(readInsights([{ ...ruling(1, "x"), ementa: "curta" }, "lixo"])).toEqual([]);
     const file = `https://dadosabertos.web.stj.jus.br/dataset/a/resource/b/download/20261130.json`;
     const seen: string[] = [];

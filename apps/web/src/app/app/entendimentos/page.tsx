@@ -25,13 +25,15 @@ export default function InsightsPage() {
   const [data, setData] = useState<InsightPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState<{ area?: string; q?: string; page: number }>({ page: 1 });
-  const [total, setTotal] = useState<number | null>(null);
+  const [counts, setCounts] = useState<Map<string, number>>(new Map());
+  const total = [...counts.values()].reduce((sum, item) => sum + item, 0);
   useEffect(() => {
     void study
       .shelf()
       .then(
         (res) =>
-          !isApiFailure(res) && setTotal(res.insights.reduce((sum, area) => sum + area.total, 0)),
+          !isApiFailure(res) &&
+          setCounts(new Map(res.insights.map((area) => [area.key, area.total]))),
       );
   }, []);
   const load = useCallback(async () => {
@@ -91,7 +93,7 @@ export default function InsightsPage() {
                   <option value="">Escolha</option>
                   {LEGAL_AREAS.map((area) => (
                     <option key={area.key} value={area.key}>
-                      {area.name}
+                      {area.name} ({counts.get(area.key) ?? 0})
                     </option>
                   ))}
                 </Select>
