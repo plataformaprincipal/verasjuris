@@ -3,6 +3,7 @@ export * from "./ai.js";
 export * from "./auction-post-sale.js";
 export * from "./auctions.js";
 export * from "./backoffice.js";
+export * from "./workspace.js";
 export * from "./business.js";
 export * from "./audit.js";
 export * from "./crm.js";
@@ -1176,7 +1177,9 @@ import {
   backofficeConnections,
   backofficeMetrics,
   backofficeOutbox,
+  backofficeRuleRuns,
 } from "./backoffice.js";
+import { studyCards, userDashboards } from "./workspace.js";
 import {
   serviceJobs,
   serviceSessions,
@@ -2264,6 +2267,9 @@ export const schema = {
   backofficeRecords,
   backofficeConnections,
   backofficeMetrics,
+  backofficeRuleRuns,
+  studyCards,
+  userDashboards,
   backofficeOutbox,
   serviceJobs,
   serviceSessions,

@@ -56,3 +56,55 @@ UPDATE "marketplace_service_categories" SET "questions" = CASE "key"
   WHEN 'cursos_materiais' THEN '["Qual assunto?", "Para qual prova ou uso?"]'::jsonb
   ELSE '["Qual é o objetivo?", "Existe algum prazo?"]'::jsonb
 END WHERE "questions" = '[]'::jsonb;
+--> statement-breakpoint
+ALTER TABLE "organizations" ADD COLUMN IF NOT EXISTS "persona" text;
+--> statement-breakpoint
+ALTER TABLE "backoffice_areas" ADD COLUMN IF NOT EXISTS "organization_id" uuid REFERENCES "organizations"("id") ON DELETE cascade;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "backoffice_areas_org_idx" ON "backoffice_areas" ("organization_id", "position");
+--> statement-breakpoint
+ALTER TABLE "backoffice_lists" ADD COLUMN IF NOT EXISTS "rules" jsonb DEFAULT '[]'::jsonb NOT NULL;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "backoffice_rule_runs" (
+  "record_id" uuid NOT NULL REFERENCES "backoffice_records"("id") ON DELETE cascade,
+  "rule_id" text NOT NULL,
+  "stamp" text NOT NULL,
+  "list_id" uuid NOT NULL REFERENCES "backoffice_lists"("id") ON DELETE cascade,
+  "result" text NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT "backoffice_rule_runs_pk" PRIMARY KEY ("record_id", "rule_id", "stamp")
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "backoffice_rule_runs_list_idx" ON "backoffice_rule_runs" ("list_id", "created_at");
+--> statement-breakpoint
+ALTER TABLE "backoffice_rule_runs" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "user_dashboards" (
+  "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+  "organization_id" uuid NOT NULL REFERENCES "organizations"("id") ON DELETE cascade,
+  "widgets" jsonb NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT "user_dashboards_pk" PRIMARY KEY ("user_id", "organization_id")
+);
+--> statement-breakpoint
+ALTER TABLE "user_dashboards" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "study_cards" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+  "organization_id" uuid NOT NULL REFERENCES "organizations"("id") ON DELETE cascade,
+  "deck" text NOT NULL,
+  "front" text NOT NULL,
+  "back" text NOT NULL,
+  "due_on" date NOT NULL,
+  "interval_days" integer DEFAULT 0 NOT NULL,
+  "ease" integer DEFAULT 250 NOT NULL,
+  "reviews" integer DEFAULT 0 NOT NULL,
+  "lapses" integer DEFAULT 0 NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "study_cards_due_idx" ON "study_cards" ("user_id", "due_on");
+--> statement-breakpoint
+ALTER TABLE "study_cards" ENABLE ROW LEVEL SECURITY;

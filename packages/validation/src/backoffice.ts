@@ -96,7 +96,21 @@ export const listInputSchema = z.object({
   /** Nome do campo de escolha que vira o quadro. */
   statusField: z.string().max(60).nullable().default(null),
 });
+/** Automação da lista: quando algo acontece, avisar alguém ou criar uma tarefa. */
+export const ruleSchema = z.object({
+  id: z.string().max(20).optional(),
+  on: z.enum(["created", "stage", "due"]),
+  stage: z.string().max(60).optional(),
+  field: z.string().max(40).optional(),
+  days: z.number().int().min(0).max(90).optional(),
+  do: z.enum(["notify", "task"]),
+  personField: z.string().max(40).optional(),
+  text: name(160),
+});
 export const listPatchSchema = listInputSchema.partial().extend({
+  /** Sem valor padrão aqui: não enviar a etapa não pode apagar a etapa. */
+  statusField: z.string().max(60).nullable().optional(),
+  rules: z.array(ruleSchema).max(20).optional(),
   archived: z.boolean().optional(),
 });
 export const recordInputSchema = z.object({

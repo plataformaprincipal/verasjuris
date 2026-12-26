@@ -2,6 +2,7 @@ export type Membership = {
   membershipId: string;
   organizationId: string;
   organizationName: string;
+  persona?: string | null;
   organizationSlug: string;
   organizationStatus: "active" | "suspended";
   membershipStatus: "active" | "suspended" | "removed";

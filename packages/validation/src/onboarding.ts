@@ -43,6 +43,9 @@ export const onboardingPersonaSchema = z.enum([
   "corporate_legal",
   "partner_legal",
   "partner_service",
+  "student",
+  "teacher",
+  "institution",
 ]);
 
 export type OnboardingPersona = z.infer<typeof onboardingPersonaSchema>;
@@ -54,7 +57,7 @@ export const ONBOARDING_PERSONA_META: Record<
   client_pf: {
     label: "Cliente — pessoa física",
     description: "Busco serviços jurídicos e quero acompanhar minhas demandas.",
-    redirectTo: "/portal",
+    redirectTo: "/app",
     needsOrg: true,
   },
   client_pj: {
@@ -90,6 +93,24 @@ export const ONBOARDING_PERSONA_META: Record<
   partner_service: {
     label: "Prestador de serviços",
     description: "Ofereço serviços de apoio não advocatícios à operação jurídica.",
+    redirectTo: "/app",
+    needsOrg: true,
+  },
+  student: {
+    label: "Estudante de Direito",
+    description: "Organizo matérias, fichamentos, simulados e revisões.",
+    redirectTo: "/app",
+    needsOrg: true,
+  },
+  teacher: {
+    label: "Professor ou pesquisador",
+    description: "Preparo aulas, questões, avaliações e pesquisas.",
+    redirectTo: "/app",
+    needsOrg: true,
+  },
+  institution: {
+    label: "Instituição de ensino",
+    description: "Represento uma faculdade ou curso jurídico.",
     redirectTo: "/app",
     needsOrg: true,
   },
@@ -269,12 +290,15 @@ const onboardingRegisterObjectSchema = z
       "client_pj",
       "law_firm",
       "corporate_legal",
+      "student",
+      "teacher",
+      "institution",
     ].includes(value.persona);
     if (needsCpf && !value.cpf) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cpf"], message: "Informe o CPF." });
     }
 
-    if (value.persona === "client_pf" || value.persona === "lawyer") {
+    if (["client_pf", "lawyer", "student"].includes(value.persona)) {
       if (!value.birthDate) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -284,11 +308,7 @@ const onboardingRegisterObjectSchema = z
       }
     }
 
-    if (
-      value.persona === "client_pj" ||
-      value.persona === "law_firm" ||
-      value.persona === "corporate_legal"
-    ) {
+    if (["client_pj", "law_firm", "corporate_legal", "institution"].includes(value.persona)) {
       if (!value.organizationName) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

@@ -6361,20 +6361,20 @@ body:has(.vj-shell) .vj-fab {
     & :is(.vj-button, .vj-chat-switch, .vj-post-actions button):active:not(:disabled) {
       transform: scale(0.96);
     }
-    & :is(.vj-card-link, .vj-offer, .vj-quick a, a:where(.vj-figures > *)) {
+    & :is(.vj-card-link, .vj-tile, .vj-quick a, a:where(.vj-figures > *)) {
       transition:
         transform 220ms var(--vj-ease),
         box-shadow 220ms ease,
         border-color 160ms ease;
     }
-    & :is(.vj-card-link, .vj-offer, .vj-quick a, a:where(.vj-figures > *)):hover {
+    & :is(.vj-card-link, .vj-tile, .vj-quick a, a:where(.vj-figures > *)):hover {
       transform: translateY(-3px);
       box-shadow: 0 10px 24px rgb(6 41 91 / 12%);
     }
-    & .vj-offer img {
+    & .vj-tile img {
       transition: transform 400ms var(--vj-ease);
     }
-    & .vj-offer:hover img {
+    & .vj-tile:hover img {
       transform: scale(1.02);
     }
     & :is(.vj-menu-panel, .vj-dialog, .vj-story[open]) {
@@ -6408,9 +6408,9 @@ body:has(.vj-shell) .vj-fab {
     }
     /* Blocos sobem ao entrar na tela. Navegador sem suporte mostra tudo parado. */
     @supports (animation-timeline: view()) {
-      & .vj-home :is(.vj-card, .vj-home-features li, .vj-offer),
+      & .vj-home :is(.vj-card, .vj-home-features li, .vj-tile),
       & .vj-feature-grid > *,
-      & .vj-offers > *,
+      & .vj-bento > *,
       & .vj-network > article {
         animation: vj-rise linear backwards;
         animation-timeline: view();

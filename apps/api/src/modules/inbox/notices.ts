@@ -16,6 +16,7 @@ const LINKS: Record<string, (id: string | null) => string> = {
   marketplace_opportunity: () => "/app/marketplace?aba=atender",
   professional_service: () => "/app/marketplace?aba=atender",
   lawyer_profile: () => "/app/marketplace?aba=atender",
+  space: () => "/app/espacos",
   marketplace_partner: () => "/app/marketplace?aba=atender",
   partner_payout: () => "/app/marketplace?aba=ganhos",
   partner_case: () => "/app/parceiro",

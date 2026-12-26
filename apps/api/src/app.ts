@@ -248,6 +248,8 @@ import { proveAiOnce } from "./modules/ai/proof.js";
 import { dailyBackup } from "./modules/backup/service.js";
 import { syncConnections } from "./modules/backoffice/connections.js";
 import { flushOutbox } from "./modules/backoffice/outbox.js";
+import { runDueRules } from "./modules/backoffice/rules.js";
+import { registerWorkspaceRoutes } from "./modules/workspace/routes.js";
 import { registerBackofficeRoutes } from "./modules/backoffice/routes.js";
 import { registerCorporateRoutes } from "./modules/corporate/routes.js";
 import { isCustomerOrigin } from "./modules/corporate/brand-lookup.js";
@@ -651,6 +653,7 @@ export async function buildApp(options: BuildAppOptions) {
           deadlineAt: Date.now() + 90_000,
         }),
         stories: await pruneStories(mediaDeps(deps)),
+        rules: await runDueRules(options.db),
         routing: await advanceRoutings({
           db: options.db,
           email: deps.email,
@@ -761,6 +764,7 @@ export async function buildApp(options: BuildAppOptions) {
       await registerApiAccessRoutes(v1, deps, hubContext);
       await registerCorporateRoutes(v1, deps, hubContext);
       await registerBackofficeRoutes(v1, deps, hubContext);
+      await registerWorkspaceRoutes(v1, deps);
     },
     { prefix: "/v1" },
   );
