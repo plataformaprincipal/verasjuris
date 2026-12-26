@@ -47,48 +47,115 @@ async function getJson(fetchImpl: Fetch, address: string): Promise<unknown> {
   return JSON.parse(text) as unknown;
 }
 
+/**
+ * O tribunal abre a ementa com o ramo do direito. Estes ramos decidem sozinhos: sem isso,
+ * "guarda municipal" iria para Família e "adoção de laudo" para Infância.
+ */
+const BRANCHES: Array<[RegExp, string]> = [
+  [/TRIBUT[ÁA]RI|EXECU[ÇC][ÃA]O FISCAL/, "tributario"],
+  [/PREVIDENCI[ÁA]RIO/, "previdenciario"],
+  [/AMBIENTAL/, "ambiental"],
+  [/MILITAR/, "militar"],
+];
 /** Do mais específico ao mais geral: a primeira regra que casar vale. */
 const RULES: Array<[RegExp, string]> = [
+  [/SERVIDOR(A|ES|AS)? P[ÚU]BLIC|PROCESSO ADMINISTRATIVO DISCIPLINAR/, "servidor_publico"],
   [/MARIA DA PENHA|VIOL[ÊE]NCIA DOM[ÉE]STICA|MEDIDAS? PROTETIVAS?/, "violencia_domestica"],
-  [/ATO INFRACIONAL|\bECA\b|CRIAN[ÇC]A E (DO )?ADOLESCENTE|ADO[ÇC][ÃA]O/, "infancia_e_juventude"],
-  [/HABEAS CORPUS|\bPENAL\b|PROCESSO PENAL|TR[ÁA]FICO|EXECU[ÇC][ÃA]O PENAL/, "criminal"],
-  [/RECUPERA[ÇC][ÃA]O JUDICIAL|FAL[ÊE]NCIA/, "recuperacao_e_falencia"],
-  [/PLANO DE SA[ÚU]DE|MEDICAMENTO|ERRO M[ÉE]DICO|OPERADORA DE SA[ÚU]DE/, "saude"],
-  [/INVENT[ÁA]RIO|SUCESS[ÕO]ES|TESTAMENTO|HERDEIR/, "sucessoes"],
-  [/ALIMENTOS|DIV[ÓO]RCIO|UNI[ÃA]O EST[ÁA]VEL|GUARDA|DIREITO DE FAM[ÍI]LIA/, "familia"],
-  [/PREVIDENCI[ÁA]RI|APOSENTADORIA|\bINSS\b|BENEF[ÍI]CIO ASSISTENCIAL/, "previdenciario"],
-  [/TRIBUT[ÁA]RI|EXECU[ÇC][ÃA]O FISCAL|\bICMS\b|\bIPTU\b|IMPOSTO|\bCOFINS\b/, "tributario"],
-  [/PROPRIEDADE INDUSTRIAL|\bMARCAS?\b|PATENTE|DIREITOS? AUTORA/, "propriedade_intelectual"],
-  [/\bLGPD\b|PROVEDOR|MARCO CIVIL DA INTERNET|REDE SOCIAL/, "digital_e_lgpd"],
+  [
+    /ATO INFRACIONAL|ESTATUTO DA CRIAN[ÇC]A|VARA DA INF[ÂA]NCIA|DESTITUI[ÇC][ÃA]O DO PODER FAMILIAR|ADO[ÇC][ÃA]O (DE (MENOR|CRIAN)|INTERNACIONAL|UNILATERAL|[ÀA] BRASILEIRA)|A[ÇC][ÃA]O DE ADO[ÇC][ÃA]O/,
+    "infancia_e_juventude",
+  ],
+  [
+    /HABEAS CORPUS(?!.*MAT[ÉE]RIA C[ÍI]VEL)|(?<!CL[ÁA]USULA )\bPENAL\b|TR[ÁA]FICO DE DROGAS|\bCRIMES?\b/,
+    "criminal",
+  ],
+  [/RECUPERA[ÇC][ÃA]O JUDICIAL|\bFAL[ÊE]NCIA/, "recuperacao_e_falencia"],
+  [
+    /PLANO DE SA[ÚU]DE|SA[ÚU]DE SUPLEMENTAR|MEDICAMENTO|ERRO M[ÉE]DICO|OPERADORA DE SA[ÚU]DE|TRATAMENTO M[ÉE]DICO|DIREITO [ÀA] SA[ÚU]DE/,
+    "saude",
+  ],
+  [
+    /\bINVENT[ÁA]RIO|DIREITO DAS SUCESS|TESTAMENT[OÁ]|HERAN[ÇC]A|PARTILHA DE BENS|PETI[ÇC][ÃA]O DE HERAN/,
+    "sucessoes",
+  ],
+  [
+    /PENS[ÃA]O ALIMENT|(A[ÇC][ÃA]O|EXECU[ÇC][ÃA]O|REVISIONAL|EXONERA[ÇC][ÃA]O) DE ALIMENTOS|DIV[ÓO]RCIO|GUARDA (COMPARTILHADA|UNILATERAL|D[OE]S? (MENOR|FILH|CRIAN))|DIREITO DE FAM[ÍI]LIA|RECONHECIMENTO DE UNI[ÃA]O EST[ÁA]VEL|PATERNIDADE/,
+    "familia",
+  ],
+  [
+    /PREVIDENCI[ÁA]RI|APOSENTADORIA|\bINSS\b|BENEF[ÍI]CIO ASSISTENCIAL|PENS[ÃA]O POR MORTE|TEMPO ESPECIAL/,
+    "previdenciario",
+  ],
+  [
+    /TRIBUT[ÁA]RI|EXECU[ÇC][ÃA]O FISCAL|\b(ICMS|IPTU|ISSQN|ISS|IPI|IRPJ|CSLL)\b|\bPIS\b|IMPOSTO|\bCOFINS\b/,
+    "tributario",
+  ],
+  [
+    /PROPRIEDADE INDUSTRIAL|\bREGISTRO DE MARCA|\bUSO DE MARCA|\bINPI\b|PATENTE|DIREITOS? AUTORA/,
+    "propriedade_intelectual",
+  ],
+  [/\bLGPD\b|PROVEDOR(ES)? DE|MARCO CIVIL DA INTERNET|REDE SOCIAL/, "digital_e_lgpd"],
   [/AMBIENTAL/, "ambiental"],
   [/LICITA[ÇC]|IMPROBIDADE|CONTRATO ADMINISTRATIVO/, "compliance_e_licitacoes"],
   [/MILITAR/, "militar"],
-  [/SERVIDOR(ES)? P[ÚU]BLICO/, "servidor_publico"],
   [
-    /HOMOLOGA[ÇC][ÃA]O DE (DECIS[ÃA]O|SENTEN[ÇC]A) ESTRANGEIRA|EXPULS[ÃA]O|REF[ÚU]GIO/,
+    /HOMOLOGA[ÇC][ÃA]O DE (DECIS[ÃA]O|SENTEN[ÇC]A) ESTRANGEIRA|SENTEN[ÇC]A ESTRANGEIRA|EXPULS[ÃA]O DE ESTRANGEIR|REF[ÚU]GIO/,
     "internacional_e_migracao",
   ],
-  [/LOCA[ÇC][ÃA]O|DESPEJO|ALUGUE/, "locacao"],
+  [/REFORMA AGR[ÁA]RIA|IM[ÓO]VEL RURAL|ARRENDAMENTO RURAL/, "agrario_e_rural"],
+  [/\bLOCA[ÇC][ÃA]O|DESPEJO|\bALUGU[ÉE]/, "locacao"],
   [/CONDOM[ÍI]NIO|CONDOMINIA/, "condominio"],
-  [/SEGURADORA|CONTRATO DE SEGURO|\bSEGURO\b/, "seguros"],
+  [/SEGURADORA|CONTRATO DE SEGURO|\bSEGURO (DE VIDA|HABITACIONAL|GARANTIA|OBRIGAT)/, "seguros"],
   [/TRANSPORTE A[ÉE]REO|COMPANHIA A[ÉE]REA/, "transporte_e_turismo"],
-  [/TELEFONIA|ENERGIA EL[ÉE]TRICA/, "telefonia_e_energia"],
+  [/TELEFONIA|TELECOMUNICA|ENERGIA EL[ÉE]TRICA/, "telefonia_e_energia"],
   [
     /BANC[ÁA]RI|ALIENA[ÇC][ÃA]O FIDUCI[ÁA]RIA|C[ÉE]DULA DE CR[ÉE]DITO|INSTITUI[ÇC][ÃA]O FINANCEIRA/,
     "bancario",
   ],
-  [/IMOBILI[ÁA]RI|USUCAPI[ÃA]O|INCORPORA|REGISTRO DE IM[ÓO]VE/, "imobiliario"],
-  [/REFORMA AGR[ÁA]RIA|IM[ÓO]VEL RURAL|ARRENDAMENTO RURAL/, "agrario_e_rural"],
+  [
+    /IMOBILI[ÁA]RI|USUCAPI[ÃA]O|INCORPORADORA|REGISTRO DE IM[ÓO]VE|COMPRA E VENDA DE IM[ÓO]VE/,
+    "imobiliario",
+  ],
   [/CONSUMIDOR|CONSUMERISTA/, "consumidor"],
-  [/TR[ÂA]NSITO/, "transito"],
+  [/TR[ÂA]NSITO(?! EM JULGADO)/, "transito"],
   [/EMPRESARIAL|SOCIET[ÁA]RI|DISSOLU[ÇC][ÃA]O PARCIAL/, "empresarial"],
-  [/ENSINO|DIPLOMA|\bFIES\b|ELEITORAL/, "educacao_eleitoral_e_desportivo"],
+  [
+    /\bENSINO|DIPLOMA|\bFIES\b|DIREITO ELEITORAL|JUSTI[ÇC]A DESPORTIVA/,
+    "educacao_eleitoral_e_desportivo",
+  ],
   [/ADMINISTRATIVO|CONCURSO P[ÚU]BLICO|DESAPROPRIA/, "administrativo"],
 ];
-/** A área vem do começo da ementa, onde o tribunal escreve o ramo e o tema. */
+/** Mudou uma regra acima? Aumente: as decisões já guardadas são separadas de novo. */
+const RULES_VERSION = 2;
 export function insightArea(ementa: string): string {
-  const head = ementa.slice(0, 500).toUpperCase();
-  return RULES.find(([rule]) => rule.test(head))?.[1] ?? "civel_e_contratos";
+  // Só o cabeçalho: no corpo, "omissão patente" pareceria marca e patente.
+  const head = (ementa.split(/\s(?:1\.|I\s?[-–.])\s/)[0] ?? "").slice(0, 500).toUpperCase();
+  const start = head.slice(0, 100);
+  return (
+    BRANCHES.find(([rule]) => rule.test(start))?.[1] ??
+    RULES.find(([rule]) => rule.test(head))?.[1] ??
+    "civel_e_contratos"
+  );
+}
+
+/** Aplica as regras atuais ao que já está guardado. */
+async function reclassify(db: AppDatabase): Promise<void> {
+  const done = (await readSetting(db, `${KEY}_rules`))?.value.version;
+  if (done === RULES_VERSION) return;
+  const rows = await db
+    .select({ id: legalInsights.id, area: legalInsights.areaKey, summary: legalInsights.summary })
+    .from(legalInsights);
+  const moved = new Map<string, string[]>();
+  for (const row of rows) {
+    const area = insightArea(row.summary);
+    if (area !== row.area) moved.set(area, [...(moved.get(area) ?? []), row.id]);
+  }
+  await db.transaction(async (tx) => {
+    for (const [areaKey, ids] of moved) {
+      await tx.update(legalInsights).set({ areaKey }).where(inArray(legalInsights.id, ids));
+    }
+  });
+  await writeSetting(db, `${KEY}_rules`, { version: RULES_VERSION }, null);
 }
 
 type Row = Record<string, unknown>;
@@ -146,6 +213,7 @@ export async function syncInsights(
   fetchImpl: Fetch = fetch,
   panels = 1,
 ): Promise<string> {
+  await reclassify(db);
   const saved = ((await readSetting(db, KEY))?.value ?? {}) as Sync;
   const due = PANELS.filter((panel) => Date.parse(saved[panel]?.at ?? "") > 0 === false)
     .concat(
