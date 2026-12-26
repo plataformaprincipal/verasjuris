@@ -75,6 +75,8 @@ const DEFAULT_CATEGORIES: Array<{
   description: string;
   /** Não é serviço de advocacia: pode ter preço na vitrine e cupom. */
   open?: boolean;
+  /** Questionário do serviço; a equipe muda no Admin. */
+  questions?: string[];
 }> = [
   {
     key: "parecer",
@@ -106,30 +108,35 @@ const DEFAULT_CATEGORIES: Array<{
     name: "Modelos e planilhas",
     description: "Arquivos prontos para baixar e adaptar.",
     open: true,
+    questions: ["Para que você vai usar?", "Prefere Word, Excel ou PDF?"],
   },
   {
     key: "cursos_materiais",
     name: "Cursos e materiais de estudo",
     description: "Apostilas, aulas e guias.",
     open: true,
+    questions: ["Qual assunto?", "Para qual prova ou uso?"],
   },
   {
     key: "traducao",
     name: "Tradução",
     description: "Tradução de documentos, juramentada ou não.",
     open: true,
+    questions: ["De qual idioma para qual?", "Quantas páginas?", "Precisa ser juramentada?"],
   },
   {
     key: "pericia_calculos",
     name: "Perícia e cálculos",
     description: "Laudos, cálculos e assistência técnica.",
     open: true,
+    questions: ["Qual cálculo ou perícia você precisa?", "Já existe processo?", "Para quando?"],
   },
   {
     key: "despachante",
     name: "Despachante e certidões",
     description: "Busca de certidões e serviços em cartórios e órgãos.",
     open: true,
+    questions: ["Qual certidão ou serviço?", "Em qual cidade e estado?", "Para quando?"],
   },
 ];
 
@@ -421,6 +428,7 @@ export async function ensureMarketplaceCategories(db: AppDatabase) {
         description: item.description,
         sortOrder: DEFAULT_CATEGORIES.indexOf(item),
         regulated: !item.open,
+        questions: item.questions ?? ["Qual é o objetivo?", "Existe algum prazo?"],
         isSystem: true,
         active: true,
       })),
