@@ -39,6 +39,7 @@ export type AssistedRequest = AssistedSummary & {
     caseId: string;
     status: "open" | "accepted" | "closed" | "cancelled";
     sharesDocuments: boolean;
+    mayFile: boolean;
     lawyer: { name: string; oabNumber: string; oabState: string; email: string } | null;
   } | null;
 };
@@ -100,6 +101,8 @@ export type PartnerCase = {
   state: string;
   summary: string;
   sharesDocuments: boolean;
+  mayFile: boolean;
+  status: AssistedStatus;
   client: { name: string; email: string };
   protocolNumber: string | null;
   protocolDate: string | null;
@@ -171,6 +174,8 @@ export const partner = {
   case: (id: string) => api<{ case: PartnerCase }>(`/partner/cases/${id}`),
   accept: (id: string) => api<{ case: PartnerCase }>(`/partner/cases/${id}/accept`, "POST", {}),
   decline: (id: string) => api<{ declined: boolean }>(`/partner/cases/${id}/decline`, "POST", {}),
+  file: (id: string, form: FormData) =>
+    api<{ case: PartnerCase }>(`/partner/cases/${id}/protocol`, "POST", form),
   close: (id: string, feeCents: number) =>
     api<{ closed: boolean; commissionCents: number }>(`/partner/cases/${id}/close`, "POST", {
       feeCents,

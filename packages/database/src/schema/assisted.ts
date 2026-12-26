@@ -160,6 +160,8 @@ export const partnerCases = pgTable(
     summary: text("summary").notNull(),
     shareDocuments: boolean("share_documents").notNull(),
     consentAt: instant("consent_at").notNull(),
+    /** Quando o cliente autorizou o advogado a dar entrada em nome dele. */
+    filingAuthorizedAt: instant("filing_authorized_at"),
     status: text("status")
       .$type<"open" | "accepted" | "closed" | "cancelled">()
       .notNull()

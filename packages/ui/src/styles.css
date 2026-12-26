@@ -36,9 +36,10 @@
   --vj-space-6: 2rem;
   --vj-space-7: 3rem;
   --vj-space-8: 4rem;
-  --vj-radius-sm: 2px;
-  --vj-radius-md: 4px;
-  --vj-radius-lg: 14px;
+  --vj-radius-sm: 8px;
+  --vj-radius-md: 12px;
+  --vj-radius-lg: 18px;
+  --vj-shadow-card: 0 1px 2px rgb(16 24 40 / 5%);
   --vj-shadow-overlay: 0 12px 32px rgba(16, 24, 40, 0.16);
   --vj-z-sticky: 20;
   --vj-z-overlay: 40;
@@ -7556,4 +7557,102 @@ html[data-theme="dark"] .vj-sidebar :is(.vj-nav a, .vj-nav summary, .vj-brand-te
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+}
+
+/* Blocos do sistema inteiro: borda fina, cantos redondos e sombra discreta. */
+:is(.vj-card, .vj-tile, .vj-hub-tile) {
+  border-radius: var(--vj-radius-lg);
+  box-shadow: var(--vj-shadow-card);
+}
+.vj-hub-tile {
+  transition:
+    border-color var(--vj-motion),
+    box-shadow var(--vj-motion),
+    transform var(--vj-motion);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vj-hub-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgb(6 41 91 / 12%);
+  }
+}
+
+/* Início em blocos de tamanhos diferentes. */
+.vj-home-bento {
+  display: grid;
+  gap: var(--vj-space-4);
+  margin-block: var(--vj-space-5);
+}
+.vj-home-bento .vj-home-top {
+  display: grid;
+  align-content: center;
+  gap: var(--vj-space-4);
+  max-width: none;
+  padding: var(--vj-space-6);
+  border-radius: calc(var(--vj-radius-lg) + 6px);
+  background: linear-gradient(135deg, #06295b 0%, #0a3f9c 60%, #0b56f0 100%);
+  color: #ffffff;
+}
+.vj-home-bento .vj-home-top > * {
+  margin: 0;
+}
+.vj-home-bento .vj-home-top :is(.vj-display, .vj-lead) {
+  color: #ffffff;
+}
+.vj-home-bento .vj-home-top .vj-button-primary {
+  background: #ffffff;
+  color: #06295b;
+}
+.vj-home-bento .vj-home-top .vj-button-secondary {
+  background: transparent;
+  color: #ffffff;
+  border-color: #ffffff;
+}
+.vj-home-paths {
+  display: grid;
+  gap: var(--vj-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 60rem) {
+  .vj-home-bento {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+  .vj-home-bento .vj-home-top {
+    min-height: 26rem;
+    padding: var(--vj-space-7);
+  }
+  .vj-home-features .vj-tile-wide {
+    grid-column: span 2;
+  }
+}
+.vj-home-features {
+  gap: var(--vj-space-4);
+}
+.vj-home-features li {
+  flex-direction: column;
+}
+
+/* Filtros: os campos dividem a linha inteira. */
+.vj-filters > .vj-split {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.vj-filters > .vj-form-actions {
+  align-self: end;
+}
+
+/* Site aberto no escuro: topo e fundo acompanham o tema. */
+:is(html[data-theme="dark"], html[data-theme="black"]) .vj-public-header-rich {
+  background: var(--vj-white);
+}
+:is(html[data-theme="dark"], html[data-theme="black"]) .vj-public-shell {
+  background: var(--vj-canvas);
+}
+:is(html[data-theme="dark"], html[data-theme="black"])
+  .vj-public-shell
+  .vj-logo:not(.vj-logo-negative)
+  img {
+  filter: brightness(0) invert(1);
 }

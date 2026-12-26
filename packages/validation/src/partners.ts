@@ -51,19 +51,26 @@ export const reviewPartnerSchema = z
     path: ["notes"],
   });
 
-export const callLawyerSchema = z.object({
-  area,
-  state,
-  summary: z
-    .string()
-    .trim()
-    .min(20, "Conte em poucas linhas o que você precisa.")
-    .max(1000, "Resuma em até 1.000 caracteres."),
-  shareDocuments: z.boolean(),
-  consent: z.literal(true, {
-    error: "Autorize o envio do resumo aos advogados parceiros.",
-  }),
-});
+export const callLawyerSchema = z
+  .object({
+    area,
+    state,
+    summary: z
+      .string()
+      .trim()
+      .min(20, "Conte em poucas linhas o que você precisa.")
+      .max(1000, "Resuma em até 1.000 caracteres."),
+    shareDocuments: z.boolean(),
+    /** O cliente quer que o advogado dê entrada no pedido, com a conta do próprio advogado. */
+    authorizeFiling: z.boolean().default(false),
+    consent: z.literal(true, {
+      error: "Autorize o envio do resumo aos advogados parceiros.",
+    }),
+  })
+  .refine((value) => !value.authorizeFiling || value.shareDocuments, {
+    message: "Para dar entrada, o advogado precisa das suas respostas e documentos.",
+    path: ["shareDocuments"],
+  });
 
 export const closePartnerCaseSchema = z.object({
   /** Honorários recebidos, informados pelo parceiro. */

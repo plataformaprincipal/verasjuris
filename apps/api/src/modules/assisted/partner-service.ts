@@ -19,15 +19,23 @@ import type { StorageProvider } from "@verasjuris/storage";
 import { AppError } from "@verasjuris/types";
 import type {
   callLawyerSchema,
+  fileAssistedRequestSchema,
   partnerApplicationSchema,
   partnerProgramSchema,
   reviewPartnerSchema,
 } from "@verasjuris/validation";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { requireOrganizationPermission } from "../auth/routes.js";
 import { requireLegalRouting } from "../marketplace/routing.js";
 import type { RequestMeta } from "../auth/service.js";
+import type { DocumentModuleDeps } from "../documents/service.js";
+import { processDocumentUpload, type UploadedFilePayload } from "../documents/upload.js";
+import { alertTeam } from "../corporate/team.js";
+import { notifyUser } from "../inbox/service.js";
+import { assertQuota } from "../store/quota.js";
+import { registerProtocol } from "./service.js";
 import { openSecret, type HubContext } from "../integration-hub/context.js";
 import { requirePlatformPermission } from "../platform-admin/authorize.js";
 
@@ -116,6 +124,7 @@ export async function callLawyer(
       summary: input.summary,
       shareDocuments: input.shareDocuments,
       consentAt: new Date(),
+      filingAuthorizedAt: input.authorizeFiling ? new Date() : null,
     })
     .onConflictDoNothing()
     .returning();
@@ -134,9 +143,21 @@ export async function callLawyer(
       row.id,
     );
   }
+  if (partners.length === 0) {
+    await alertTeam(
+      { db: ctx.db },
+      {
+        title: "Pedido sem advogado disponível",
+        message: `${request.title}: ${input.area}, ${input.state}.`,
+        path: "/admin/parceiros",
+        key: `assisted:${row.id}:no_partner`,
+      },
+    );
+  }
   await audit(ctx.db, account, "case_opened", row.id, meta, organizationId, {
     invited: partners.length,
     sharesDocuments: input.shareDocuments,
+    authorizeFiling: input.authorizeFiling,
   });
   return { caseId: row.id, invited: partners.length };
 }
@@ -411,6 +432,8 @@ export async function getCase(ctx: HubContext, account: SessionAccount, id: stri
       state: item.stateCode,
       summary: item.summary,
       sharesDocuments: item.shareDocuments,
+      mayFile: item.filingAuthorizedAt !== null,
+      status: request.status,
       client: { name: profile?.displayName ?? client.email, email: client.email },
       protocolNumber: request.protocolNumber,
       protocolDate: request.protocolDate,
@@ -430,6 +453,113 @@ export async function getCase(ctx: HubContext, account: SessionAccount, id: stri
       })),
     },
   };
+}
+
+/** O advogado deu entrada com a conta dele e devolve número e comprovante ao cliente. */
+export async function fileCase(
+  ctx: HubContext,
+  account: SessionAccount,
+  id: string,
+  input: z.output<typeof fileAssistedRequestSchema>,
+  file: UploadedFilePayload | null,
+  storage: DocumentModuleDeps,
+  meta: RequestMeta,
+) {
+  const item = await requireOwnCase(ctx.db, account, id);
+  if (!item.filingAuthorizedAt) {
+    throw new AppError("AUTHORIZATION_ERROR", "O cliente não autorizou dar entrada por ele.");
+  }
+  const request = await ctx.db.query.assistedRequests.findFirst({
+    where: eq(assistedRequests.id, item.requestId),
+  });
+  if (!request) throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+  if (request.status !== "preparing") {
+    throw new AppError("CONFLICT", "Este pedido já tem protocolo registrado.");
+  }
+  const receiptDocumentId = file
+    ? await storeReceipt(
+        ctx.db,
+        item.organizationId,
+        `Comprovante: ${request.title}`,
+        file,
+        storage,
+      )
+    : undefined;
+  await registerProtocol(ctx, request, { ...input, receiptDocumentId });
+  await notifyUser(ctx.db, item.clientUserId, {
+    title: "Seu pedido foi protocolado",
+    message: `${request.title}. Protocolo ${input.protocolNumber}.`,
+    resourceType: "assisted_request",
+    resourceId: request.id,
+  });
+  await audit(ctx.db, account, "case_filed", id, meta, item.organizationId, {
+    protocolDate: input.protocolDate,
+    receipt: Boolean(receiptDocumentId),
+  });
+  return getCase(ctx, account, id);
+}
+
+async function storeReceipt(
+  db: AppDatabase,
+  organizationId: string,
+  title: string,
+  file: UploadedFilePayload,
+  deps: DocumentModuleDeps,
+): Promise<string> {
+  await assertQuota(db, organizationId, "storage.gb", 0);
+  const documentId = randomUUID();
+  const versionId = randomUUID();
+  const { versionStatus, ...stored } = await processDocumentUpload({
+    file,
+    maxBytes: deps.maxUploadBytes,
+    organizationId,
+    documentId,
+    versionId,
+    storage: deps.storage,
+    scanner: deps.malwareScanner,
+  });
+  const available = versionStatus === "available";
+  await db.transaction(async (tx) => {
+    await tx.insert(documents).values({
+      id: documentId,
+      organizationId,
+      ownerType: "organization",
+      ownerId: organizationId,
+      title: title.slice(0, 200),
+      status: available ? "active" : "draft",
+      documentKind: "other",
+      legalContext: "other",
+      evidentiaryRole: "none",
+      confidentialityLevel: "restricted",
+      createdByMembershipId: null,
+    });
+    await tx.insert(documentVersions).values({
+      id: versionId,
+      organizationId,
+      documentId,
+      versionNumber: 1,
+      storageProvider: stored.storageProvider,
+      storageKey: stored.storageKey,
+      originalFilename: stored.originalFilename,
+      safeFilename: stored.safeFilename,
+      mimeTypeDeclared: stored.mimeTypeDeclared,
+      mimeTypeDetected: stored.mimeTypeDetected,
+      sizeBytes: stored.sizeBytes,
+      sha256: stored.sha256,
+      status: versionStatus,
+      scanStatus: stored.scanStatus,
+      scanProvider: stored.scanProvider,
+      scanResult: stored.scanResult,
+      uploadedByMembershipId: null,
+    });
+    if (available) {
+      await tx
+        .update(documents)
+        .set({ currentVersionId: versionId, updatedAt: new Date() })
+        .where(eq(documents.id, documentId));
+    }
+  });
+  return documentId;
 }
 
 export async function openCaseDocument(

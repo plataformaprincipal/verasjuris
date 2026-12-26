@@ -10,7 +10,13 @@ import {
   LoadingState,
   PageHeader,
 } from "@verasjuris/ui";
-import { getDefaultGuide } from "@verasjuris/validation";
+import {
+  getDefaultGuide,
+  officialAccess,
+  renderAssistedText,
+  renderAssistedUrl,
+  type AssistedService,
+} from "@verasjuris/validation";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { dueText, dueTone, formatDate, partner, type PartnerCase } from "../../../../lib/assisted";
@@ -40,9 +46,10 @@ export default function PartnerCasePage() {
       <LoadingState label="Abrindo caso" />
     );
   }
-  const questions = getDefaultGuide(item.guideKey)?.services.find(
-    (service) => service.key === item.serviceKey,
-  )?.questions;
+  const service = getDefaultGuide(item.guideKey)?.services.find(
+    (entry) => entry.key === item.serviceKey,
+  );
+  const questions = service?.questions;
   const answers = Object.entries(item.answers ?? {});
 
   async function close() {
@@ -137,6 +144,13 @@ export default function PartnerCasePage() {
           </ul>
         </section>
       ) : null}
+      {item.status !== "preparing" ? null : item.mayFile ? (
+        <FileRequest item={item} service={service} onFiled={setItem} />
+      ) : (
+        <Alert tone="info" title="O cliente não autorizou dar entrada por ele">
+          Ele mesmo envia o pedido. Você orienta e acompanha.
+        </Alert>
+      )}
       <section className="vj-card" aria-labelledby="encerrar">
         <form
           className="vj-stack vj-form-narrow"
@@ -167,5 +181,87 @@ export default function PartnerCasePage() {
         </form>
       </section>
     </div>
+  );
+}
+
+function FileRequest({
+  item,
+  service,
+  onFiled,
+}: {
+  item: PartnerCase;
+  service: AssistedService | undefined;
+  onFiled: (next: PartnerCase) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const answers = item.answers ?? {};
+  const ready = service?.template ? renderAssistedText(service.template, answers) : "";
+  return (
+    <section className="vj-card vj-stack" aria-labelledby="entrada">
+      <h2 id="entrada" className="vj-card-title">
+        Dar entrada
+      </h2>
+      <p>{officialAccess(item.guideKey).lawyer}</p>
+      {ready ? <pre className="vj-ready-text">{ready}</pre> : null}
+      <div className="vj-form-actions">
+        {service ? (
+          <a
+            className="vj-button vj-button-primary"
+            href={renderAssistedUrl(service.url, answers)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Abrir o site oficial
+            <span className="vj-visually-hidden"> (abre em nova aba)</span>
+          </a>
+        ) : null}
+        {ready ? (
+          <Button
+            variant="secondary"
+            onClick={() => void navigator.clipboard.writeText(ready).then(() => setCopied(true))}
+          >
+            {copied ? "Texto copiado" : "Copiar texto"}
+          </Button>
+        ) : null}
+      </div>
+      {error ? <Alert tone="error" title={error} /> : null}
+      <form
+        className="vj-stack vj-form-narrow"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const file = form.get("file");
+          if (file instanceof File && file.size === 0) form.delete("file");
+          if (file instanceof File && file.size > 4 * 1024 * 1024) {
+            setError("O comprovante precisa ter até 4 MB.");
+            return;
+          }
+          setBusy(true);
+          setError(null);
+          void partner.file(item.id, form).then((res) => {
+            setBusy(false);
+            if (isApiFailure(res)) setError(hubError(res));
+            else onFiled(res.case);
+          });
+        }}
+      >
+        <FormField id="f-number" label="Número do protocolo">
+          <Input id="f-number" name="protocolNumber" required minLength={3} maxLength={80} />
+        </FormField>
+        <FormField id="f-date" label="Data do envio">
+          <Input id="f-date" name="protocolDate" type="date" required />
+        </FormField>
+        <FormField id="f-file" label="Comprovante, até 4 MB (opcional)">
+          <Input id="f-file" name="file" type="file" accept="application/pdf,image/*" />
+        </FormField>
+        <div className="vj-form-actions">
+          <Button type="submit" loading={busy}>
+            Entregar protocolo ao cliente
+          </Button>
+        </div>
+      </form>
+    </section>
   );
 }

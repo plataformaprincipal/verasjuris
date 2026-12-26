@@ -4,10 +4,13 @@ import { ButtonLink } from "@verasjuris/ui";
 import {
   Bot,
   Briefcase,
+  Building2,
   FileText,
   Landmark,
+  LifeBuoy,
   ListChecks,
   MessagesSquare,
+  Scale,
   Store,
   Users,
 } from "lucide-react";
@@ -64,9 +67,20 @@ const FEATURES = [
 ] as const;
 
 const PATHS = [
-  { title: "Sou advogado", text: "Comece grátis e organize seus casos.", href: "/cadastro" },
-  { title: "Tenho um escritório", text: "Equipe, financeiro e processos.", href: "/planos" },
   {
+    icon: Scale,
+    title: "Sou advogado",
+    text: "Comece grátis e organize seus casos.",
+    href: "/cadastro",
+  },
+  {
+    icon: Building2,
+    title: "Tenho um escritório",
+    text: "Equipe, financeiro e processos.",
+    href: "/planos",
+  },
+  {
+    icon: LifeBuoy,
     title: "Preciso de ajuda jurídica",
     text: "Conte o que precisa e veja o caminho.",
     href: "/marketplace-juridico",
@@ -115,37 +129,41 @@ export function HomeCommercial({ home }: { home?: SiteSettings["home"] }) {
           {home.noticeLink ? <a href={home.noticeLink}>{home.notice}</a> : home.notice}
         </p>
       ) : null}
-      <section className="vj-home-top">
-        <h1 className="vj-display">{home?.title || "Resolva a parte jurídica em um só lugar"}</h1>
-        <p className="vj-lead">
-          {home?.lead ||
-            "Para advogados, escritórios, empresas e para quem precisa de um advogado. Teste agora, sem cadastro."}
-        </p>
-        <div className="vj-form-actions">
-          <ButtonLink href="/cadastro">{home?.button || "Criar conta grátis"}</ButtonLink>
-          <ButtonLink href="/planos" variant="secondary">
-            Ver planos
-          </ButtonLink>
-        </div>
-      </section>
-
-      <HomeTry />
-
-      <PublicSection title="Por onde começar">
-        <div className="vj-feature-grid">
-          {PATHS.map((item) => (
-            <a key={item.title} className="vj-card vj-card-link" href={item.href}>
-              <h3 className="vj-section-title">{item.title}</h3>
-              <p>{item.text}</p>
-            </a>
+      <div className="vj-home-bento">
+        <section className="vj-home-top">
+          <h1 className="vj-display">{home?.title || "Resolva a parte jurídica em um só lugar"}</h1>
+          <p className="vj-lead">
+            {home?.lead ||
+              "Para advogados, escritórios, empresas e para quem precisa de um advogado. Teste agora, sem cadastro."}
+          </p>
+          <div className="vj-form-actions">
+            <ButtonLink href="/cadastro">{home?.button || "Criar conta grátis"}</ButtonLink>
+            <ButtonLink href="/planos" variant="secondary">
+              Ver planos
+            </ButtonLink>
+          </div>
+        </section>
+        <ul className="vj-home-paths">
+          {PATHS.map(({ icon: Icon, title, text, href }) => (
+            <li key={title} className="vj-tile">
+              <a className="vj-tile-link" href={href}>
+                <Icon size={24} aria-hidden="true" />
+                <strong>{title}</strong>
+                <span>{text}</span>
+              </a>
+            </li>
           ))}
-        </div>
+        </ul>
+      </div>
+
+      <PublicSection title="Teste agora">
+        <HomeTry />
       </PublicSection>
 
       <PublicSection title="O que você encontra aqui">
         <ul className="vj-home-features">
-          {FEATURES.map(({ icon: Icon, title, text }) => (
-            <li key={title}>
+          {FEATURES.map(({ icon: Icon, title, text }, index) => (
+            <li key={title} className={index % 5 === 0 ? "vj-tile vj-tile-wide" : "vj-tile"}>
               <Icon size={22} aria-hidden="true" />
               <div>
                 <strong>{title}</strong>

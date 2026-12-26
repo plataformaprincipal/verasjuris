@@ -379,6 +379,13 @@
       "when": 1796800100000,
       "tag": "0053_social_groups_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796800200000,
+      "tag": "0054_assisted_filing",
+      "breakpoints": true
     }
   ]
 }

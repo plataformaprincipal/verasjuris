@@ -280,3 +280,66 @@ export async function readMultipartFile(
     sha256: hasher.digestHex(),
   };
 }
+
+/** Formulário com campos e, se houver, um arquivo. */
+export async function readUploadForm(
+  request: FastifyRequest,
+  maxBytes: number,
+): Promise<{ file: UploadedFilePayload | null; fields: Record<string, string> }> {
+  const req = request as FastifyRequest & {
+    parts: () => AsyncIterable<{
+      type: "file" | "field";
+      fieldname: string;
+      filename?: string;
+      mimetype?: string;
+      file?: NodeJS.ReadableStream;
+      value?: unknown;
+      toBuffer?: () => Promise<Buffer>;
+    }>;
+  };
+  if (typeof req.parts !== "function") {
+    throw new AppError("VALIDATION_ERROR", "Envio multipart não está disponível neste endpoint.");
+  }
+  const fields: Record<string, string> = {};
+  let file: UploadedFilePayload | null = null;
+  for await (const part of req.parts()) {
+    if (part.type === "field") {
+      fields[part.fieldname] = String(part.value ?? "");
+      continue;
+    }
+    const hasher = createSha256Hasher();
+    const chunks: Buffer[] = [];
+    let total = 0;
+    if (part.file && typeof part.file.on === "function") {
+      await new Promise<void>((resolve, reject) => {
+        part.file!.on("data", (chunk: Buffer | string) => {
+          const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+          total += buf.byteLength;
+          if (total > maxBytes) {
+            reject(new AppError("VALIDATION_ERROR", "Arquivo excede o tamanho máximo permitido."));
+            return;
+          }
+          hasher.update(buf);
+          chunks.push(buf);
+        });
+        part.file!.on("end", () => resolve());
+        part.file!.on("error", (err: Error) => reject(err));
+      });
+    } else {
+      const data = part.toBuffer ? await part.toBuffer() : Buffer.alloc(0);
+      if (data.byteLength > maxBytes) {
+        throw new AppError("VALIDATION_ERROR", "Arquivo excede o tamanho máximo permitido.");
+      }
+      hasher.update(data);
+      chunks.push(data);
+      total = data.byteLength;
+    }
+    file = {
+      filename: part.filename || "arquivo",
+      mimetype: part.mimetype || "application/octet-stream",
+      data: Buffer.concat(chunks, total),
+      sha256: hasher.digestHex(),
+    };
+  }
+  return { file, fields };
+}
