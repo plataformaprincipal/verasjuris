@@ -11,6 +11,7 @@ import {
   Select,
 } from "@verasjuris/ui";
 import { useCallback, useEffect, useState } from "react";
+import { BackupsPanel } from "../../../../components/backoffice/backups";
 import { api, dateTime, hubError, isApiFailure } from "../../../../lib/integration-hub";
 import { actionLabel } from "../../../../lib/types";
 
@@ -106,6 +107,7 @@ export default function AdminSecurityPage() {
           <dd>{data.codes.used}</dd>
         </div>
       </dl>
+      <BackupsPanel />
       <section className="vj-stack" aria-labelledby="sessoes">
         <h2 id="sessoes" className="vj-section-title">
           Sessões da equipe

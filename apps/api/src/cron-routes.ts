@@ -1,3 +1,4 @@
+import { recheckActive } from "./modules/integration-hub/recheck.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { DjenProvider, InpiRpiProvider } from "@verasjuris/ai";
 import type { AppDatabase } from "@verasjuris/database";
@@ -77,7 +78,7 @@ export function registerCronRoutes(
     return result;
   });
 
-  /** Testa de novo só as fontes gratuitas que ainda não estão no ar. */
+  /** Tenta ligar o que ainda não está no ar e confere, uma vez por dia, o que já está. */
   app.get("/cron/hub-retest", async (request) => {
     authorize(request);
     const meta = { requestId: String(request.id), ip: null, userAgent: null };
@@ -93,8 +94,11 @@ export function registerCronRoutes(
     );
     for (const { key, result, detail } of items)
       request.log.info({ key, result, detail }, "Reteste");
+    const watch = await recheckActive(deps.hub, meta);
+    request.log.info(watch, "Vigia das integrações");
     return {
       items,
+      watch,
       ...notified,
     };
   });

@@ -52,6 +52,7 @@ import {
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { logout } from "../lib/logout";
 import type { Membership } from "../lib/types";
 import { LanguageSwitcher, useLocale } from "./locale-provider";
 import { TopBell } from "./notices";
@@ -235,18 +236,6 @@ export function AppShell({
     window.location.assign("/app");
   }
 
-  async function logout() {
-    await fetch("/api/v1/auth/logout", {
-      method: "POST",
-      headers: { [CSRF_HEADER]: "1" },
-    });
-    await fetch("/session/organizacao", {
-      method: "DELETE",
-      headers: { [CSRF_HEADER]: "1" },
-    });
-    window.location.assign("/");
-  }
-
   return (
     <div className="vj-shell">
       <aside className="vj-sidebar vj-sidebar-desktop">
@@ -268,32 +257,6 @@ export function AppShell({
               <MenuIcon size={20} aria-hidden="true" />
               {t("nav.menu", "Menu")}
             </button>
-            {organization ? (
-              organizations.length > 1 ? (
-                <label className="vj-meta">
-                  {t("nav.activeOrganization", "Organização ativa")}
-                  <select
-                    className="vj-select"
-                    aria-label={t("nav.activeOrganization", "Organização ativa")}
-                    value={organization.organizationId}
-                    onChange={(event) => void chooseOrganization(event.target.value)}
-                  >
-                    {organizations.map((item) => (
-                      <option key={item.organizationId} value={item.organizationId}>
-                        {item.organizationName}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <p className="vj-meta">
-                  {t("nav.activeOrganization", "Organização ativa")}:{" "}
-                  <strong>{organization.organizationName}</strong>
-                </p>
-              )
-            ) : (
-              <p className="vj-meta">{t("nav.noOrganization", "Nenhuma organização ativa")}</p>
-            )}
           </div>
           <div className="vj-header-actions">
             <TopBell />
@@ -321,6 +284,19 @@ export function AppShell({
                   Administração
                 </a>
               ) : null}
+              {/* Só aparece para quem participa de mais de um espaço. */}
+              {organizations
+                .filter((item) => item.organizationId !== organization?.organizationId)
+                .map((item) => (
+                  <button
+                    key={item.organizationId}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void chooseOrganization(item.organizationId)}
+                  >
+                    Trocar para {item.organizationName}
+                  </button>
+                ))}
               <button type="button" role="menuitem" onClick={() => void logout()}>
                 <LogOut size={16} aria-hidden="true" /> {t("auth.logout", "Sair")}
               </button>

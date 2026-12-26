@@ -16,6 +16,10 @@ type Report = {
 type View = {
   configured: boolean;
   report: Report;
+  proof: {
+    at: string;
+    items: Array<{ key: string; label: string; ok: boolean; detail: string }>;
+  } | null;
   diagnostic: { checkedAt: string; ok: boolean; detail: string; models: string[] } | null;
 };
 
@@ -107,6 +111,49 @@ export default function AdminAiPage() {
           Falta a chave da OpenAI ou a ativação na Vercel.
         </Alert>
       ) : null}
+
+      <section className="vj-card vj-stack" aria-labelledby="provas">
+        <h2 id="provas" className="vj-card-title">
+          Prova de cada ferramenta
+        </h2>
+        <p>
+          {data.proof?.items.length
+            ? `Testadas de verdade na OpenAI em ${new Date(data.proof.at).toLocaleString("pt-BR")}.`
+            : "Ainda não testadas."}
+        </p>
+        <ul className="vj-rows">
+          {data.proof?.items.map((item) => (
+            <li key={item.key}>
+              <div>
+                <strong>{item.label}</strong>
+                <p>
+                  <span className={`vj-state vj-state-${item.ok ? "success" : "error"}`}>
+                    {item.ok ? "Funcionou" : "Falhou"}
+                  </span>
+                  {`. ${item.detail}`}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div>
+          <Button
+            variant="secondary"
+            loading={busy}
+            loadingLabel="Testando"
+            onClick={async () => {
+              setBusy(true);
+              setError(null);
+              const res = await api<View>("/platform/ai/proof", "POST", {});
+              setBusy(false);
+              show(res);
+            }}
+          >
+            Testar tudo agora
+          </Button>
+        </div>
+        <p className="vj-meta">Cada teste completo custa alguns centavos na sua conta da OpenAI.</p>
+      </section>
 
       <section className="vj-card vj-stack" aria-labelledby="conexao">
         <h2 id="conexao" className="vj-card-title">

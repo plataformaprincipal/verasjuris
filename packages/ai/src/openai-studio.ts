@@ -203,6 +203,22 @@ export class OpenAIStudio {
     return new Uint8Array(Buffer.from(encoded, "base64"));
   }
 
+  /** Lê um texto em voz alta. Devolve MP3. */
+  async speak(input: { model: string; text: string }): Promise<Uint8Array> {
+    const response = await this.send(
+      "/audio/speech",
+      JSON.stringify({
+        model: input.model,
+        voice: "alloy",
+        input: input.text,
+        response_format: "mp3",
+      }),
+      true,
+      60_000,
+    );
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
   async transcribe(input: {
     model: string;
     data: Uint8Array;
