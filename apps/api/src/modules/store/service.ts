@@ -38,6 +38,7 @@ import { dispatchTransactionalEmail } from "../email/dispatch.js";
 import { commercialSettings } from "../platform-admin/settings.js";
 import { addDays, revokeOrder, type fulfillOrder } from "./fulfillment.js";
 import { listMyProposals, payableProposal } from "./proposals.js";
+import { afterFilingPaid, filingDelivered } from "../filings/service.js";
 import { insightsReady } from "../study/insights.js";
 import { statisticsAvailable } from "./statistics-check.js";
 import { courseDiscount } from "../study/service.js";
@@ -59,6 +60,7 @@ const SELLABLE = new Set([
   "case_kit",
   "study",
   "course",
+  "filing",
   "ai_credit_pack",
   "service",
   "api_package",
@@ -420,6 +422,7 @@ export async function createOrder(
     throw new AppError("CONFLICT", "Você já assina este plano.");
   }
 
+  const title = proposal && type === "filing" ? proposal.need : product.name;
   const customerId = await ensureCustomer(deps, asaas, account, organizationId, input);
   const { order, intent, subscription } = await db.transaction(async (tx) => {
     const [subscription] = recurring
@@ -466,7 +469,7 @@ export async function createOrder(
       lineTotalCents: totalCents,
       creditsGranted: view.credits,
       metadataJson: {
-        name: product.name,
+        name: title,
         interval: input.interval,
         // Limites combinados: seguem com a assinatura em cada renovação.
         ...(proposal ? { proposalId: proposal.id, limits: proposal.limits } : {}),
@@ -500,7 +503,7 @@ export async function createOrder(
     customerId,
     method: input.paymentMethod as StorePaymentMethod,
     amountCents: totalCents,
-    description: `VerasJuris: ${product.name}${quantity > 1 ? ` (${quantity})` : ""}`,
+    description: `VerasJuris: ${title}${quantity > 1 ? ` (${quantity})` : ""}`,
     reference: `order:${order.id}`,
   };
   try {
@@ -650,6 +653,15 @@ export async function cancelSubscription(
   return myStore(deps, account, organizationId);
 }
 
+async function proposalIds(db: AppDatabase, orderId: string): Promise<string[]> {
+  const items = await db.query.commerceOrderItems.findMany({
+    where: eq(commerceOrderItems.orderId, orderId),
+  });
+  return items.flatMap((item) =>
+    typeof item.metadataJson.proposalId === "string" ? [item.metadataJson.proposalId] : [],
+  );
+}
+
 /** Desistência em 7 dias (CDC, art. 49): devolve tudo e encerra o acesso. */
 export async function withdrawOrder(
   deps: StoreDeps,
@@ -672,7 +684,7 @@ export async function withdrawOrder(
       inArray(serviceJobs.status, ["delivered", "accepted"]),
     ),
   });
-  if (delivered) {
+  if (delivered || (await filingDelivered(deps.db, await proposalIds(deps.db, order.id)))) {
     throw new AppError(
       "CONFLICT",
       "Este serviço já foi entregue. Fale com o atendimento para resolver o que faltou.",
@@ -843,6 +855,7 @@ export async function onOrderPaid(
       );
     }
   }
+  for (const id of await proposalIds(db, order.id)) await afterFilingPaid(deps, id);
   const buyer = await db.query.users.findFirst({ where: eq(users.id, order.userId) });
   if (!deps.email || !buyer) return;
   const [view] = await orderRows(db, [order]);

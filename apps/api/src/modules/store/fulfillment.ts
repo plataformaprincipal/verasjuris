@@ -22,6 +22,7 @@ import {
 } from "@verasjuris/database";
 import { RENEWAL_GRACE_DAYS, SERVICE_TEMPLATES } from "@verasjuris/validation";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { settleFiling, unsettleFiling } from "../filings/service.js";
 import { openJob } from "../services/open-job.js";
 
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -176,6 +177,10 @@ export async function fulfillOrder(
         }
         continue;
       }
+      if (item.commercialType === "filing") {
+        await settleFiling(tx, String(item.metadataJson.proposalId));
+        continue;
+      }
       if (item.commercialType === "course") {
         await enrollBuyer(tx, order, item.skuCode, input.paymentIntentId);
       }
@@ -322,6 +327,11 @@ export async function revokeOrder(
       .update(serviceJobs)
       .set({ status: "cancelled", updatedAt: now })
       .where(and(eq(serviceJobs.orderId, order.id), ne(serviceJobs.status, "accepted")));
+    for (const item of items) {
+      if (item.commercialType === "filing") {
+        await unsettleFiling(tx, String(item.metadataJson.proposalId));
+      }
+    }
     if (items.some((item) => item.commercialType === "course") && order.paymentIntentId) {
       await tx
         .update(courseEnrollments)

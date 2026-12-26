@@ -498,7 +498,7 @@ export async function fileCase(
   return getCase(ctx, account, id);
 }
 
-async function storeReceipt(
+export async function storeReceipt(
   db: AppDatabase,
   organizationId: string,
   title: string,

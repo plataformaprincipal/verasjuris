@@ -293,8 +293,8 @@ export function readJson(text: string): unknown {
   }
 }
 
-async function askAi(
-  deps: CaseDeps,
+export async function askAi(
+  deps: Pick<CaseDeps, "hub" | "studio">,
   userId: string,
   instructions: string,
   input: string,

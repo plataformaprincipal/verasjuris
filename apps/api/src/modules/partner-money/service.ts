@@ -150,19 +150,23 @@ export async function useCoupon(tx: DbTx, code: string): Promise<void> {
 /* ─── Ganhos do parceiro ─── */
 
 const DIGITAL = new Set(["modelos_digitais", "cursos_materiais"]);
+const APPRAISAL = new Set(["avaliacao", "despachante"]);
 
 /** Honorário de advogado nunca tem comissão, mesmo com a cobrança ligada. */
 export function commissionBps(
   settings: Pick<
     CommercialSettings,
-    "partnerCommissionEnabled" | "partnerCommissionBps" | "digitalCommissionBps"
+    | "partnerCommissionEnabled"
+    | "partnerCommissionBps"
+    | "digitalCommissionBps"
+    | "appraisalCommissionBps"
   >,
   category: { category: string; regulated: boolean },
 ): number {
   if (!settings.partnerCommissionEnabled || category.regulated) return 0;
-  return DIGITAL.has(category.category)
-    ? settings.digitalCommissionBps
-    : settings.partnerCommissionBps;
+  if (DIGITAL.has(category.category)) return settings.digitalCommissionBps;
+  if (APPRAISAL.has(category.category)) return settings.appraisalCommissionBps;
+  return settings.partnerCommissionBps;
 }
 
 /**

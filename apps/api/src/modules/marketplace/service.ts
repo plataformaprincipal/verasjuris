@@ -132,6 +132,13 @@ const DEFAULT_CATEGORIES: Array<{
     questions: ["Qual cálculo ou perícia você precisa?", "Já existe processo?", "Para quando?"],
   },
   {
+    key: "avaliacao",
+    name: "Avaliação de imóveis e bens",
+    description: "Laudo de valor por profissional habilitado.",
+    open: true,
+    questions: ["O que precisa ser avaliado?", "Em qual cidade e estado?", "Para qual uso?"],
+  },
+  {
     key: "despachante",
     name: "Despachante e certidões",
     description: "Busca de certidões e serviços em cartórios e órgãos.",

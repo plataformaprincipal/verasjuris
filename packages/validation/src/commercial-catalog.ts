@@ -12,7 +12,7 @@ import { SERVICE_TEMPLATES } from "./services.js";
 
 export const COMMERCIAL_VERSION = "2026-09" as const;
 /** Mude ao editar o catálogo: a produção sincroniza sozinha quando este valor é novo. */
-export const CATALOG_REVISION = "2026-12-26.1";
+export const CATALOG_REVISION = "2026-12-26.2";
 
 export const COMMERCIAL_TYPES = [
   "plan",
@@ -27,6 +27,7 @@ export const COMMERCIAL_TYPES = [
   "case_kit",
   "study",
   "course",
+  "filing",
 ] as const;
 
 export const HOMOLOGATION_STATUSES = [
@@ -574,6 +575,69 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       sortOrder: 250 + i,
     }),
   ),
+  ...(
+    [
+      [
+        "ADDON_LEILOES",
+        "Alertas e busca de leilões",
+        "Leilões públicos e de leiloeiros parceiros, com busca por palavra e estado e aviso diário.",
+        29.9,
+        "notices.auctions",
+      ],
+      [
+        "ADDON_LICITACOES",
+        "Alertas e busca de licitações",
+        "Licitações abertas do PNCP, com busca por palavra e estado e aviso diário.",
+        49.9,
+        "notices.tenders",
+      ],
+      [
+        "ADDON_LEILOEIRO",
+        "Leiloeiro parceiro",
+        "Publique seus lotes na busca de leilões. Exige matrícula na Junta Comercial conferida.",
+        199.9,
+        "auctioneer.publish",
+      ],
+    ] as const
+  ).map(
+    ([sku, name, description, reais, featureKey], i): CommercialSkuDefinition => ({
+      sku,
+      name,
+      description,
+      commercialType: "addon",
+      productType: "addon",
+      amountCents: brl(reais),
+      currency: "BRL",
+      interval: "monthly",
+      priceMode: "fixed",
+      requiresProposal: false,
+      entitlements: [{ featureKey, limitType: "boolean", limitValue: 1 }],
+      placementPaths: ["/planos", "/app/leiloes/buscar"],
+      cancelPolicyKey: POLICY.addonCancel,
+      refundPolicyKey: POLICY.addonCancel,
+      homologationStatus: "homologated",
+      public: true,
+      sortOrder: 250 + i,
+    }),
+  ),
+  {
+    sku: "SERVICO_EXTRAJUDICIAL",
+    name: "Serviço extrajudicial",
+    description: "Cobrança de um pedido extrajudicial, no valor aceito pelo cliente.",
+    commercialType: "filing",
+    productType: "one_time_service",
+    amountCents: 0,
+    currency: "BRL",
+    interval: "one_time",
+    priceMode: "proposal",
+    requiresProposal: true,
+    placementPaths: ["/app/extrajudicial"],
+    cancelPolicyKey: POLICY.refundService,
+    refundPolicyKey: POLICY.refundService,
+    homologationStatus: "homologated",
+    public: true,
+    sortOrder: 990,
+  },
   {
     sku: "ADDON_SUPPORT_PREMIUM",
     name: "Suporte Premium",

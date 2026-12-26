@@ -69,6 +69,15 @@ export { legalCases, legalCasesRelations } from "./cases.js";
 
 import { caseStories, insightChoices, legalInsights } from "./case-stories.js";
 import {
+  partnerAuctioneers,
+  filingEvents,
+  filings,
+  filingServices,
+  filingShares,
+  noticeAlerts,
+  publicNotices,
+} from "./filings.js";
+import {
   assistedGuides,
   assistedRequests,
   assistedDeadlines,
@@ -2371,6 +2380,14 @@ export const schema = {
   caseStories,
   legalInsights,
   insightChoices,
+  partnerAuctioneers,
+  filingEvents,
+  filings,
+  filingServices,
+  filingShares,
+  noticeAlerts,
+  publicNotices,
 };
 export * from "./assisted.js";
 export * from "./case-stories.js";
+export * from "./filings.js";
