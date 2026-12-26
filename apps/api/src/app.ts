@@ -223,6 +223,7 @@ import { sendNoticeAlerts, syncNotices } from "./modules/filings/notices.js";
 import { registerFilingRoutes } from "./modules/filings/routes.js";
 import { checkCoverage, type SourceDeps } from "./modules/strategic/sources.js";
 import { sendRadar } from "./modules/practice/office.js";
+import { syncNews } from "./modules/social/news.js";
 import { registerStrategicRoutes } from "./modules/strategic/routes.js";
 import { refreshTwins } from "./modules/strategic/central.js";
 import { registerPracticeRoutes } from "./modules/practice/routes.js";
@@ -736,6 +737,13 @@ export async function buildApp(options: BuildAppOptions) {
           email: deps.email,
           webOrigin: deps.webOrigin,
         }),
+        news: hubContext.liveCalls
+          ? await syncNews({
+              db: options.db,
+              studio: options.studio ?? null,
+              fetchImpl: options.publicFetch ?? fetch,
+            })
+          : "desligado",
         insights: hubContext.liveCalls ? await syncInsights(options.db) : "desligado",
         translations: await fillUiTranslations(
           { db: options.db, studio: options.studio ?? null },
