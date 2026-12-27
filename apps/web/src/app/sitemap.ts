@@ -27,6 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/politica-de-privacidade",
     "/politicas/cookies",
     "/politicas/seguranca",
+    "/politicas/inteligencia-estrategica",
     "/politicas/marketplace",
     "/politicas/pagamentos",
     "/politicas/reembolso",

@@ -58,6 +58,9 @@ export const INTEGRATION_CATEGORIES = [
   "consumer_regulatory",
   "legal_research",
   "legal_profession",
+  "prospecting",
+  "office_admin",
+  "work_tools",
   "custom",
 ] as const;
 export type IntegrationCategory = (typeof INTEGRATION_CATEGORIES)[number];
@@ -76,8 +79,31 @@ export const INTEGRATION_CATEGORY_LABELS: Record<IntegrationCategory, string> = 
   consumer_regulatory: "Consumidor e regulatório",
   legal_research: "Pesquisa jurídica e internacional",
   legal_profession: "Institucional da advocacia",
+  prospecting: "Anúncios, contatos e funil",
+  office_admin: "Cobrança e recebimento",
+  work_tools: "Trabalho em equipe",
   custom: "Personalizadas",
 };
+
+/** Como a pessoa procura: para trabalhar, para atrair clientes ou para cuidar do dinheiro. */
+export const INTEGRATION_GROUPS = {
+  operacional: {
+    name: "Operacional",
+    text: "Tribunais, órgãos, documentos e os sistemas em que você já trabalha.",
+  },
+  prospeccao: {
+    name: "Prospecção",
+    text: "Anúncios, contatos e funil. Publicidade segue as regras da OAB.",
+  },
+  administrativo: { name: "Administrativo", text: "Financeiro, cobranças e tributos." },
+} as const;
+export type IntegrationGroup = keyof typeof INTEGRATION_GROUPS;
+export const integrationGroup = (category: IntegrationCategory): IntegrationGroup =>
+  category === "prospecting"
+    ? "prospeccao"
+    : category === "office_admin" || category === "tax_finance"
+      ? "administrativo"
+      : "operacional";
 
 /** Verticais comerciais possíveis; só agrupam conectores, não são produtos à venda. */
 export const INTEGRATION_MODULES = [

@@ -77,7 +77,14 @@ import {
   noticeAlerts,
   publicNotices,
 } from "./filings.js";
-import { piecePrompts, practiceRecords } from "./practice.js";
+import {
+  customPieces,
+  newsItems,
+  piecePrompts,
+  practiceRecords,
+  publicDecisions,
+  strategicOpportunities,
+} from "./practice.js";
 import {
   assistedGuides,
   assistedRequests,
@@ -2386,6 +2393,10 @@ export const schema = {
   filings,
   piecePrompts,
   practiceRecords,
+  customPieces,
+  publicDecisions,
+  strategicOpportunities,
+  newsItems,
   filingServices,
   filingShares,
   noticeAlerts,

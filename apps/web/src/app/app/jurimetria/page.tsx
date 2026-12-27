@@ -11,10 +11,17 @@ import {
   Select,
   Textarea,
 } from "@verasjuris/ui";
-import { JUDGE_COURTS } from "@verasjuris/validation";
-import { useCallback, useState } from "react";
+import {
+  bodiesFor,
+  BODY_GROUPS,
+  JURIMETRY_ROLES,
+  type BodyGroup,
+  type JurimetryRole,
+} from "@verasjuris/validation";
+import { useCallback, useMemo, useState } from "react";
 import { usePage } from "../../../components/business/use-page";
 import { StorySelect } from "../../../components/practice/shared";
+import { STATES } from "../../../lib/market";
 import { practice } from "../../../lib/practice";
 import { useOrgContext } from "../../../lib/use-org-context";
 
@@ -24,35 +31,35 @@ const STATUS: Record<string, [text: string, tone: "success" | "warning" | "neutr
   ready: ["Relatório pronto", "success"],
 };
 
-export default function JudgePage() {
+export default function JurimetryPage() {
   const { orgId } = useOrgContext();
   return (
     <div className="vj-hub">
       <PageHeader
-        title="Jurimetria do juiz"
-        description="Como um juiz tem decidido o seu assunto, em PDF, com sugestão de petição."
+        title="Jurimetria"
+        description="Como decide, o que aceita e como se preparar. Só com decisões públicas."
       />
-      {orgId ? <Judges orgId={orgId} /> : <LoadingState label="Carregando" />}
+      {orgId ? <Profiles orgId={orgId} /> : <LoadingState label="Carregando" />}
     </div>
   );
 }
 
-function Judges({ orgId }: { orgId: string }) {
+function Profiles({ orgId }: { orgId: string }) {
   const load = useCallback(() => practice.judges(orgId), [orgId]);
   const { data, error, busy, run, pending } = usePage(load);
+  const [role, setRole] = useState<JurimetryRole>("juiz");
+  const [body, setBody] = useState("");
   const [story, setStory] = useState("");
+  const bodies = useMemo(() => bodiesFor(role), [role]);
   if (!data) return pending;
+  const lawyer = role === "advogado";
+  const chosen = bodies.find((item) => item.key === body);
+  const off = (key: string) => data.available[key] === false;
   return (
     <>
       {error ? <Alert tone="error" title={error} /> : null}
-      {data.available ? null : (
-        <Alert tone="info" title="Busca por juiz em conferência">
-          Estamos confirmando a busca no Diário de Justiça. Os ministros do STJ já podem ser
-          consultados. Nenhum relatório é vendido antes disso.
-        </Alert>
-      )}
       <form
-        className="vj-card vj-stack vj-form-narrow"
+        className="vj-card vj-stack"
         onSubmit={async (event) => {
           event.preventDefault();
           const form = Object.fromEntries(new FormData(event.currentTarget));
@@ -62,46 +69,119 @@ function Judges({ orgId }: { orgId: string }) {
           if (res) window.location.assign(`/app/jurimetria/${res.id}`);
         }}
       >
-        <h2 className="vj-card-title">Procurar decisões</h2>
-        <FormField id="j-name" label="Nome completo do juiz" hint="Como aparece nas decisões.">
-          <Input id="j-name" name="judge" required minLength={5} maxLength={120} />
-        </FormField>
-        <FormField id="j-court" label="Tribunal">
-          <Select id="j-court" name="court" required defaultValue="">
-            <option value="">Escolha</option>
-            {JUDGE_COURTS.map((court) => (
-              <option key={court} value={court}>
-                {court}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-        <FormField
-          id="j-subject"
-          label="Assunto"
-          hint="Duas ou três palavras que aparecem nas decisões, como: plano de saúde."
-        >
-          <Input id="j-subject" name="subject" required minLength={3} maxLength={120} />
-        </FormField>
+        <h2 className="vj-card-title">Quem você quer conhecer?</h2>
+        <div className="vj-filters">
+          <label htmlFor="j-role">
+            Papel
+            <Select
+              id="j-role"
+              name="role"
+              value={role}
+              onChange={(e) => {
+                setRole(e.target.value as JurimetryRole);
+                setBody("");
+              }}
+            >
+              {Object.entries(JURIMETRY_ROLES).map(([key, item]) => (
+                <option key={key} value={key}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label htmlFor="j-body">
+            Órgão
+            <Select
+              id="j-body"
+              name="body"
+              required
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            >
+              <option value="">Escolha</option>
+              {(Object.entries(BODY_GROUPS) as Array<[BodyGroup, string]>).map(([group, name]) => {
+                const items = bodies.filter((item) => item.group === group);
+                return items.length ? (
+                  <optgroup key={group} label={name}>
+                    {items.map((item) => (
+                      <option key={item.key} value={item.key} disabled={off(item.key)}>
+                        {item.name}
+                        {off(item.key) ? ", em conferência" : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null;
+              })}
+            </Select>
+          </label>
+          {lawyer ? (
+            <>
+              <label htmlFor="j-oab">
+                Número da OAB
+                <Input id="j-oab" name="oab" required maxLength={8} placeholder="Ex.: 12345" />
+              </label>
+              <label htmlFor="j-uf">
+                Estado da OAB
+                <Select id="j-uf" name="oabUf" required defaultValue="">
+                  <option value="">Escolha</option>
+                  {STATES.map((uf) => (
+                    <option key={uf} value={uf}>
+                      {uf}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </>
+          ) : (
+            <label htmlFor="j-name">
+              Nome completo
+              <Input
+                id="j-name"
+                name="name"
+                required
+                minLength={5}
+                maxLength={120}
+                placeholder="Como aparece nas decisões"
+              />
+            </label>
+          )}
+          <label htmlFor="j-subject">
+            Assunto (opcional)
+            <Input
+              id="j-subject"
+              name="subject"
+              maxLength={120}
+              placeholder="Ex.: plano de saúde"
+            />
+          </label>
+          <label htmlFor="j-months">
+            Período
+            <Select id="j-months" name="months" defaultValue="12">
+              <option value="6">Últimos 6 meses</option>
+              <option value="12">Último ano</option>
+              <option value="24">Últimos 2 anos</option>
+              <option value="36">Últimos 3 anos</option>
+            </Select>
+          </label>
+        </div>
+        {chosen?.source === "web" ? (
+          <p className="vj-hint">
+            Este órgão não tem serviço de dados. A busca é feita no site oficial, e o relatório vem
+            sem estatística do órgão.
+          </p>
+        ) : null}
         <StorySelect orgId={orgId} value={story} onChange={setStory} />
-        <FormField id="j-case" label={story ? "Algo a acrescentar? (opcional)" : "Conte o caso"}>
-          <Textarea
-            id="j-case"
-            name="caseText"
-            rows={6}
-            required={!story}
-            minLength={story ? undefined : 40}
-            maxLength={8000}
-          />
+        <FormField id="j-case" label="Seu caso (opcional, melhora a estratégia)">
+          <Textarea id="j-case" name="caseText" rows={4} maxLength={8000} />
         </FormField>
-        <p className="vj-hint">
-          A busca é grátis e leva até um minuto. Você vê quantas decisões há antes de pagar.
-        </p>
         <div>
           <Button type="submit" loading={busy === "search"}>
             Procurar
           </Button>
         </div>
+        <p className="vj-hint">
+          A busca é grátis e leva até um minuto. Você vê quantas decisões há antes de pagar.
+        </p>
       </form>
       {data.items.length ? (
         <section className="vj-card vj-stack">
@@ -109,7 +189,12 @@ function Judges({ orgId }: { orgId: string }) {
           <ul className="vj-rows">
             {data.items.map((item) => (
               <li key={item.id}>
-                <a href={`/app/jurimetria/${item.id}`}>{item.title}</a>
+                <div>
+                  <a href={`/app/jurimetria/${item.id}`}>{item.title}</a>
+                  <p className="vj-meta">
+                    {JURIMETRY_ROLES[item.mode as JurimetryRole]?.name}, {item.sources} decisões
+                  </p>
+                </div>
                 <Badge tone={STATUS[item.status]?.[1] ?? "neutral"}>
                   {STATUS[item.status]?.[0]}
                 </Badge>

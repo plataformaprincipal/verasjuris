@@ -7741,3 +7741,265 @@ html[data-theme="dark"] .vj-sidebar :is(.vj-nav a, .vj-nav summary, .vj-brand-te
   height: auto;
   margin-inline: auto;
 }
+
+/* Card de estratégia: fundo escuro nos dois temas, para sobressair e ser lido de pé. */
+.vj-strategy {
+  display: grid;
+  gap: var(--vj-space-4);
+  padding: var(--vj-space-6);
+  border-radius: var(--vj-radius-lg);
+  background: #0f2b61;
+  color: #fff;
+}
+.vj-strategy :is(h2, h3, p, ul) {
+  margin: 0;
+  color: inherit;
+}
+.vj-strategy h2 {
+  font-size: 1.35rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.vj-strategy h3 {
+  margin-block-end: var(--vj-space-2);
+  color: #b9cdf5;
+  font-size: 0.9rem;
+}
+.vj-strategy ul {
+  display: grid;
+  gap: var(--vj-space-2);
+  padding-inline-start: 1.1rem;
+}
+.vj-strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--vj-space-5);
+}
+
+/* Figuras dos relatórios na tela */
+.vj-bars,
+.vj-mind,
+.vj-graph {
+  margin: var(--vj-space-4) 0 0;
+}
+.vj-bars figcaption,
+.vj-mind figcaption {
+  font-weight: 700;
+}
+.vj-bars dl {
+  display: grid;
+  gap: var(--vj-space-2);
+  margin: var(--vj-space-3) 0 0;
+}
+.vj-bars dl > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 14rem) 1fr;
+  align-items: center;
+  gap: var(--vj-space-3);
+}
+.vj-bars dd {
+  display: flex;
+  align-items: center;
+  gap: var(--vj-space-2);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.vj-bars-fill {
+  min-inline-size: 2px;
+  block-size: 1rem;
+  border-radius: 0 4px 4px 0;
+  background: var(--vj-primary);
+}
+.vj-mind figcaption {
+  inline-size: fit-content;
+  padding: var(--vj-space-3) var(--vj-space-4);
+  border-radius: var(--vj-radius-md);
+  background: #0f2b61;
+  color: #fff;
+}
+.vj-mind > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--vj-space-3);
+  margin: var(--vj-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.vj-mind > ul > li {
+  padding: var(--vj-space-3) var(--vj-space-4);
+  border: 1px solid var(--vj-border);
+  border-radius: var(--vj-radius-md);
+}
+.vj-mind ul ul {
+  margin: var(--vj-space-2) 0 0;
+  padding-inline-start: 1.1rem;
+}
+.vj-graph svg {
+  font-size: 12.5px;
+}
+.vj-graph text {
+  fill: currentColor;
+}
+.vj-graph-on {
+  stroke: var(--vj-primary);
+  stroke-width: 1.6;
+}
+.vj-graph-off {
+  stroke: var(--vj-border);
+}
+.vj-graph-node {
+  fill: var(--vj-white);
+  stroke: var(--vj-border-strong);
+}
+.vj-graph-hub {
+  fill: #0f2b61;
+}
+.vj-graph text.vj-graph-hub-text {
+  fill: #fff;
+}
+.vj-graph-pick {
+  display: grid;
+  gap: var(--vj-space-1);
+  max-inline-size: 22rem;
+  margin-block: var(--vj-space-3);
+}
+
+/* Strategic Intelligence: formulário em duas colunas e conversa da simulação. */
+.vj-strategic-fields {
+  display: grid;
+  gap: var(--vj-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+.vj-field-wide {
+  grid-column: 1 / -1;
+}
+.vj-tile-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vj-space-1);
+  margin-block-start: auto;
+  padding-block-start: var(--vj-space-2);
+}
+.vj-sim {
+  display: grid;
+  gap: var(--vj-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vj-sim > li {
+  max-inline-size: 46rem;
+  padding: var(--vj-space-3) var(--vj-space-4);
+  border: 1px solid var(--vj-border);
+  border-radius: var(--vj-radius-lg);
+}
+.vj-sim > li[data-by="pessoa"] {
+  justify-self: end;
+  background: var(--vj-blue-light);
+}
+.vj-sim p {
+  margin: var(--vj-space-1) 0 0;
+}
+
+/* Notícias: a capa é uma composição própria, com cor e ícone do assunto. */
+.vj-news {
+  display: grid;
+  gap: var(--vj-space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vj-news-cover {
+  --cover: #0b1f3f;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vj-space-3);
+  inline-size: 100%;
+  min-block-size: 15rem;
+  padding: var(--vj-space-5, 1.25rem);
+  border: 0;
+  border-radius: var(--vj-radius-lg);
+  background:
+    linear-gradient(160deg, transparent 45%, rgba(0, 0, 0, 0.45)),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 14px),
+    var(--cover);
+  color: #fff;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform var(--vj-motion);
+}
+.vj-news-cover::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: var(--vj-space-5, 1.25rem);
+  inline-size: 3rem;
+  block-size: 3px;
+  background: #c9a24b;
+}
+.vj-news-cover:hover {
+  transform: translateY(-2px);
+}
+.vj-news-cover:focus-visible {
+  outline: 3px solid var(--vj-blue);
+  outline-offset: 2px;
+}
+.vj-news-cover strong {
+  margin-block-start: auto;
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.vj-news-top {
+  display: flex;
+  align-items: center;
+  gap: var(--vj-space-2);
+  font-size: 0.875rem;
+}
+.vj-news-foot {
+  font-size: 0.8125rem;
+  opacity: 0.9;
+}
+.vj-news-cover[data-category="juridico_mundo"] {
+  --cover: #14424a;
+}
+.vj-news-cover[data-category="economia"] {
+  --cover: #17452f;
+}
+.vj-news-cover[data-category="contabilidade"] {
+  --cover: #4a2a16;
+}
+.vj-news-cover[data-category="financeiro"] {
+  --cover: #3a2350;
+}
+.vj-news-cover[data-category="empresarial"] {
+  --cover: #4b1b2a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vj-news-cover:hover {
+    transform: none;
+  }
+}
+
+/* Agente operacional no painel lateral. */
+.vj-agent-talk {
+  display: grid;
+  gap: var(--vj-space-3);
+  max-block-size: 24rem;
+  overflow-y: auto;
+}
+.vj-agent-line[data-by="user"] {
+  justify-self: end;
+  max-inline-size: 90%;
+  padding: var(--vj-space-2) var(--vj-space-3);
+  border-radius: var(--vj-radius-md);
+  background: var(--vj-blue-light);
+}
+.vj-agent-line p {
+  margin: 0;
+}

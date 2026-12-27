@@ -1,5 +1,5 @@
 /** Base comum da GestaoJuris: registros cifrados, direitos comprados e chamada de IA. */
-import type { OpenAIStudio } from "@verasjuris/ai";
+import type { OpenAIStudio, StudioContent } from "@verasjuris/ai";
 import { recordAudit } from "@verasjuris/audit";
 import type { SessionAccount } from "@verasjuris/auth";
 import {
@@ -17,11 +17,18 @@ import { openSecret, sealSecret, type HubContext } from "../integration-hub/cont
 
 export type PracticeDeps = { hub: HubContext; studio: OpenAIStudio | null };
 export type Who = { account: SessionAccount; organizationId: string };
-export type RecordKind = "judge" | "listen" | "flow";
+export type RecordKind = "judge" | "listen" | "flow" | "tool" | "sim" | "twin";
 export type RecordRow = typeof practiceRecords.$inferSelect;
 
 /** Rascunhos sem compra não podem crescer sem limite. */
-const PER_DAY: Record<RecordKind, number> = { judge: 10, listen: 30, flow: 50 };
+const PER_DAY: Record<RecordKind, number> = {
+  judge: 10,
+  listen: 30,
+  flow: 50,
+  tool: 20,
+  sim: 10,
+  twin: 10,
+};
 
 export function requireMember({ account, organizationId }: Who): void {
   const found = account.memberships.some(
@@ -125,7 +132,12 @@ export async function saveRecord(
   deps: PracticeDeps,
   row: RecordRow,
   content: unknown,
-  patch: Partial<Pick<RecordRow, "title" | "status" | "seconds" | "sources" | "grantId">> = {},
+  patch: Partial<
+    Pick<
+      RecordRow,
+      "title" | "status" | "seconds" | "sources" | "grantId" | "extraGrantId" | "covered"
+    >
+  > = {},
 ): Promise<RecordRow> {
   const [next] = await deps.hub.db
     .update(practiceRecords)
@@ -187,7 +199,13 @@ export async function freeGrant(db: AppDatabase, organizationId: string, feature
   const [grant] = await db
     .select({ id: organizationCommercialGrants.id })
     .from(organizationCommercialGrants)
-    .leftJoin(practiceRecords, eq(practiceRecords.grantId, organizationCommercialGrants.id))
+    .leftJoin(
+      practiceRecords,
+      or(
+        eq(practiceRecords.grantId, organizationCommercialGrants.id),
+        eq(practiceRecords.extraGrantId, organizationCommercialGrants.id),
+      ),
+    )
     .where(
       and(
         eq(organizationCommercialGrants.organizationId, organizationId),
@@ -237,6 +255,8 @@ export async function ask(
     model: "economy" | "advanced";
     instructions: string;
     text: string;
+    /** Documentos lidos junto com o texto. */
+    attach?: StudioContent[];
     maxOutputTokens: number;
     /** Com crédito, o custo fica ligado a ele. Sem, é uso já pago. */
     reservation?: AiReservation;
@@ -250,7 +270,12 @@ export async function ask(
   const reply = await deps.studio.respond({
     model: settings.models[input.model],
     instructions: input.instructions,
-    input: [{ role: "user", content: [{ type: "input_text", text: input.text }] }],
+    input: [
+      {
+        role: "user",
+        content: [{ type: "input_text", text: input.text }, ...(input.attach ?? [])],
+      },
+    ],
     tools: [],
     webSearch: false,
     maxOutputTokens: input.maxOutputTokens,

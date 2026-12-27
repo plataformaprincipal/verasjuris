@@ -516,20 +516,10 @@ export async function convertLegalDraftToDocument(
   };
 }
 
-export async function exportLegalDraft(
-  orgId: string,
-  draftId: string,
-  format: "html" | "pdf" | "docx" = "html",
-) {
+export async function exportLegalDraft(orgId: string, draftId: string, format: "pdf" | "docx") {
   const data = await request<Record<string, unknown>>(
     orgPath(orgId, `/legal-drafts/${draftId}/export${qs({ format })}`),
   );
   if (isApiFailure(data)) return data;
-  return data as {
-    content?: string;
-    format?: string;
-    mimeType?: string;
-    filename?: string;
-    [key: string]: unknown;
-  };
+  return data as unknown as { body: string; mimeType: string; filenameHint: string };
 }

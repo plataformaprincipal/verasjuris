@@ -4,14 +4,23 @@ import { IconButton } from "@verasjuris/ui";
 import { MessageCircleQuestion, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AgentPanel } from "./assistant/agent-panel";
 import { PublicChat } from "./assistant/public-chat";
 import { useLocale } from "./locale-provider";
 
-/** Botão de ajuda: na área logada leva ao Juris One completo; no site abre a conversa grátis. */
+/** Na área logada nada flutua: o botão do topo dispara este aviso. */
+export const OPEN_AGENT_EVENT = "vj:open-agent";
+
+/** Na área logada abre o agente operacional, em qualquer tela; no site, a conversa grátis. */
 export function VerasJurisAssistant() {
   const { t } = useLocale();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_AGENT_EVENT, show);
+    return () => window.removeEventListener(OPEN_AGENT_EVENT, show);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
@@ -19,14 +28,8 @@ export function VerasJurisAssistant() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (/^\/(app\/|)juris-one/.test(pathname) || pathname.startsWith("/admin")) return null;
-  if (pathname.startsWith("/app")) {
-    return (
-      <a className="vj-fab vj-fab-assistant" href="/app/juris-one" aria-label={t("assistant.open")}>
-        <MessageCircleQuestion size={22} aria-hidden="true" />
-      </a>
-    );
-  }
+  if (/^\/(app\/|admin\/|)juris-one/.test(pathname)) return null;
+  const inside = /^\/(app|admin)\b/.test(pathname);
   return (
     <>
       <button
@@ -52,7 +55,11 @@ export function VerasJurisAssistant() {
               <X size={20} aria-hidden="true" />
             </IconButton>
           </div>
-          <PublicChat ideas={["Como funciona o VerasJuris?", "Como encontro um advogado?"]} />
+          {inside ? (
+            <AgentPanel />
+          ) : (
+            <PublicChat ideas={["Como funciona o VerasJuris?", "Como encontro um advogado?"]} />
+          )}
         </div>
       ) : null}
     </>

@@ -593,6 +593,59 @@ export async function triageCommunication(
 
 // --------------------------------------------------------------- Datajud
 
+/** Grava o que o Datajud trouxe. A chave única da origem impede movimentação repetida. */
+export async function storeDatajud(
+  db: AppDatabase,
+  process: typeof judicialProcesses.$inferSelect,
+  records: Awaited<ReturnType<DatajudProvider["fetchByNumber"]>>,
+  membershipId: string | null,
+) {
+  let created = 0;
+  let latest: string | null = null;
+  let news: string | null = null;
+  for (const record of records) {
+    for (const movement of record.movements) {
+      if (!movement.occurredAt) continue;
+      if (!latest || movement.occurredAt > latest) {
+        latest = movement.occurredAt;
+        news = movement.name;
+      }
+      const reference = `datajud:${record.id}:${movement.code ?? "x"}:${movement.occurredAt}`;
+      const inserted = await db
+        .insert(judicialMovements)
+        .values({
+          organizationId: process.organizationId,
+          judicialProcessId: process.id,
+          occurredAt: new Date(movement.occurredAt),
+          title: movement.name,
+          description: movement.complements.length > 0 ? movement.complements.join("; ") : null,
+          movementCode: movement.code !== null ? String(movement.code) : null,
+          source: "court_provider",
+          sourceReference: reference,
+          capturedAt: new Date(),
+          createdByMembershipId: membershipId,
+        })
+        .onConflictDoNothing()
+        .returning({ id: judicialMovements.id });
+      created += inserted.length;
+    }
+  }
+
+  const lastMovementAt = latest ? new Date(latest) : process.lastMovementAt;
+  await db
+    .update(judicialProcesses)
+    .set({
+      sourceUpdatedAt: new Date(),
+      lastMovementAt:
+        lastMovementAt && (!process.lastMovementAt || lastMovementAt > process.lastMovementAt)
+          ? lastMovementAt
+          : process.lastMovementAt,
+      updatedAt: new Date(),
+    })
+    .where(eq(judicialProcesses.id, process.id));
+  return { created, news };
+}
+
 export async function syncProcessFromDatajud(
   db: AppDatabase,
   deps: CourtCommunicationDeps,
@@ -628,46 +681,7 @@ export async function syncProcessFromDatajud(
     };
   }
 
-  let created = 0;
-  let latest: string | null = null;
-  for (const record of records) {
-    for (const movement of record.movements) {
-      if (!movement.occurredAt) continue;
-      if (!latest || movement.occurredAt > latest) latest = movement.occurredAt;
-      const reference = `datajud:${record.id}:${movement.code ?? "x"}:${movement.occurredAt}`;
-      const inserted = await db
-        .insert(judicialMovements)
-        .values({
-          organizationId,
-          judicialProcessId: process.id,
-          occurredAt: new Date(movement.occurredAt),
-          title: movement.name,
-          description: movement.complements.length > 0 ? movement.complements.join("; ") : null,
-          movementCode: movement.code !== null ? String(movement.code) : null,
-          source: "court_provider",
-          sourceReference: reference,
-          capturedAt: new Date(),
-          createdByMembershipId: actor.membershipId,
-        })
-        .onConflictDoNothing()
-        .returning({ id: judicialMovements.id });
-      created += inserted.length;
-    }
-  }
-
-  const lastMovementAt = latest ? new Date(latest) : process.lastMovementAt;
-  await db
-    .update(judicialProcesses)
-    .set({
-      sourceUpdatedAt: new Date(),
-      lastMovementAt:
-        lastMovementAt && (!process.lastMovementAt || lastMovementAt > process.lastMovementAt)
-          ? lastMovementAt
-          : process.lastMovementAt,
-      updatedAt: new Date(),
-    })
-    .where(eq(judicialProcesses.id, process.id));
-
+  const { created } = await storeDatajud(db, process, records, actor.membershipId);
   await recordAudit(db, {
     actorUserId: account.user.id,
     organizationId,

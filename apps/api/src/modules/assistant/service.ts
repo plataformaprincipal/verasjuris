@@ -113,6 +113,7 @@ function instructions(input: {
   permissions: readonly string[];
   webSearch: boolean;
   specialist: { name: string; method: string } | null;
+  screen: string | null;
 }): string {
   const now = new Date().toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
@@ -137,6 +138,11 @@ function instructions(input: {
           `ESPECIALISTA: nesta conversa você atua como ${input.specialist.name}. ${input.specialist.method}`,
         ]
       : []),
+    ...(input.screen
+      ? [
+          `TELA ABERTA: a pessoa está em ${input.screen}. "Isto", "este caso" e "aqui" se referem a essa tela; o código no endereço é o id do registro. Aja como agente operacional: busque o que falta com as ferramentas, faça o que for leitura e deixe pronto para confirmar o que cria ou muda. Responda em poucas linhas.`,
+        ]
+      : []),
     ...(input.project ? [`INSTRUÇÕES DO PROJETO, dadas pela pessoa: ${input.project}`] : []),
     ...(input.memory ? [`O QUE A PESSOA PEDIU PARA LEMBRAR: ${input.memory}`] : []),
   ].join("\n\n");
@@ -156,9 +162,9 @@ async function readBytes(stream: NodeJS.ReadableStream): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-async function documentContent(
-  deps: AssistantDeps,
-  who: AssistantCaller,
+export async function documentContent(
+  deps: Pick<AssistantDeps, "db" | "documents">,
+  who: Pick<AssistantCaller, "account" | "organizationId">,
   documentId: string,
 ): Promise<{ name: string; mimeType: string; data: Buffer; content: StudioContent[] }> {
   const file = await getDocumentDownloadStream(
@@ -526,6 +532,7 @@ export async function sendMessage(
       permissions,
       webSearch: input.webSearch,
       specialist,
+      screen: input.screen ?? null,
     });
     try {
       for (let round = 0; round < rounds; round += 1) {

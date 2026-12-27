@@ -4,6 +4,7 @@ import { Alert, Badge, Breadcrumb, Button, LoadingState, PageHeader } from "@ver
 import { NEEDS, ORDER_STAGE } from "@verasjuris/validation";
 import { useCallback, useEffect, useState } from "react";
 import { Money } from "../../../components/market/money";
+import { useFilters } from "../../../components/market/filters";
 import { Needs } from "../../../components/market/needs";
 import { PartnerDesk } from "../../../components/market/desk";
 import { QuoteForm } from "../../../components/market/quote-form";
@@ -134,6 +135,46 @@ const ROUTING: Record<string, string> = {
   legal_hold: "Esperando a liberação do encaminhamento a advogados. Nada foi cobrado.",
 };
 
+const QUOTE_STATUS = (item: MyQuote) =>
+  item.status === "cancelled"
+    ? "Cancelada"
+    : ["open", "receiving_proposals"].includes(item.status)
+      ? item.proposals.length
+        ? "Com proposta"
+        : "Esperando proposta"
+      : "Contratada";
+const quoteFilters = {
+  id: "q",
+  text: (item: MyQuote) => `${item.title} ${item.description} ${item.protocol}`,
+  choices: [{ key: "status", label: "Situação", of: QUOTE_STATUS }],
+};
+const orderFilters = {
+  id: "o",
+  text: (item: OrderRow) => `${item.title} ${item.with}`,
+  choices: [
+    { key: "status", label: "Situação", of: (item: OrderRow) => item.status },
+    { key: "role", label: "Eu sou", of: (item: OrderRow) => item.role },
+  ],
+  names: (key: string, value: string) =>
+    key === "role"
+      ? value === "partner"
+        ? "Profissional"
+        : "Cliente"
+      : (ORDER_STAGE[value as keyof typeof ORDER_STAGE]?.text ?? value),
+  sorts: [
+    {
+      key: "high",
+      label: "Maior valor",
+      by: (a: OrderRow, b: OrderRow) => b.amountCents - a.amountCents,
+    },
+    {
+      key: "low",
+      label: "Menor valor",
+      by: (a: OrderRow, b: OrderRow) => a.amountCents - b.amountCents,
+    },
+  ],
+};
+
 function Quotes({ orgId }: { orgId: string }) {
   const [items, setItems] = useState<MyQuote[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +185,7 @@ function Quotes({ orgId }: { orgId: string }) {
       .quotes()
       .then((res) => (isApiFailure(res) ? setError(hubError(res)) : setItems(res.items)));
   }, []);
+  const { shown, bar } = useFilters(items, quoteFilters);
   return (
     <div className="vj-stack">
       {error ? <Alert tone="error" title={error} /> : null}
@@ -165,7 +207,8 @@ function Quotes({ orgId }: { orgId: string }) {
       )}
       {!items && !error ? <LoadingState label="Carregando solicitações" /> : null}
       {items?.length === 0 ? <p className="vj-meta">Você ainda não fez solicitações.</p> : null}
-      {items?.map((quote) => {
+      {bar}
+      {shown.map((quote) => {
         const open = ["open", "receiving_proposals"].includes(quote.status);
         return (
           <article key={quote.id} className="vj-card vj-stack">
@@ -241,33 +284,37 @@ function Orders() {
     else setItems(res.items);
   }, []);
   useEffect(() => void load(), [load]);
+  const { shown, bar } = useFilters(items, orderFilters);
   if (error) return <Alert tone="error" title={error} />;
   if (!items) return <LoadingState label="Carregando pedidos" />;
   if (!items.length) return <p className="vj-meta">Nenhum pedido ainda.</p>;
   return (
-    <ul className="vj-rows">
-      {items.map((item) => {
-        const stage = ORDER_STAGE[item.status as keyof typeof ORDER_STAGE];
-        return (
-          <li key={item.id}>
-            <a href={`/app/marketplace/pedidos/${item.id}`}>
-              <strong>{item.title}</strong>
-              <span>
-                {item.role === "partner" ? "Cliente" : "Profissional"}: {item.with}
-              </span>
-              <span className={`vj-state vj-state-${stage?.tone ?? "neutral"}`}>
-                {stage?.text ?? item.status}
-              </span>
-              <span>
-                {money(item.amountCents)}{" "}
-                <span className="vj-meta">
-                  {new Date(item.createdAt).toLocaleDateString("pt-BR")}
+    <>
+      {bar}
+      <ul className="vj-rows">
+        {shown.map((item) => {
+          const stage = ORDER_STAGE[item.status as keyof typeof ORDER_STAGE];
+          return (
+            <li key={item.id}>
+              <a href={`/app/marketplace/pedidos/${item.id}`}>
+                <strong>{item.title}</strong>
+                <span>
+                  {item.role === "partner" ? "Cliente" : "Profissional"}: {item.with}
                 </span>
-              </span>
-            </a>
-          </li>
-        );
-      })}
-    </ul>
+                <span className={`vj-state vj-state-${stage?.tone ?? "neutral"}`}>
+                  {stage?.text ?? item.status}
+                </span>
+                <span>
+                  {money(item.amountCents)}{" "}
+                  <span className="vj-meta">
+                    {new Date(item.createdAt).toLocaleDateString("pt-BR")}
+                  </span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

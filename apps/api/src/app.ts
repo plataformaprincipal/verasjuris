@@ -221,8 +221,12 @@ import {
 import { registerCaseRoutes } from "./modules/cases/routes.js";
 import { sendNoticeAlerts, syncNotices } from "./modules/filings/notices.js";
 import { registerFilingRoutes } from "./modules/filings/routes.js";
-import { checkJudgeSearch } from "./modules/practice/judge.js";
+import { checkCoverage, type SourceDeps } from "./modules/strategic/sources.js";
 import { sendRadar } from "./modules/practice/office.js";
+import { trackProcesses } from "./modules/matters/tracking.js";
+import { syncNews } from "./modules/social/news.js";
+import { registerStrategicRoutes } from "./modules/strategic/routes.js";
+import { refreshTwins } from "./modules/strategic/central.js";
 import { registerPracticeRoutes } from "./modules/practice/routes.js";
 import { remindLate } from "./modules/filings/service.js";
 import { syncInsights } from "./modules/study/insights.js";
@@ -335,6 +339,8 @@ export type BuildAppOptions = {
   paymentProvider?: PaymentProvider;
   asaas?: AsaasCommerce | null;
   studio?: OpenAIStudio | null;
+  /** Portais públicos de decisões e notícias. Nos testes, uma resposta gravada. */
+  publicFetch?: typeof fetch;
   /** Só nos testes: no lugar do serviço de avisos do navegador. */
   pushSender?: Parameters<typeof configurePush>[1]["send"];
   /** Padrão: FiscalDocumentProvider NOT_CONFIGURED (nunca inventa NF). */
@@ -629,6 +635,19 @@ export async function buildApp(options: BuildAppOptions) {
     ...options.integrationHub,
   };
   const hubContext = createHubContext(deps, hubOptions);
+  const sourceDeps: SourceDeps = {
+    db: options.db,
+    djen,
+    studio: options.studio ?? null,
+    fetchImpl: options.publicFetch ?? fetch,
+    liveCalls: hubContext.liveCalls,
+  };
+  const strategicDeps = {
+    hub: hubContext,
+    studio: options.studio ?? null,
+    source: sourceDeps,
+    documents: assistantDeps(deps).documents,
+  };
   // A chave colada no Admin vale mais que a do ambiente: o CNJ troca a chave sem aviso.
   const datajud = async () => {
     const apiKey = await nativePlatformToken(hubContext, "datajud");
@@ -636,6 +655,26 @@ export async function buildApp(options: BuildAppOptions) {
   };
   deps.datajud = datajud;
   const inpiProvider = options.inpiProvider ?? new InpiRpiProvider();
+  // Trabalhos longos se revezam: um por rodada de cinco minutos, cada um a cada vinte.
+  const knowledge = async (deadlineAt: number) => {
+    if (!hubContext.liveCalls) return "desligado";
+    const turns = [
+      ["fontes", () => checkCoverage(sourceDeps)],
+      ["processos", () => trackProcesses(options.db, datajud, deadlineAt - 40_000)],
+      [
+        "notícias",
+        () =>
+          syncNews({
+            db: options.db,
+            studio: options.studio ?? null,
+            fetchImpl: options.publicFetch ?? fetch,
+          }),
+      ],
+      ["gêmeos", () => refreshTwins(strategicDeps, deadlineAt - 60_000)],
+    ] as const;
+    const [name, run] = turns[Math.floor(Date.now() / 300_000) % turns.length]!;
+    return { [name]: await run() };
+  };
   registerCronRoutes(app, {
     db: options.db,
     secret: options.cronSecret,
@@ -653,6 +692,7 @@ export async function buildApp(options: BuildAppOptions) {
         policies: () => draftReplacedPolicies(options.db),
         urgent: () => escalateUrgent(deps),
         push: () => pushPending(options.db),
+        knowledge: () => knowledge(deadlineAt),
         calls: () => closeStaleCalls(options.db),
         webhooks: () => deliverWebhooks(hubContext, { deadlineAt }),
         environments: () => checkEnvironments(hubContext),
@@ -712,7 +752,6 @@ export async function buildApp(options: BuildAppOptions) {
           email: deps.email,
           webOrigin: deps.webOrigin,
         }),
-        judges: hubContext.liveCalls ? await checkJudgeSearch(options.db, djen) : "desligado",
         radar: await sendRadar({
           db: options.db,
           email: deps.email,
@@ -787,7 +826,8 @@ export async function buildApp(options: BuildAppOptions) {
       await registerAssistedRoutes(v1, deps, hubContext);
       await registerCaseRoutes(v1, deps, hubContext);
       await registerFilingRoutes(v1, deps, hubContext);
-      await registerPracticeRoutes(v1, deps, hubContext, djen);
+      await registerPracticeRoutes(v1, deps, hubContext, sourceDeps);
+      await registerStrategicRoutes(v1, deps, strategicDeps);
       await registerStudyRoutes(v1, deps);
       await registerCourtCommunicationRoutes(v1, deps, {
         djen,

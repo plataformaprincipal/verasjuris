@@ -22,7 +22,12 @@ const KEY = "backups";
 const KEEP = 14;
 const DAY = 24 * 3_600_000;
 /** Voltam sozinhas da fonte pública ou da IA; na cópia só ocupariam espaço. */
-const REFETCHABLE = new Set(["ui_translations", "public_notices"]);
+const REFETCHABLE = new Set([
+  "ui_translations",
+  "public_notices",
+  "news_items",
+  "public_decisions",
+]);
 
 export type BackupDeps = TeamDeps & {
   storage?: StorageProvider | null;

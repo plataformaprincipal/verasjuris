@@ -173,6 +173,59 @@ export const TOOLS: Record<string, Tool> = {
     },
   }),
 
+  acompanhar_tudo: tool({
+    description:
+      "Situação de tudo que está em andamento: processos, pedidos a órgãos, serviços extrajudiciais e contratados.",
+    schema: z.object({}),
+    kind: "read",
+    run: ({ api, org }) => api("GET", `${org}/tracking`),
+  }),
+  analises_estrategicas: tool({
+    description:
+      "Análises da Strategic Intelligence já feitas, plano, preços e total de oportunidades. Com id, traz o relatório.",
+    schema: z.object({ id: uuid.optional() }),
+    kind: "read",
+    run: ({ api, org }, a) => api("GET", `${org}/strategic${a.id ? `/runs/${a.id}` : ""}`),
+  }),
+  oportunidades_economicas: tool({
+    description: "Oportunidades de recuperação de valores, com situação e valores.",
+    schema: z.object({}),
+    kind: "read",
+    run: ({ api, org }) => api("GET", `${org}/strategic/opportunities`),
+  }),
+  noticias_do_dia: tool({
+    description: "Notícias jurídicas, econômicas e empresariais mais novas, com o link da fonte.",
+    schema: z.object({}),
+    kind: "read",
+    run: ({ api }) => api("GET", "/v1/social/news"),
+  }),
+  catalogo_extrajudicial: tool({
+    description: "Serviços em cartórios e órgãos, com preço e documentos.",
+    schema: z.object({}),
+    kind: "read",
+    run: ({ api }) => api("GET", "/v1/filings/catalog"),
+  }),
+  lancar_oportunidade: tool({
+    description: "Lança uma oportunidade econômica no painel, sempre como potencial.",
+    schema: z.object({
+      titulo: z.string().min(3).max(200),
+      fundamento: z.string().max(1_000).default(""),
+      valorReais: z.number().min(0).max(1e10).optional(),
+      prazo: dia.optional(),
+    }),
+    kind: "write",
+    summary: (a) => `Lançar a oportunidade "${a.titulo}"`,
+    href: "/app/estrategia/oportunidades",
+    run: ({ api, org }, a) =>
+      api("POST", `${org}/strategic/opportunities`, {
+        title: a.titulo,
+        basis: a.fundamento,
+        status: "potencial",
+        potentialCents: a.valorReais === undefined ? null : Math.round(a.valorReais * 100),
+        dueOn: a.prazo ?? null,
+      }),
+  }),
+
   criar_cliente: tool({
     description: "Cadastra um cliente. Só use dados que a pessoa informou.",
     schema: z.object({
@@ -498,6 +551,16 @@ export const SCREENS = {
   peticionar: ["/app/peticionar", "Peticionar com o seu certificado"],
   assinar: ["/app/assinar", "Assinar documento"],
   assinatura: ["/app/assinatura", "Plano, créditos e pagamentos"],
+  estrategia: ["/app/estrategia", "Strategic Intelligence"],
+  jurimetria: ["/app/jurimetria", "Jurimetria"],
+  oportunidades: ["/app/estrategia/oportunidades", "Oportunidades econômicas"],
+  acompanhamento: ["/app/acompanhar", "Acompanhamento"],
+  extrajudicial: ["/app/extrajudicial", "Serviços extrajudiciais"],
+  marketplace: ["/app/marketplace", "Pedir um serviço"],
+  pecas: ["/app/documentos-juridicos/minutas/nova", "Escrever peça"],
+  integracoes: ["/app/conexoes", "Minhas conexões"],
+  noticias: ["/explorar?aba=noticias", "Notícias do dia"],
+  fixador: ["/app/fixador", "Fixador de casos"],
   financeiro: ["/app/financeiro", "Financeiro do escritório"],
   inss: ["/app/assistido/inss", "Pedidos ao INSS"],
   assistido: ["/app/assistido", "Pedidos a órgãos"],

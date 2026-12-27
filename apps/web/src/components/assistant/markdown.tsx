@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { Figure } from "../practice/figures";
 
 /** Mostra a resposta da IA como elementos React: nenhum HTML vindo do texto chega à página. */
 const INLINE =
@@ -52,6 +53,11 @@ export function Markdown({ text }: { text: string }) {
       i += 1;
       while (i < lines.length && !lines[i]!.startsWith("```")) code.push(lines[i++]!);
       i += 1;
+      const kind = line.slice(3).trim();
+      if (["grafico", "mapa", "grafo"].includes(kind)) {
+        blocks.push(<Figure key={key} kind={kind} source={code.join("\n")} />);
+        continue;
+      }
       blocks.push(
         <pre key={key}>
           <code>{code.join("\n")}</code>

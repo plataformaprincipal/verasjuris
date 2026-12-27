@@ -8,9 +8,8 @@
 import { z } from "zod";
 import { KIT_KEYS, KITS } from "./case-story.js";
 import { AI_MODULES, moduleFeature } from "./ai-modules.js";
+import { JUDGE_FEATURE, JUDGE_SKU, PETITION_FEATURE, PETITION_SKU } from "./jurimetry.js";
 import {
-  JUDGE_FEATURE,
-  JUDGE_SKU,
   LISTEN_FEATURE,
   LISTEN_MINUTES,
   LISTEN_ONCE_FEATURE,
@@ -20,10 +19,18 @@ import {
   PRACTICE_SKU,
 } from "./practice.js";
 import { SERVICE_TEMPLATES } from "./services.js";
+import {
+  STRATEGIC_PLAN_FEATURE,
+  STRATEGIC_PLANS,
+  STRATEGIC_TOOLS,
+  toolFeature,
+  toolSku,
+  TWIN_LIMIT,
+} from "./strategic.js";
 
 export const COMMERCIAL_VERSION = "2026-09" as const;
 /** Mude ao editar o catálogo: a produção sincroniza sozinha quando este valor é novo. */
-export const CATALOG_REVISION = "2026-12-26.3";
+export const CATALOG_REVISION = "2026-12-27.1";
 
 export const COMMERCIAL_TYPES = [
   "plan",
@@ -40,6 +47,7 @@ export const COMMERCIAL_TYPES = [
   "course",
   "filing",
   "practice",
+  "strategic",
 ] as const;
 
 export const HOMOLOGATION_STATUSES = [
@@ -689,11 +697,19 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       ],
       [
         JUDGE_SKU,
-        "Jurimetria do juiz",
-        "Relatório em PDF com o entendimento do juiz sobre o assunto e sugestão de petição para o seu caso.",
+        "Jurimetria por pessoa",
+        "Relatório e card de estratégia sobre juiz, ministro, conselheiro, promotor, procurador, defensor, perito ou advogado, com decisões públicas.",
         149.9,
         "one_time",
         [[JUDGE_FEATURE, "count", 1]],
+      ],
+      [
+        PETITION_SKU,
+        "Petição voltada ao juízo",
+        "A peça do seu caso escrita para quem vai decidir, a partir de um relatório de jurimetria.",
+        99.9,
+        "one_time",
+        [[PETITION_FEATURE, "count", 1]],
       ],
     ] as const
   ).map(
@@ -719,6 +735,46 @@ export const COMMERCIAL_CATALOG: CommercialSkuDefinition[] = [
       homologationStatus: "homologated",
       public: true,
       sortOrder: 150 + i,
+    }),
+  ),
+  ...[
+    ...STRATEGIC_PLANS.map(([sku, name, runs, reais]) => ({
+      sku: sku as string,
+      name: name as string,
+      description: `${runs} análises por mês em qualquer ferramenta, com jurimetria, central e painel de oportunidades.`,
+      reais: reais as number,
+      monthly: true,
+      feature: STRATEGIC_PLAN_FEATURE,
+      value: runs as number,
+    })),
+    ...STRATEGIC_TOOLS.map((tool) => ({
+      sku: toolSku(tool.key),
+      name: tool.name,
+      description: tool.text,
+      reais: tool.priceReais,
+      monthly: tool.key === "twin",
+      feature: toolFeature(tool.key),
+      value: tool.key === "twin" ? TWIN_LIMIT : 1,
+    })),
+  ].map(
+    (item, i): CommercialSkuDefinition => ({
+      sku: item.sku,
+      name: item.name,
+      description: item.description,
+      commercialType: "strategic",
+      productType: item.monthly ? "addon" : "one_time_service",
+      amountCents: brl(item.reais),
+      currency: "BRL",
+      interval: item.monthly ? "monthly" : "one_time",
+      priceMode: "fixed",
+      requiresProposal: false,
+      entitlements: [{ featureKey: item.feature, limitType: "count", limitValue: item.value }],
+      placementPaths: ["/planos", "/app/estrategia"],
+      cancelPolicyKey: item.monthly ? POLICY.addonCancel : POLICY.refundService,
+      refundPolicyKey: item.monthly ? POLICY.addonCancel : POLICY.refundService,
+      homologationStatus: "homologated",
+      public: true,
+      sortOrder: 170 + i,
     }),
   ),
   {

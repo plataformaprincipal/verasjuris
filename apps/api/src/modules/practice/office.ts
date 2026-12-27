@@ -1,5 +1,6 @@
 /** GestaoJuris: fluxogramas, radar de jurisprudência e o criador de petições com roteiro editável. */
 import {
+  customPieces,
   legalInsights,
   noticeAlerts,
   piecePrompts,
@@ -9,17 +10,19 @@ import {
 import type { EmailProvider } from "@verasjuris/email";
 import { AppError } from "@verasjuris/types";
 import {
+  CUSTOM_PIECE,
   findLegalArea,
   findPiece,
   flowSchema,
   PRACTICE_FEATURE,
+  type CustomPieceInput,
   type FlowStep,
   type radarSchema,
   type WritePieceInput,
 } from "@verasjuris/validation";
 import { policyLegalDraft } from "@verasjuris/auth";
 import { and, asc, count, desc, eq, gt, ilike, lt } from "drizzle-orm";
-import type { z } from "zod";
+import { z } from "zod";
 import { authorize } from "../ai/shared.js";
 import { charged } from "../assistant/service.js";
 import type { RequestMeta } from "../auth/service.js";
@@ -269,6 +272,63 @@ function requirePiece(key: string) {
   return piece;
 }
 
+/* Peças criadas pela pessoa. */
+
+const mineCustom = (who: Who, id?: string) =>
+  and(
+    eq(customPieces.organizationId, who.organizationId),
+    eq(customPieces.userId, who.account.user.id),
+    ...(id ? [eq(customPieces.id, id)] : []),
+  );
+
+export async function saveCustomPiece(
+  db: AppDatabase,
+  who: Who,
+  id: string | null,
+  input: CustomPieceInput,
+) {
+  canWrite(who);
+  if (id) {
+    const [row] = await db
+      .update(customPieces)
+      .set({ ...input, updatedAt: new Date() })
+      .where(mineCustom(who, id))
+      .returning();
+    if (!row) throw new AppError("NOT_FOUND", "Peça não encontrada.");
+  } else {
+    const [used] = await db.select({ value: count() }).from(customPieces).where(mineCustom(who));
+    if ((used?.value ?? 0) >= 500) throw new AppError("RATE_LIMIT", "Você já tem 500 peças.");
+    await db.insert(customPieces).values({
+      organizationId: who.organizationId,
+      userId: who.account.user.id,
+      ...input,
+    });
+  }
+  return myPrompts(db, who);
+}
+
+export async function removeCustomPiece(db: AppDatabase, who: Who, id: string) {
+  canWrite(who);
+  await db.delete(customPieces).where(mineCustom(who, id));
+  return myPrompts(db, who);
+}
+
+/** Peça do sistema ou criada pela pessoa, no mesmo formato. */
+async function anyPiece(db: AppDatabase, who: Who, key: string) {
+  if (!key.startsWith(CUSTOM_PIECE)) return requirePiece(key);
+  const id = key.slice(CUSTOM_PIECE.length);
+  const row = z.uuid().safeParse(id).success
+    ? await db.query.customPieces.findFirst({ where: mineCustom(who, id) })
+    : null;
+  if (!row) throw new AppError("NOT_FOUND", "Peça não encontrada.");
+  return {
+    key,
+    name: row.name,
+    documentType: row.documentType,
+    prompt: `Peça: ${row.name}. Área: ${row.area}.\n\n${row.prompt}`,
+  };
+}
+
 /** Só o que a pessoa mudou: o padrão já vem no catálogo. */
 export async function myPrompts(db: AppDatabase, who: Who) {
   canWrite(who);
@@ -278,7 +338,21 @@ export async function myPrompts(db: AppDatabase, who: Who) {
       eq(piecePrompts.userId, who.account.user.id),
     ),
   });
-  return { prompts: Object.fromEntries(rows.map((row) => [row.pieceKey, row.prompt])) };
+  const mine = await db.query.customPieces.findMany({
+    where: mineCustom(who),
+    orderBy: asc(customPieces.name),
+  });
+  return {
+    prompts: Object.fromEntries(rows.map((row) => [row.pieceKey, row.prompt])),
+    mine: mine.map((row) => ({
+      id: row.id,
+      key: `${CUSTOM_PIECE}${row.id}`,
+      name: row.name,
+      area: row.area,
+      documentType: row.documentType,
+      prompt: row.prompt,
+    })),
+  };
 }
 
 export async function savePrompt(db: AppDatabase, who: Who, key: string, prompt: string) {
@@ -315,7 +389,7 @@ export async function writePiece(
 ) {
   canWrite(who);
   const { db } = deps.hub;
-  const piece = requirePiece(input.pieceKey);
+  const piece = await anyPiece(db, who, input.pieceKey);
   const saved = await db.query.piecePrompts.findFirst({ where: minePrompt(who, piece.key) });
   const prompt = input.prompt ?? saved?.prompt ?? piece.prompt;
   const facts = [await storyText(deps, who, input.storyId), input.facts]

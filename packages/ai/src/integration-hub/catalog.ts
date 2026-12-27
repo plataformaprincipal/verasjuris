@@ -2447,6 +2447,251 @@ const profession = rows("legal_profession", null, [
   ],
 ]);
 
+/** Contas que o escritório já tem em outros sistemas. A chave é de quem conecta. */
+const OWN_ACCOUNT =
+  "Usa a sua conta e o seu plano no serviço. O VerasJuris não cobra nem contrata.";
+function own(
+  category: IntegrationCategory,
+  key: string,
+  name: string,
+  purpose: string,
+  urls: { site: string; docs: string; api: string },
+  auth: IntegrationAuthConfig,
+  operations: IntegrationOperation[],
+): CatalogConnector {
+  return entry(category, key, name, purpose, "contracted_api", urls.site, {
+    docsUrl: urls.docs,
+    baseUrl: urls.api,
+    auth,
+    credentialScope: "organization",
+    limitations: OWN_ACCOUNT,
+    operations,
+  });
+}
+const NOTION = { "Notion-Version": "2022-06-28" };
+
+const prospecting: CatalogConnector[] = [
+  own(
+    "prospecting",
+    "meta_ads_conta",
+    "Meta Ads",
+    "Gasto, cliques e contatos dos seus anúncios no Instagram e no Facebook.",
+    {
+      site: "https://www.facebook.com/business/tools/ads-manager",
+      docs: "https://developers.facebook.com/docs/marketing-apis",
+      api: "https://graph.facebook.com/v27.0",
+    },
+    token("Authorization", "Bearer {{cred.token}}", "Token de acesso do usuário do sistema"),
+    [
+      get("contas", "Contas de anúncio", "/me/adaccounts", [], {
+        fields: "name,account_status,currency",
+      }),
+      get(
+        "resultados",
+        "Resultados do mês",
+        "/{{param.conta}}/insights",
+        [
+          text("conta", "Conta de anúncio", true, {
+            pattern: "act_\\d{5,20}",
+            help: "Ex.: act_123456.",
+          }),
+        ],
+        {
+          fields: "campaign_name,spend,clicks,impressions,actions",
+          level: "campaign",
+          date_preset: "this_month",
+        },
+      ),
+    ],
+  ),
+  own(
+    "prospecting",
+    "hubspot",
+    "HubSpot",
+    "Contatos e negócios do seu funil.",
+    {
+      site: "https://www.hubspot.com",
+      docs: "https://developers.hubspot.com/docs/api/crm/contacts",
+      api: "https://api.hubapi.com",
+    },
+    token("Authorization", "Bearer {{cred.token}}", "Token do aplicativo privado"),
+    [
+      get("contatos", "Listar contatos", "/crm/v3/objects/contacts", [], {
+        limit: "50",
+        properties: "firstname,lastname,email,phone,createdate",
+      }),
+      get("negocios", "Listar negócios", "/crm/v3/objects/deals", [], { limit: "50" }),
+    ],
+  ),
+  own(
+    "prospecting",
+    "pipedrive",
+    "Pipedrive",
+    "Negócios e pessoas do seu funil.",
+    {
+      site: "https://www.pipedrive.com",
+      docs: "https://developers.pipedrive.com/docs/api/v1",
+      api: "https://api.pipedrive.com/v1",
+    },
+    token("x-api-token", "{{cred.token}}", "Token pessoal da API"),
+    [
+      get("negocios", "Listar negócios", "/deals", [], { limit: "50" }),
+      get("pessoas", "Listar pessoas", "/persons", [], { limit: "50" }),
+    ],
+  ),
+  own(
+    "prospecting",
+    "brevo",
+    "Brevo",
+    "Listas e campanhas de e-mail para quem autorizou receber.",
+    {
+      site: "https://www.brevo.com",
+      docs: "https://developers.brevo.com/reference",
+      api: "https://api.brevo.com/v3",
+    },
+    token("api-key", "{{cred.token}}", "Chave da API (v3)"),
+    [
+      get("contatos", "Listar contatos", "/contacts", [], { limit: "50" }),
+      get("campanhas", "Listar campanhas", "/emailCampaigns", [], { limit: "50" }),
+    ],
+  ),
+];
+
+const officeAdmin: CatalogConnector[] = [
+  own(
+    "office_admin",
+    "asaas_conta",
+    "Asaas da sua conta",
+    "Cobranças, clientes e saldo da conta do escritório.",
+    {
+      site: "https://www.asaas.com",
+      docs: "https://docs.asaas.com",
+      api: "https://api.asaas.com/v3",
+    },
+    token("access_token", "{{cred.token}}", "Chave da API"),
+    [
+      get("saldo", "Ver saldo", "/finance/balance", []),
+      get("cobrancas", "Listar cobranças", "/payments", [], { limit: "50" }),
+      get("clientes", "Listar clientes", "/customers", [], { limit: "50" }),
+    ],
+  ),
+  own(
+    "office_admin",
+    "mercado_pago",
+    "Mercado Pago",
+    "Recebimentos da sua conta.",
+    {
+      site: "https://www.mercadopago.com.br",
+      docs: "https://www.mercadopago.com.br/developers/pt/reference",
+      api: "https://api.mercadopago.com",
+    },
+    token("Authorization", "Bearer {{cred.token}}", "Access token de produção"),
+    [
+      get("pagamentos", "Listar recebimentos", "/v1/payments/search", [], {
+        sort: "date_created",
+        criteria: "desc",
+        limit: "50",
+      }),
+    ],
+  ),
+  own(
+    "office_admin",
+    "stripe_conta",
+    "Stripe",
+    "Pagamentos e faturas da sua conta.",
+    {
+      site: "https://stripe.com/br",
+      docs: "https://docs.stripe.com/api",
+      api: "https://api.stripe.com/v1",
+    },
+    token("Authorization", "Bearer {{cred.token}}", "Chave restrita, só leitura"),
+    [
+      get("saldo", "Ver saldo", "/balance", []),
+      get("pagamentos", "Listar pagamentos", "/charges", [], { limit: "50" }),
+      get("faturas", "Listar faturas", "/invoices", [], { limit: "50" }),
+    ],
+  ),
+];
+
+const workTools: CatalogConnector[] = [
+  own(
+    "work_tools",
+    "trello",
+    "Trello",
+    "Quadros e cartões da sua equipe.",
+    {
+      site: "https://trello.com",
+      docs: "https://developer.atlassian.com/cloud/trello/rest",
+      api: "https://api.trello.com/1",
+    },
+    {
+      type: "static",
+      fields: [
+        { key: "key", label: "Chave da API", secret: true, required: true },
+        { key: "token", label: "Token", secret: true, required: true },
+      ],
+      headers: {
+        Authorization: 'OAuth oauth_consumer_key="{{cred.key}}", oauth_token="{{cred.token}}"',
+      },
+    },
+    [
+      get("quadros", "Listar quadros", "/members/me/boards", [], { fields: "name,url,closed" }),
+      get(
+        "cartoes",
+        "Cartões de um quadro",
+        "/boards/{{param.quadro}}/cards",
+        [text("quadro", "Código do quadro", true, { pattern: "[0-9A-Za-z]{8,24}" })],
+        { fields: "name,due,url" },
+      ),
+    ],
+  ),
+  own(
+    "work_tools",
+    "clickup",
+    "ClickUp",
+    "Tarefas e espaços da sua equipe.",
+    {
+      site: "https://clickup.com",
+      docs: "https://developer.clickup.com",
+      api: "https://api.clickup.com/api/v2",
+    },
+    token("Authorization", "{{cred.token}}", "Token pessoal"),
+    [
+      get("equipes", "Listar equipes", "/team", []),
+      get("tarefas", "Tarefas de uma equipe", "/team/{{param.equipe}}/task", [
+        text("equipe", "Código da equipe", true, { pattern: "\\d{3,20}" }),
+      ]),
+    ],
+  ),
+  own(
+    "work_tools",
+    "notion",
+    "Notion",
+    "Procura páginas que você liberou para o VerasJuris.",
+    {
+      site: "https://www.notion.com",
+      docs: "https://developers.notion.com/reference",
+      api: "https://api.notion.com/v1",
+    },
+    token("Authorization", "Bearer {{cred.token}}", "Token da integração interna"),
+    [
+      get("conta", "Conferir a conta", "/users/me", [], {}, { headers: NOTION }),
+      {
+        key: "buscar",
+        name: "Buscar páginas",
+        method: "POST",
+        path: "/search",
+        headers: NOTION,
+        params: [text("termo", "Texto do título")],
+        bodyType: "json",
+        body: { query: "{{param.termo}}", page_size: 20 },
+        mutating: false,
+        response: { format: "json" },
+      },
+    ],
+  ),
+];
+
 export const INTEGRATION_CATALOG: readonly CatalogConnector[] = [
   ...judicial,
   ...government,
@@ -2461,6 +2706,9 @@ export const INTEGRATION_CATALOG: readonly CatalogConnector[] = [
   ...regulatory,
   ...legalResearch,
   ...profession,
+  ...prospecting,
+  ...officeAdmin,
+  ...workTools,
 ];
 
 const ckan = (key: string, termo: string): [string, CatalogSample[]] => [

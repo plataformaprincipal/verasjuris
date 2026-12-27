@@ -10,6 +10,7 @@ import {
 } from "./groups.js";
 import {
   createSocialCommentSchema,
+  newsQuerySchema,
   createSocialPostSchema,
   createSocialReportSchema,
   createStorySchema,
@@ -28,6 +29,8 @@ import {
   uuidSchema,
 } from "@verasjuris/validation";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { requirePlatformPermission } from "../platform-admin/authorize.js";
+import { adminNews, hideNews, listNews } from "./news.js";
 import { mediaDeps } from "../media/routes.js";
 import {
   createStory,
@@ -206,6 +209,18 @@ export async function registerSocialRoutes(app: FastifyInstance, deps: ApiDeps) 
       meta(request),
     ),
   );
+  app.get("/social/news", async (request) =>
+    listNews(deps.db, parseInput(newsQuerySchema, request.query ?? {})),
+  );
+  app.get("/platform/news", async (request) => {
+    requirePlatformPermission(await requireAccount(deps, request), "platform.social.moderate");
+    return adminNews(deps.db);
+  });
+  app.post("/platform/news/:id", async (request) => {
+    requirePlatformPermission(await requireAccount(deps, request), "platform.social.moderate");
+    const { hidden } = parseInput(z.object({ hidden: z.boolean() }), request.body);
+    return hideNews(deps.db, param(request, "id"), hidden);
+  });
   app.get("/platform/social", async (request) =>
     moderationQueue(deps.db, await requireAccount(deps, request)),
   );

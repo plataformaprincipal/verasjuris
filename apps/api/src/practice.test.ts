@@ -6,6 +6,7 @@ import {
   piecePrompts,
   platformStaff,
   practiceRecords,
+  publicDecisions,
   seedReferenceData,
 } from "@verasjuris/database";
 import { createTestDatabase } from "@verasjuris/database/testing";
@@ -19,7 +20,7 @@ import { buildApp } from "./app.js";
 import { fakeAsaas, type Json } from "./asaas.fixtures.js";
 import { franchise } from "./modules/ai/governor.js";
 import { syncCommercialCatalog } from "./modules/commerce/catalog-sync.js";
-import { checkJudgeSearch } from "./modules/practice/judge.js";
+import { checkCoverage, type SourceDeps } from "./modules/strategic/sources.js";
 import { sendRadar } from "./modules/practice/office.js";
 import { call, registerVerified } from "./test-helpers.js";
 
@@ -34,7 +35,7 @@ describe("jurimetria do juiz, fixador, GestaoJuris e peças", () => {
   let maria: Person;
   let staff: Person;
   let admin: Person;
-  let reply = "";
+  let reply: string | ((body: string) => string) = "";
   let asked = "";
   let heard = "";
   let decisions: Json[] = [];
@@ -97,7 +98,16 @@ describe("jurimetria do juiz, fixador, GestaoJuris e peças", () => {
         model: "gpt-4o-mini",
         status: "completed",
         output: [
-          { type: "message", content: [{ type: "output_text", text: reply, annotations: [] }] },
+          {
+            type: "message",
+            content: [
+              {
+                type: "output_text",
+                text: typeof reply === "string" ? reply : reply(asked),
+                annotations: [],
+              },
+            ],
+          },
         ],
         usage: { input_tokens: 900, output_tokens: 300 },
       });
@@ -161,22 +171,40 @@ describe("jurimetria do juiz, fixador, GestaoJuris e peças", () => {
     nomeOrgao: "2ª Vara Cível",
     numero_processo: `080000${n}5020268150001`.padEnd(20, "0").slice(0, 20),
     link: "https://comunica.pje.jus.br/x",
-    texto: `Trata-se de ação contra ${subject}. Julgo procedente. Indefiro o pedido de danos. ${judge}, Juíza de Direito`,
+    texto: `Trata-se de processo contra ${subject}. Julgo procedente. Indefiro o pedido de danos. ${judge}, Juíza de Direito`,
   });
   const search = {
-    judge: "ANA SOUZA LIMA",
-    court: "TJPB",
+    role: "juiz",
+    body: "TJPB",
+    name: "ANA SOUZA LIMA",
     subject: "planos de saúde",
     caseText: "Cliente teve cirurgia negada pelo plano de saúde sem justificativa por escrito.",
   };
+  const reading = {
+    items: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({
+      n,
+      outcome: n === 2 ? "denied" : "granted",
+      point: "Mandou cobrir, sem danos morais.",
+      grounds: ["Relatório médico basta"],
+      accepted: ["Urgência"],
+      refused: ["Dano moral sem prova"],
+      evidence: ["documento", n === 2 ? "ausencia" : "pericia"],
+    })),
+  };
   const report = {
-    findings: [{ n: 1, outcome: "partial", point: "Mandou cobrir, sem danos morais." }],
+    headline: "Manda cobrir o tratamento quando há relatório médico.",
     position: "Costuma mandar cobrir o tratamento e negar o dano moral sem prova [1] [2].",
-    arguments: ["Relatório médico detalhado [1]"],
+    patterns: ["Exige relatório médico [1]"],
+    works: ["Relatório médico detalhado [1]"],
     avoid: ["Dano moral sem prova [2]"],
     evidence: ["Negativa por escrito [3]"],
-    petition: `## Dos fatos\n${"O autor teve a cirurgia negada. ".repeat(12)}`,
+    tone: "Direto, com o pedido no começo.",
+    approach: "Abra com a urgência e junte o relatório médico atualizado.",
+    themes: [{ label: "Urgência", items: ["Prazo do médico"] }],
   };
+  /** A leitura em lotes e a síntese são pedidos diferentes à IA. */
+  const scripted = (final: unknown) => (body: string) =>
+    JSON.stringify(body.includes("extrai dados objetivos") ? reading : final);
 
   it("peças: nome único, grupo certo e roteiro completo", () => {
     expect(PIECES.length).toBeGreaterThan(300);
@@ -187,34 +215,35 @@ describe("jurimetria do juiz, fixador, GestaoJuris e peças", () => {
     }
   });
 
-  it("jurimetria só vende depois de provar que a busca por texto funciona", async () => {
-    const product = async () =>
-      (await as(maria, "GET", `/organizations/${maria.org}/store`)).products.find(
-        (item: Json) => item.sku === "JURIMETRIA_JUIZ",
-      );
-    expect((await product()).canBuy).toBe(false);
-    const provider = (items: Json[]) =>
-      new DjenProvider({
-        minIntervalMs: 0,
-        maxRetries: 0,
-        fetchImpl: (async () => Response.json({ count: items.length, items })) as never,
-      });
-    // Filtro ignorado pelo CNJ: a palavra sem sentido também traz resultado.
-    await checkJudgeSearch(database.db, provider([1, 2, 3, 4, 5].map((n) => decision(n))));
-    expect((await product()).canBuy).toBe(false);
-    decisions = [1, 2, 3, 4, 5].map((n) => decision(n));
-    let first = true;
-    const good = new DjenProvider({
+  const product = async (sku: string) =>
+    (await as(maria, "GET", `/organizations/${maria.org}/store`)).products.find(
+      (item: Json) => item.sku === sku,
+    );
+  const source = (extra: Partial<SourceDeps> = {}): SourceDeps => ({
+    db: database.db,
+    djen: new DjenProvider({
       minIntervalMs: 0,
       maxRetries: 0,
-      fetchImpl: (async () => {
-        const items = first ? decisions : [];
-        first = false;
+      fetchImpl: (async (url: string) => {
+        const court = new URL(url).searchParams.get("siglaTribunal");
+        const items = court === "TJPB" ? [1, 2, 3, 4, 5].map((n) => decision(n)) : [];
         return Response.json({ count: items.length, items });
       }) as never,
-    });
-    await checkJudgeSearch(database.db, good);
-    expect((await product()).canBuy).toBe(true);
+    }),
+    studio: null,
+    fetchImpl: (async () => new Response("{}", { status: 503 })) as never,
+    liveCalls: true,
+    ...extra,
+  });
+
+  it("jurimetria só vende e só pesquisa no órgão que respondeu de verdade", async () => {
+    expect((await product("JURIMETRIA_JUIZ")).canBuy).toBe(false);
+    await as(maria, "POST", path("/judges"), search, 409);
+    expect(await checkCoverage(source(), 200)).toContain("1 de ");
+    expect((await product("JURIMETRIA_JUIZ")).canBuy).toBe(true);
+    const { available } = await as(maria, "GET", path("/judges"));
+    // MP da Paraíba usa o mesmo Diário do TJPB; o do Acre não respondeu.
+    expect(available).toMatchObject({ TJPB: true, MPPB: true, TJAC: false, TST: false, STF: true });
   });
 
   it("sem decisões suficientes não cobra; com elas, a compra abre um relatório só", async () => {
@@ -227,42 +256,146 @@ describe("jurimetria do juiz, fixador, GestaoJuris e peças", () => {
     const poor = await as(maria, "POST", path("/judges"), search, 201);
     expect(poor).toMatchObject({ status: "insufficient", sources: 4, searched: 5, paid: false });
     await as(maria, "POST", path(`/judges/${poor.id}/report`), {}, 409);
+    // Papel e órgão precisam combinar, e advogado é só pela OAB.
+    await as(maria, "POST", path("/judges"), { ...search, role: "promotor" }, 400);
+    await as(maria, "POST", path("/judges"), { ...search, role: "advogado" }, 400);
 
     decisions.push(decision(7), decision(8));
     const found = await as(maria, "POST", path("/judges"), search, 201);
-    expect(found).toMatchObject({ status: "found", sources: 6, markdown: null });
+    expect(found).toMatchObject({ status: "found", sources: 6, markdown: null, card: null });
     await as(maria, "POST", path(`/judges/${found.id}/report`), {}, 402);
     await as(staff, "GET", path(`/judges/${found.id}`), undefined, 404);
     await buy(maria, "JURIMETRIA_JUIZ");
     expect((await as(maria, "GET", path(`/judges/${found.id}`))).paid).toBe(true);
 
     // Citou decisão que não existe: descarta e a compra continua valendo.
-    reply = JSON.stringify({ ...report, position: `${report.position} E também [99].` });
+    reply = scripted({ ...report, position: `${report.position} E também [99].` });
     await as(maria, "POST", path(`/judges/${found.id}/report`), {}, 502);
-    reply = JSON.stringify(report);
+    reply = scripted(report);
     const ready = await as(maria, "POST", path(`/judges/${found.id}/report`), {});
     expect(asked).toContain("cirurgia negada");
-    expect(ready.status).toBe("ready");
+    expect(ready).toMatchObject({ status: "ready", card: { headline: report.headline } });
+    // A conta é do servidor: 5 de 6 acolheram, com a faixa de 95%.
+    expect(ready.markdown).toContain("83,3%");
+    expect(ready.markdown).toContain("Faixa provável, 95%");
     expect(ready.markdown).toContain("Mandou cobrir");
-    expect(ready.markdown).toContain("6 decisões públicas");
     for (const format of ["pdf", "docx"]) {
       const file = await call(
         app,
         "GET",
-        `/v1${path(`/judges/${found.id}/${format}`)}`,
+        `/v1${path(`/judges/${found.id}/report/${format}`)}`,
         undefined,
         maria.cookie,
       );
       expect(file.statusCode).toBe(200);
       expect(file.rawPayload.length).toBeGreaterThan(1_000);
     }
+    // A petição é cobrada à parte.
+    await as(maria, "POST", path(`/judges/${found.id}/petition`), {}, 402);
+    await buy(maria, "JURIMETRIA_PETICAO");
+    reply = `# Petição\n\n${"O autor teve a cirurgia negada. ".repeat(30)}`;
+    const petition = await as(maria, "POST", path(`/judges/${found.id}/petition`), {});
+    expect(petition.petition).toContain("cirurgia negada");
     const second = await as(maria, "POST", path("/judges"), search, 201);
-    expect(second.paid).toBe(false);
+    expect(second).toMatchObject({ paid: false, petitionPaid: false });
     const [row] = await database.db
       .select()
       .from(practiceRecords)
       .where(eq(practiceRecords.id, found.id));
     expect(row!.contentReference).not.toContain("cirurgia");
+    // A base própria guarda a decisão pública e o que foi lido, nunca o caso do cliente.
+    const base = await database.db.select().from(publicDecisions);
+    expect(base.filter((item) => item.outcome === "granted").length).toBeGreaterThan(3);
+    expect(JSON.stringify(base)).not.toContain("cirurgia negada");
+  });
+
+  it("portais próprios: TST, TCU, CARF e site oficial entram com a origem certa", async () => {
+    const { collect } = await import("./modules/strategic/sources.js");
+    const { findBody } = await import("@verasjuris/validation");
+    const long =
+      "O recurso não merece provimento porque a prova dos autos é clara e suficiente. ".repeat(3);
+    const fetchImpl = (async (url: string) => {
+      if (url.includes("tst.jus.br")) {
+        return Response.json({
+          totalRegistros: 1,
+          registros: [
+            {
+              registro: {
+                id: "t1",
+                nomRelator: "Carla Reis",
+                numFormatado: "RR 1",
+                dtaJulgamento: "2026-10-01",
+                ementa: long,
+                txtInteiroTeor: "removido no backend",
+                inteiroTeorHtml: `<p>${long}</p>`,
+              },
+            },
+          ],
+        });
+      }
+      if (url.includes("documentosResumidos")) {
+        return Response.json({
+          quantidadeEncontrada: 9,
+          documentos: [
+            {
+              KEY: "K1",
+              RELATOR: "CARLA REIS",
+              TITULO: "Acórdão 1/2026",
+              DATASESSAO: "02/12/2026",
+            },
+          ],
+        });
+      }
+      if (url.includes("tcu.gov.br")) return Response.json({ documentos: [{ SUMARIO: long }] });
+      return Response.json({
+        response: {
+          numFound: 1,
+          docs: [
+            {
+              id: "c1",
+              numero_processo_s: "1",
+              numero_decisao_s: "2",
+              ementa_s: long,
+              dt_sessao_tdt: "2026-09-01T00:00:00Z",
+            },
+          ],
+        },
+      });
+    }) as never;
+    const query = (body: string) => ({
+      body: findBody(body)!,
+      role: "ministro" as const,
+      name: "Carla Reis",
+      subject: "prova",
+      months: 12,
+      most: 10,
+    });
+    for (const [body, date] of [
+      ["TST", "2026-10-01"],
+      ["TCU", "2026-12-02"],
+      ["CARF", "2026-09-01"],
+    ] as const) {
+      const found = await collect(source({ fetchImpl }), query(body));
+      expect(found.decisions[0], body).toMatchObject({ court: body, date });
+    }
+    // Site oficial: endereço de fora ou que a busca não abriu é descartado.
+    const url = "https://www.stf.jus.br/decisao/1";
+    const studio = {
+      respond: async () => ({
+        text: JSON.stringify({
+          items: [url, "https://blog.exemplo.com/1", "https://www.stf.jus.br/inventada"].map(
+            (item, i) => ({ process: `RE ${i}`, date: "2026-08-01", url: item, text: long }),
+          ),
+        }),
+        sources: [
+          { url, title: "x" },
+          { url: "https://blog.exemplo.com/1", title: "y" },
+        ],
+        usage: { model: "gpt-4o-mini", inputTokens: 1, outputTokens: 1, searches: 1 },
+      }),
+    } as never;
+    const web = await collect(source({ studio }), query("STF"));
+    expect(web.decisions.map((item) => item.url)).toEqual([url]);
   });
 
   const say = async (session: string, who = maria, seconds = 45) => {
@@ -405,6 +538,39 @@ describe("jurimetria do juiz, fixador, GestaoJuris e peças", () => {
     // Clique repetido não escreve de novo nem devolve o crédito já usado.
     await as(maria, "POST", path("/pieces"), body, 409);
     expect((await franchise(database.db, maria.org)).used).toBe(13);
+    const own = {
+      name: "Avaria com seguro",
+      area: "Marítimo",
+      documentType: "initial_petition",
+      prompt: "Comece pela vistoria e termine com o protesto.",
+    };
+    await as(maria, "POST", path("/my-pieces"), { ...own, name: "Outra" }, 201);
+    const desk = await as(maria, "POST", path("/my-pieces"), own, 201);
+    expect(desk.mine.map((item: Json) => item.name)).toEqual(["Avaria com seguro", "Outra"]);
+    const mineKey = desk.mine[0].key;
+    const custom = await as(
+      maria,
+      "POST",
+      path("/pieces"),
+      { ...body, pieceKey: mineKey, key: crypto.randomUUID() },
+      201,
+    );
+    expect(custom.draft).toMatchObject({ title: own.name, documentType: "initial_petition" });
+    expect(asked).toContain("termine com o protesto");
+    await as(
+      staff,
+      "POST",
+      path("/pieces", staff),
+      { ...body, pieceKey: mineKey, key: crypto.randomUUID() },
+      404,
+    );
+    const file = await as(
+      maria,
+      "GET",
+      `/organizations/${maria.org}/legal-drafts/${custom.draft.id}/export?format=pdf`,
+    );
+    expect(Buffer.from(file.body, "base64").subarray(0, 4).toString()).toBe("%PDF");
+    await as(maria, "DELETE", path(`/my-pieces/${desk.mine[0].id}`));
     await as(maria, "DELETE", path(`/prompts/${key}`));
     expect(await database.db.select().from(piecePrompts)).toHaveLength(0);
     await as(

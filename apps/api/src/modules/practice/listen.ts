@@ -275,6 +275,7 @@ export async function listenFile(deps: PracticeDeps, who: Who, id: string, forma
   return {
     data: await buildFile({
       format,
+      look: "report",
       title: row.title,
       markdown: [
         `# ${row.title}`,

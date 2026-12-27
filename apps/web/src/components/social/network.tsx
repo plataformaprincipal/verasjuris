@@ -16,6 +16,7 @@ import { PersonLine } from "./avatar";
 import { Composer, PostCard, type CardActions } from "./post";
 import { GroupHeader, Groups } from "./groups";
 import { ProfileHeader } from "./profile";
+import { News } from "./news";
 import { ReportDialog, type ReportTarget } from "./report";
 import { Stories } from "./stories";
 
@@ -27,6 +28,7 @@ type View =
   | { kind: "profile"; id: string }
   | { kind: "groups" }
   | { kind: "group"; id: string }
+  | { kind: "news" }
   | { kind: "people" }
   | { kind: "notices" };
 
@@ -47,6 +49,7 @@ function fromUrl(): View {
   if (get("assunto")) return { kind: "tag", tag: get("assunto")! };
   if (get("busca")) return { kind: "search", q: get("busca")! };
   if (get("grupo")) return { kind: "group", id: get("grupo")! };
+  if (get("aba") === "noticias") return { kind: "news" };
   if (get("aba") === "grupos") return { kind: "groups" };
   if (get("aba") === "pessoas") return { kind: "people" };
   if (get("aba") === "avisos") return { kind: "notices" };
@@ -66,9 +69,11 @@ function toUrl(view: View) {
               ? { aba: view.mode }
               : view.kind === "group"
                 ? { grupo: view.id }
-                : view.kind === "groups"
-                  ? { aba: "grupos" }
-                  : { aba: view.kind === "people" ? "pessoas" : "avisos" };
+                : view.kind === "news"
+                  ? { aba: "noticias" }
+                  : view.kind === "groups"
+                    ? { aba: "grupos" }
+                    : { aba: view.kind === "people" ? "pessoas" : "avisos" };
   return `/explorar?${new URLSearchParams(query)}`;
 }
 
@@ -118,7 +123,7 @@ export function Network() {
     }
   }, []);
   const load = useCallback(async (from: View, after?: string) => {
-    if (["people", "notices", "groups"].includes(from.kind)) return;
+    if (["people", "notices", "groups", "news"].includes(from.kind)) return;
     if (from.kind === "post") {
       const res = await network.post(from.id);
       if (isApiFailure(res)) setError(hubError(res));
@@ -163,6 +168,7 @@ export function Network() {
         on: view.kind === "feed" && view.mode === mode,
       }),
     ),
+    { key: "news", label: "Notícias", to: { kind: "news" as const }, on: view.kind === "news" },
     ...(me
       ? [
           {
@@ -257,7 +263,9 @@ export function Network() {
       {view.kind === "group" && role ? (
         <Composer groupId={view.id} onDone={(post) => setPosts((now) => [post, ...(now ?? [])])} />
       ) : null}
-      {view.kind === "groups" ? (
+      {view.kind === "news" ? (
+        <News />
+      ) : view.kind === "groups" ? (
         <Groups onOpen={(id) => go({ kind: "group", id })} />
       ) : view.kind === "people" ? (
         <People actions={actions} />

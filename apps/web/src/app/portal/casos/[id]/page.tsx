@@ -13,6 +13,11 @@ import {
 } from "../../../../lib/client-portal";
 import { usePortalContext } from "../../../../lib/use-portal-context";
 
+type Processes = Extract<
+  Awaited<ReturnType<typeof fetchPortalCaseProcesses>>,
+  { judicial: unknown }
+>;
+
 export default function PortalCasoDetailPage() {
   const params = useParams<{ id: string }>();
   const portal = usePortalContext();
@@ -22,10 +27,7 @@ export default function PortalCasoDetailPage() {
   const [timeline, setTimeline] = useState<
     Array<{ id: string; title?: string; body?: string | null; occurredAt?: string | null }>
   >([]);
-  const [processes, setProcesses] = useState<{
-    judicial: unknown[];
-    administrative: unknown[];
-  } | null>(null);
+  const [processes, setProcesses] = useState<Processes | null>(null);
 
   useEffect(() => {
     if (!portal.ready || !portal.linked || !portal.orgId || !params.id) {
@@ -103,10 +105,38 @@ export default function PortalCasoDetailPage() {
               <h2 id="processos-heading" className="vj-section-title">
                 Processos
               </h2>
-              <p className="vj-meta">
-                Judiciais: {processes.judicial.length} · Administrativos:{" "}
-                {processes.administrative.length}
-              </p>
+              {processes.judicial.map((item) => (
+                <article key={item.id} className="vj-card vj-stack">
+                  <h3 className="vj-card-title">Processo {item.cnjNumber}</h3>
+                  <p className="vj-meta">
+                    {item.status === "active" ? "Em andamento" : "Encerrado"}
+                  </p>
+                  <ul className="vj-rows">
+                    {processes.movements
+                      .filter((move) => move.processId === item.id)
+                      .map((move) => (
+                        <li key={move.id}>
+                          <span>{move.title}</span>
+                          <span className="vj-meta">{move.at ? formatDateTime(move.at) : ""}</span>
+                        </li>
+                      ))}
+                  </ul>
+                  <p className="vj-hint">Atualizado sozinho com os dados públicos do CNJ.</p>
+                </article>
+              ))}
+              {processes.administrative.map((item) => (
+                <article key={item.id} className="vj-card">
+                  <h3 className="vj-card-title">{item.subject || "Pedido administrativo"}</h3>
+                  <p className="vj-meta">
+                    {item.protocolNumber || item.number
+                      ? `Protocolo ${item.protocolNumber ?? item.number}`
+                      : "Ainda sem protocolo"}
+                  </p>
+                </article>
+              ))}
+              {processes.judicial.length + processes.administrative.length ? null : (
+                <p>Este caso ainda não tem processo aberto.</p>
+              )}
             </section>
           ) : null}
         </>

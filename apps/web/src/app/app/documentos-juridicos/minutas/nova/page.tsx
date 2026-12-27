@@ -11,7 +11,7 @@ import {
   Select,
   Textarea,
 } from "@verasjuris/ui";
-import { PIECE_GROUPS, PIECES, type PieceGroup } from "@verasjuris/validation";
+import { PIECE_GROUPS, PIECE_KINDS, PIECES, type PieceGroup } from "@verasjuris/validation";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { NoPermission, SectionTabs } from "../../../../../components/ai-ui";
@@ -28,7 +28,7 @@ import {
   isApiFailure as isTemplateFailure,
   type LegalTemplateSummary,
 } from "../../../../../lib/legal-templates";
-import { practice } from "../../../../../lib/practice";
+import { practice, type CustomPiece, type PieceDesk } from "../../../../../lib/practice";
 import { useOrgContext } from "../../../../../lib/use-org-context";
 
 const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -76,6 +76,7 @@ function Writer({ orgId }: { orgId: string }) {
   const [key, setKey] = useState("");
   const [prompt, setPrompt] = useState("");
   const [story, setStory] = useState("");
+  const [editing, setEditing] = useState<CustomPiece | "new" | null>(null);
   // O mesmo pedido enviado duas vezes não gasta crédito em dobro.
   const request = useRef(crypto.randomUUID());
   const found = useMemo(() => {
@@ -86,10 +87,13 @@ function Writer({ orgId }: { orgId: string }) {
     );
   }, [group, query]);
   if (!data) return pending;
-  const piece = PIECES.find((item) => item.key === key);
+  const own = data.mine.find((item) => item.key === key);
+  const find = (id: string) =>
+    data.mine.find((item) => item.key === id) ?? PIECES.find((item) => item.key === id);
+  const piece = find(key);
   const standard = piece ? (data.prompts[piece.key] ?? piece.prompt) : "";
   const choose = (next: string) => {
-    const item = PIECES.find((entry) => entry.key === next);
+    const item = find(next);
     setKey(next);
     setPrompt(item ? (data.prompts[item.key] ?? item.prompt) : "");
   };
@@ -127,6 +131,17 @@ function Writer({ orgId }: { orgId: string }) {
             Peça ({found.length})
             <Select id="p-key" value={key} onChange={(e) => choose(e.target.value)}>
               <option value="">Escolha</option>
+              {data.mine.length ? (
+                <optgroup label="Minhas peças">
+                  {data.mine
+                    .filter((item) => plain(`${item.name} ${item.area}`).includes(plain(query)))
+                    .map((item) => (
+                      <option key={item.key} value={item.key}>
+                        {item.name} ({item.area})
+                      </option>
+                    ))}
+                </optgroup>
+              ) : null}
               {(Object.entries(PIECE_GROUPS) as Array<[PieceGroup, string]>).map(([id, name]) => {
                 const items = found.filter((item) => item.group === id);
                 return items.length ? (
@@ -142,8 +157,32 @@ function Writer({ orgId }: { orgId: string }) {
             </Select>
           </label>
         </div>
-        <p className="vj-hint">Não achou? Escolha “Petição livre” e diga no roteiro como quer.</p>
+        <div className="vj-inline-actions">
+          <Button type="button" variant="secondary" onClick={() => setEditing("new")}>
+            Criar minha peça
+          </Button>
+          {own ? (
+            <Button type="button" variant="ghost" onClick={() => setEditing(own)}>
+              Editar esta peça
+            </Button>
+          ) : null}
+        </div>
       </section>
+      {editing ? (
+        <PieceEditor
+          key={editing === "new" ? "new" : editing.id}
+          orgId={orgId}
+          piece={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(desk, name) => {
+            setData(desk);
+            setEditing(null);
+            const saved = desk.mine.find((item) => item.name === name);
+            setKey(saved?.key ?? "");
+            setPrompt(saved?.prompt ?? "");
+          }}
+        />
+      ) : null}
       {error ? <Alert tone="error" title={error} /> : null}
       {notice ? <Alert tone="success" title={notice} /> : null}
       {piece ? (
@@ -206,7 +245,7 @@ function Writer({ orgId }: { orgId: string }) {
                   onChange={(e) => setPrompt(e.target.value)}
                 />
               </FormField>
-              <div className="vj-inline-actions">
+              <div className="vj-inline-actions" hidden={own !== undefined}>
                 <Button
                   type="button"
                   variant="secondary"
@@ -257,6 +296,116 @@ function Writer({ orgId }: { orgId: string }) {
       ) : null}
       <Manual orgId={orgId} matterId={matterId} />
     </>
+  );
+}
+
+/** Nome, área e roteiro da própria pessoa. A peça passa a aparecer na lista. */
+function PieceEditor({
+  orgId,
+  piece,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  piece: CustomPiece | null;
+  onClose: () => void;
+  onSaved: (desk: PieceDesk, name: string) => void;
+}) {
+  const { error, busy, run } = usePage<never>(null);
+  return (
+    <form
+      className="vj-card vj-stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const body = Object.fromEntries(new FormData(event.currentTarget));
+        void run("save", () => practice.savePiece(orgId, piece?.id ?? null, body)).then(
+          (res) => res && onSaved(res, String(body.name).trim()),
+        );
+      }}
+    >
+      <h2 className="vj-card-title">{piece ? "Editar minha peça" : "Criar minha peça"}</h2>
+      {error ? <Alert tone="error" title={error} /> : null}
+      <div className="vj-filters">
+        <label htmlFor="mp-name">
+          Nome da peça
+          <Input
+            id="mp-name"
+            name="name"
+            required
+            minLength={3}
+            maxLength={120}
+            defaultValue={piece?.name}
+            placeholder="Ex.: Ação de avaria com seguro"
+          />
+        </label>
+        <label htmlFor="mp-area">
+          Área
+          <Input
+            id="mp-area"
+            name="area"
+            required
+            minLength={2}
+            maxLength={60}
+            list="mp-areas"
+            defaultValue={piece?.area}
+            placeholder="Escolha ou escreva"
+          />
+          <datalist id="mp-areas">
+            {Object.values(PIECE_GROUPS).map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </label>
+        <label htmlFor="mp-kind">
+          Tipo
+          <Select id="mp-kind" name="documentType" defaultValue={piece?.documentType ?? "other"}>
+            {Object.entries(PIECE_KINDS).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      </div>
+      <FormField
+        id="mp-prompt"
+        label="Como a IA deve escrever"
+        hint="Diga a ordem dos tópicos, o tom, o que nunca pode faltar e o que evitar."
+      >
+        <Textarea
+          id="mp-prompt"
+          name="prompt"
+          rows={9}
+          required
+          minLength={20}
+          maxLength={8000}
+          defaultValue={piece?.prompt}
+        />
+      </FormField>
+      <div className="vj-form-actions">
+        <Button type="submit" loading={busy === "save"}>
+          Salvar peça
+        </Button>
+        <Button type="button" variant="ghost" onClick={onClose}>
+          Cancelar
+        </Button>
+        {piece ? (
+          <Button
+            type="button"
+            variant="ghost"
+            loading={busy === "delete"}
+            onClick={() => {
+              if (!window.confirm("Apagar esta peça da sua lista?")) return;
+              void run("delete", () => practice.removePiece(orgId, piece.id)).then(
+                (res) => res && onSaved(res, ""),
+              );
+            }}
+          >
+            Apagar
+          </Button>
+        ) : null}
+      </div>
+    </form>
   );
 }
 

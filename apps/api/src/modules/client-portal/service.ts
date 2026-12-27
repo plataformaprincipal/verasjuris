@@ -21,6 +21,7 @@ import {
   documentAclEntries,
   documentVersions,
   documents,
+  judicialMovements,
   judicialProcesses,
   legalMatterTimelineEvents,
   legalMatters,
@@ -317,6 +318,76 @@ export async function portalGetMe(
   };
 }
 
+/** Como cada caso está: última novidade, próximo compromisso e processos abertos. */
+async function caseSituation(db: AppDatabase, ctx: ClientPortalContext, matterIds: string[]) {
+  if (!matterIds.length) return new Map<string, PortalSituation>();
+  const [events, movements, agenda] = await Promise.all([
+    db
+      .selectDistinctOn([legalMatterTimelineEvents.legalMatterId], {
+        matterId: legalMatterTimelineEvents.legalMatterId,
+        title: legalMatterTimelineEvents.title,
+        at: legalMatterTimelineEvents.occurredAt,
+      })
+      .from(legalMatterTimelineEvents)
+      .where(
+        and(
+          inArray(legalMatterTimelineEvents.legalMatterId, matterIds),
+          eq(legalMatterTimelineEvents.clientVisible, true),
+        ),
+      )
+      .orderBy(legalMatterTimelineEvents.legalMatterId, desc(legalMatterTimelineEvents.occurredAt)),
+    // Só movimentação pública, que qualquer pessoa vê no tribunal.
+    db
+      .selectDistinctOn([judicialProcesses.legalMatterId], {
+        matterId: judicialProcesses.legalMatterId,
+        title: judicialMovements.title,
+        at: judicialMovements.occurredAt,
+      })
+      .from(judicialMovements)
+      .innerJoin(judicialProcesses, eq(judicialProcesses.id, judicialMovements.judicialProcessId))
+      .where(
+        and(
+          inArray(judicialProcesses.legalMatterId, matterIds),
+          eq(judicialProcesses.confidentialityLevel, "public"),
+          eq(judicialMovements.source, "court_provider"),
+        ),
+      )
+      .orderBy(judicialProcesses.legalMatterId, desc(judicialMovements.occurredAt)),
+    db
+      .selectDistinctOn([calendarEvents.legalMatterId], {
+        matterId: calendarEvents.legalMatterId,
+        title: calendarEvents.title,
+        at: calendarEvents.startsAt,
+      })
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.organizationId, ctx.organizationId),
+          inArray(calendarEvents.legalMatterId, matterIds),
+          eq(calendarEvents.clientVisible, true),
+          ne(calendarEvents.status, "cancelled"),
+          gte(calendarEvents.startsAt, new Date()),
+        ),
+      )
+      .orderBy(calendarEvents.legalMatterId, asc(calendarEvents.startsAt)),
+  ]);
+  const show = (row?: { title: string; at: Date | null }) =>
+    row ? { title: row.title, at: iso(row.at) } : null;
+  return new Map(
+    matterIds.map((id) => {
+      const [latest] = [...events, ...movements]
+        .filter((row) => row.matterId === id)
+        .sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0));
+      return [
+        id,
+        { latest: show(latest), next: show(agenda.find((row) => row.matterId === id)) },
+      ] as const;
+    }),
+  );
+}
+type PortalStep = { title: string; at: string | null } | null;
+type PortalSituation = { latest: PortalStep; next: PortalStep };
+
 export async function portalListCases(
   db: AppDatabase,
   account: SessionAccount,
@@ -342,8 +413,16 @@ export async function portalListCases(
         eq(legalMatters.clientId, ctx.clientId),
       ),
     );
+  const situation = await caseSituation(
+    db,
+    ctx,
+    rows.map((row) => row.id),
+  );
   return {
-    cases: rows.map(serializePortalMatterSummary),
+    cases: rows.map((row) => ({
+      ...serializePortalMatterSummary(row),
+      ...(situation.get(row.id) ?? { latest: null, next: null }),
+    })),
     total: totalRow?.value ?? 0,
     limit: query.limit,
     offset: query.offset,
@@ -400,7 +479,24 @@ export async function portalListCaseProcesses(
     ),
   });
 
+  const open = judicial.filter((p) => p.confidentialityLevel === "public").map((p) => p.id);
+  const movements = open.length
+    ? await db.query.judicialMovements.findMany({
+        where: and(
+          inArray(judicialMovements.judicialProcessId, open),
+          eq(judicialMovements.source, "court_provider"),
+        ),
+        orderBy: desc(judicialMovements.occurredAt),
+        limit: 60,
+      })
+    : [];
   return {
+    movements: movements.map((item) => ({
+      id: item.id,
+      processId: item.judicialProcessId,
+      title: item.title,
+      at: iso(item.occurredAt),
+    })),
     judicial: judicial
       .filter((p) => p.confidentialityLevel !== "secret")
       .map((p) => ({

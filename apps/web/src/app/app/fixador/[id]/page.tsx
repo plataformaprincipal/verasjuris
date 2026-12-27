@@ -129,7 +129,7 @@ function Session({ orgId, id }: { orgId: string; id: string }) {
       ) : null}
       {data.status === "done" ? (
         <>
-          <FileLinks orgId={orgId} kind="listen" id={id} />
+          <FileLinks orgId={orgId} path={`listen/${id}`} />
           <section className="vj-card" aria-label="Estratégia">
             <Markdown text={data.strategy ?? ""} />
           </section>

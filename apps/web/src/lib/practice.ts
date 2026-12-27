@@ -1,4 +1,4 @@
-import type { FlowStep, ListenMode } from "@verasjuris/validation";
+import type { FlowStep, JurimetryRole, ListenMode } from "@verasjuris/validation";
 import { api } from "./integration-hub";
 
 export type PracticeSummary = {
@@ -10,20 +10,43 @@ export type PracticeSummary = {
   sources: number;
   createdAt: string;
 };
+export type CustomPiece = {
+  id: string;
+  key: string;
+  name: string;
+  area: string;
+  documentType: string;
+  prompt: string;
+};
+export type PieceDesk = { prompts: Record<string, string>; mine: CustomPiece[] };
 export type PracticePanel = {
   open: boolean;
   flows: PracticeSummary[];
   radar: Array<{ id: string; terms: string | null; area: string | null }>;
 };
 export type Flow = PracticeSummary & { steps: FlowStep[] };
+export type StrategyCard = {
+  headline: string;
+  works: string[];
+  avoid: string[];
+  evidence: string[];
+  tone: string;
+  approach: string;
+};
 export type Judge = PracticeSummary & {
-  judge: string;
-  court: string;
+  role: JurimetryRole;
+  body: string;
+  who: string;
   subject: string;
   searched: number;
   minimum: number;
+  digest: boolean;
   paid: boolean;
+  petitionPaid: boolean;
+  hasCase: boolean;
+  card: StrategyCard | null;
   markdown: string | null;
+  petition: string | null;
 };
 export type Listen = PracticeSummary & {
   mode: ListenMode;
@@ -48,11 +71,13 @@ export const practice = {
   removeRadar: (org: string, id: string) => api<PracticePanel>(base(org, `/radar/${id}`), "DELETE"),
 
   judges: (org: string) =>
-    api<{ items: PracticeSummary[]; available: boolean }>(base(org, "/judges")),
+    api<{ items: PracticeSummary[]; available: Record<string, boolean> }>(base(org, "/judges")),
   searchJudge: (org: string, body: unknown) => api<Judge>(base(org, "/judges"), "POST", body),
   judge: (org: string, id: string) => api<Judge>(base(org, `/judges/${id}`)),
   judgeReport: (org: string, id: string) =>
     api<Judge>(base(org, `/judges/${id}/report`), "POST", {}),
+  judgePetition: (org: string, id: string, caseText?: string) =>
+    api<Judge>(base(org, `/judges/${id}/petition`), "POST", caseText ? { caseText } : {}),
   removeJudge: (org: string, id: string) => remove(org, `/judges/${id}`),
 
   listenPanel: (org: string) => api<ListenPanel>(base(org, "/listen")),
@@ -79,13 +104,16 @@ export const practice = {
     api<Flow>(base(org, `/flows/${id}`), "PUT", body),
   removeFlow: (org: string, id: string) => remove(org, `/flows/${id}`),
 
-  prompts: (org: string) => api<{ prompts: Record<string, string> }>(base(org, "/prompts")),
+  prompts: (org: string) => api<PieceDesk>(base(org, "/prompts")),
+  savePiece: (org: string, id: string | null, body: unknown) =>
+    api<PieceDesk>(base(org, id ? `/my-pieces/${id}` : "/my-pieces"), id ? "PUT" : "POST", body),
+  removePiece: (org: string, id: string) => api<PieceDesk>(base(org, `/my-pieces/${id}`), "DELETE"),
   savePrompt: (org: string, key: string, prompt: string) =>
-    api<{ prompts: Record<string, string> }>(base(org, `/prompts/${key}`), "PUT", { prompt }),
-  resetPrompt: (org: string, key: string) =>
-    api<{ prompts: Record<string, string> }>(base(org, `/prompts/${key}`), "DELETE"),
+    api<PieceDesk>(base(org, `/prompts/${key}`), "PUT", { prompt }),
+  resetPrompt: (org: string, key: string) => api<PieceDesk>(base(org, `/prompts/${key}`), "DELETE"),
   writePiece: (org: string, body: unknown) =>
     api<{ draft: { id: string } }>(base(org, "/pieces"), "POST", body),
-  fileUrl: (org: string, kind: "judges" | "listen", id: string, format: "pdf" | "docx") =>
-    `/api/v1${base(org, `/${kind}/${id}/${format}`)}`,
+  /** `path` é o registro e, quando há mais de um arquivo, a parte: `judges/123/petition`. */
+  fileUrl: (org: string, path: string, format: "pdf" | "docx" | "xlsx" | "csv") =>
+    `/api/v1${base(org, `/${path}/${format}`)}`,
 };

@@ -1,9 +1,10 @@
 "use client";
 
 import { Alert, Button, LoadingState } from "@verasjuris/ui";
-import { Accessibility, Bell, MessageSquare } from "lucide-react";
+import { Accessibility, Bell, Bot, MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { OPEN_A11Y_EVENT } from "./accessibility-panel";
+import { OPEN_AGENT_EVENT } from "./verasjuris-assistant";
 import { api, hubError, isApiFailure } from "../lib/integration-hub";
 
 type Counts = { notices: number; messages: number };
@@ -34,6 +35,15 @@ export function TopBell() {
   }, []);
   return (
     <>
+      <button
+        type="button"
+        className="vj-top-link"
+        aria-label="Agente operacional"
+        title="Agente operacional"
+        onClick={() => window.dispatchEvent(new Event(OPEN_AGENT_EVENT))}
+      >
+        <Bot size={20} aria-hidden="true" />
+      </button>
       <button
         type="button"
         className="vj-top-link"
