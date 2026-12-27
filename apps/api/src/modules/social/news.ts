@@ -10,6 +10,7 @@ import { and, count, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
 import { assertPublicAi, recordPublicAi } from "../ai/governor.js";
 import { readSetting, writeSetting } from "../platform-admin/settings.js";
+import { plain, stems } from "../strategic/sources.js";
 import { readJson } from "../practice/records.js";
 
 const FEEDS: Array<[source: string, url: string, category: NewsCategory]> = [
@@ -91,7 +92,8 @@ export function parseFeed(
 const written = z.object({
   items: z.array(
     z.object({
-      n: z.number().int(),
+      /** Título recebido, copiado: é ele que liga o resumo ao link certo. */
+      original: z.string().max(400),
       category: z.enum(Object.keys(NEWS_CATEGORIES) as [NewsCategory, ...NewsCategory[]]),
       title: z.string().trim().min(10).max(140),
       summary: z.string().trim().min(60).max(900),
@@ -109,8 +111,14 @@ const WRITE = [
   "Escreva título e resumo com as suas palavras, em português simples, em 2 ou 3 frases. Não copie frases da matéria.",
   "Use só o que está no texto recebido. Não acrescente número, nome, opinião nem consequência.",
   "Deixe fora crime sem interesse jurídico, celebridade, esporte, sorteio e publicidade.",
-  'Responda só com JSON: {"items":[{"n":1,"category":"economia","title":"até 90 letras","summary":""}]}',
+  "Em original, copie sem mudar o título recebido da matéria que você resumiu.",
+  'Responda só com JSON: {"items":[{"original":"","category":"economia","title":"até 90 letras","summary":""}]}',
 ].join("\n");
+
+const related = (written: string, source: string) => {
+  const known = new Set(stems(source).filter((word) => word.length > 4));
+  return new Set(stems(written).filter((word) => known.has(word))).size >= 2;
+};
 
 type Deps = { db: AppDatabase; studio: OpenAIStudio | null; fetchImpl: typeof fetch };
 async function write(deps: Deps, raw: Raw[]) {
@@ -124,8 +132,8 @@ async function write(deps: Deps, raw: Raw[]) {
         role: "user",
         content: raw
           .map(
-            (item, i) =>
-              `<noticia n="${i + 1}" veiculo="${item.source}" categoria="${item.category}">\n${item.title}\n${item.text}\n</noticia>`,
+            (item) =>
+              `<noticia veiculo="${item.source}" categoria="${item.category}">\n${item.title}\n${item.text}\n</noticia>`,
           )
           .join("\n"),
       },
@@ -139,8 +147,9 @@ async function write(deps: Deps, raw: Raw[]) {
   const parsed = written.safeParse(readJson(reply.text));
   if (!parsed.success) return 0;
   const rows = parsed.data.items.flatMap((item) => {
-    const from = raw[item.n - 1];
-    return from
+    const from = raw.find((one) => plain(one.title) === plain(item.original));
+    // Um resumo só entra se falar da matéria: sem palavras em comum, o link estaria errado.
+    return from && related(`${item.title} ${item.summary}`, `${from.title} ${from.text}`)
       ? [
           {
             source: from.source,
@@ -234,7 +243,10 @@ export async function syncNews(deps: Deps, force = false): Promise<string> {
     FEEDS.map(async ([source, url, category]) => {
       const xml = await deps
         .fetchImpl(url, {
-          headers: { accept: "application/rss+xml, application/xml, text/xml" },
+          headers: {
+            "user-agent": "VerasJuris/1.0 (+https://www.verasjuris.com)",
+            accept: "application/rss+xml, application/xml, text/xml",
+          },
           signal: AbortSignal.timeout(15_000),
         })
         .then((res) => (res.ok ? res.text() : ""))

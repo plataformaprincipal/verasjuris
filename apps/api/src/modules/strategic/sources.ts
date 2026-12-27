@@ -410,13 +410,17 @@ export async function collect(deps: SourceDeps, query: Query): Promise<Found> {
   const to = isoDay(0);
   const { source } = query.body;
   // Advogado aparece no Diário pela OAB, em qualquer tribunal.
+  const known = await coverage(deps.db);
   const result =
-    query.oab || source === "djen"
+    query.oab || (source === "djen" && (known[proofKey(query.body)]?.ok || !query.body.sites))
       ? await viaDjen(deps, query, from, to)
       : source === "stj"
         ? await viaStj(deps, query, from, to)
         : source === "tst"
-          ? await viaTst(deps, query)
+          ? // O portal do TST às vezes recusa o acesso: as mesmas decisões saem no Diário.
+            await viaTst(deps, query).catch(() =>
+              viaDjen(deps, { ...query, body: { ...query.body, court: "TST" } }, from, to),
+            )
           : source === "tcu"
             ? await viaTcu(deps, query)
             : source === "carf"
@@ -553,11 +557,12 @@ export async function coverage(db: AppDatabase): Promise<Coverage> {
 export const proofKey = (body: JurimetryBody) =>
   body.source === "djen" ? `djen:${body.court ?? ""}` : body.source;
 
+/** Com site oficial cadastrado, sempre há por onde procurar. */
+export const isOpen = (body: JurimetryBody, known: Coverage) =>
+  body.source === "stj" || Boolean(body.sites) || known[proofKey(body)]?.ok === true;
 export async function bodyAvailable(db: AppDatabase, key: string): Promise<boolean> {
   const body = findBody(key);
-  if (!body) return false;
-  if (body.source === "stj" || body.source === "web") return true;
-  return (await coverage(db))[proofKey(body)]?.ok === true;
+  return body ? isOpen(body, await coverage(db)) : false;
 }
 
 const PROOF_NAME: Partial<Record<JurimetryBody["source"], [name: string, body: string]>> = {
@@ -587,19 +592,27 @@ export async function checkCoverage(deps: SourceDeps, most = 24): Promise<string
   for (const [key, body] of due) {
     let result: { ok: boolean; detail: string };
     try {
-      if (body.source === "djen") {
+      const direct =
+        body.source === "djen"
+          ? 0
+          : await collectOnly(deps, body, PROOF_NAME[body.source]![0]).catch(() => 0);
+      if (direct) {
+        result = { ok: true, detail: `${direct} decisões na conferência.` };
+      } else if (body.source === "djen" || body.source === "tst") {
         const range = { availableFrom: isoDay(45), availableTo: isoDay(0), pages: 1 };
         const word = "processo";
-        const found = await deps.djen.searchByText({ ...range, text: word, tribunal: body.court });
+        const found = await deps.djen.searchByText({
+          ...range,
+          text: word,
+          tribunal: body.court ?? "TST",
+        });
         const right = found.items.filter((item) => plain(item.text).includes(word)).length;
         result = {
           ok: right >= 5,
           detail: `${found.total} publicações em 45 dias, ${right} conferidas.`,
         };
       } else {
-        const [name] = PROOF_NAME[body.source]!;
-        const found = await collectOnly(deps, body, name);
-        result = { ok: found > 0, detail: `${found} decisões na conferência.` };
+        result = { ok: false, detail: "O portal do órgão não respondeu agora." };
       }
     } catch (error) {
       result = {

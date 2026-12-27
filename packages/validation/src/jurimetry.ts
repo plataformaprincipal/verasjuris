@@ -99,6 +99,8 @@ export const JURIMETRY_BODIES: JurimetryBody[] = [
     group: "superiores",
     source: "djen",
     court: "TSE",
+    // Se o Diário nacional não trouxer nada, a busca vai ao site do tribunal.
+    sites: ["tse.jus.br"],
   },
   {
     key: "STM",
@@ -144,6 +146,7 @@ export const JURIMETRY_BODIES: JurimetryBody[] = [
     name: `TRE-${uf}, ${STATE[uf]}`,
     source: "djen",
     court: `TRE-${uf}`,
+    sites: [`tre-${uf.toLowerCase()}.jus.br`, "tse.jus.br"],
   })),
   ...(["MG", "RS", "SP"] as const).map(
     (uf): JurimetryBody => ({
