@@ -567,7 +567,7 @@ const PROOF_NAME: Partial<Record<JurimetryBody["source"], [name: string, body: s
 };
 
 /** Prova poucos órgãos por rodada, primeiro os que faltam, e repete a cada semana. */
-export async function checkCoverage(deps: SourceDeps, most = 12): Promise<string> {
+export async function checkCoverage(deps: SourceDeps, most = 24): Promise<string> {
   const saved = await coverage(deps.db);
   const all = [
     ...new Map(

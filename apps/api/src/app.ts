@@ -655,6 +655,26 @@ export async function buildApp(options: BuildAppOptions) {
   };
   deps.datajud = datajud;
   const inpiProvider = options.inpiProvider ?? new InpiRpiProvider();
+  // Trabalhos longos se revezam: um por rodada de cinco minutos, cada um a cada vinte.
+  const knowledge = async (deadlineAt: number) => {
+    if (!hubContext.liveCalls) return "desligado";
+    const turns = [
+      ["fontes", () => checkCoverage(sourceDeps)],
+      ["processos", () => trackProcesses(options.db, datajud, deadlineAt - 40_000)],
+      [
+        "notícias",
+        () =>
+          syncNews({
+            db: options.db,
+            studio: options.studio ?? null,
+            fetchImpl: options.publicFetch ?? fetch,
+          }),
+      ],
+      ["gêmeos", () => refreshTwins(strategicDeps, deadlineAt - 60_000)],
+    ] as const;
+    const [name, run] = turns[Math.floor(Date.now() / 300_000) % turns.length]!;
+    return { [name]: await run() };
+  };
   registerCronRoutes(app, {
     db: options.db,
     secret: options.cronSecret,
@@ -672,6 +692,7 @@ export async function buildApp(options: BuildAppOptions) {
         policies: () => draftReplacedPolicies(options.db),
         urgent: () => escalateUrgent(deps),
         push: () => pushPending(options.db),
+        knowledge: () => knowledge(deadlineAt),
         calls: () => closeStaleCalls(options.db),
         webhooks: () => deliverWebhooks(hubContext, { deadlineAt }),
         environments: () => checkEnvironments(hubContext),
@@ -731,21 +752,11 @@ export async function buildApp(options: BuildAppOptions) {
           email: deps.email,
           webOrigin: deps.webOrigin,
         }),
-        judges: hubContext.liveCalls ? await checkCoverage(sourceDeps) : "desligado",
-        tracking: await trackProcesses(options.db, datajud, Date.now() + 60_000),
-        twins: await refreshTwins(strategicDeps, Date.now() + 60_000),
         radar: await sendRadar({
           db: options.db,
           email: deps.email,
           webOrigin: deps.webOrigin,
         }),
-        news: hubContext.liveCalls
-          ? await syncNews({
-              db: options.db,
-              studio: options.studio ?? null,
-              fetchImpl: options.publicFetch ?? fetch,
-            })
-          : "desligado",
         insights: hubContext.liveCalls ? await syncInsights(options.db) : "desligado",
         translations: await fillUiTranslations(
           { db: options.db, studio: options.studio ?? null },

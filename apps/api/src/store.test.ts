@@ -287,6 +287,7 @@ describe("loja da plataforma", () => {
     expect(pending.map((i: Json) => i.sku).sort()).toEqual([
       // Só vende depois de provar a busca de decisões pelo nome do juiz.
       "JURIMETRIA_JUIZ",
+      "JURIMETRIA_PETICAO",
       "STUDY_ENT_AREA",
       "STUDY_ENT_TODAS",
       "STUDY_INSTITUICAO",

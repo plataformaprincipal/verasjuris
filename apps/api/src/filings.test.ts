@@ -178,7 +178,7 @@ describe("extrajudicial, percentual, leilões", () => {
     expect(FILING_CATALOG.map((item) => item.number).toSorted((a, b) => a - b)).toEqual(
       Array.from({ length: 206 }, (_, index) => index + 1),
     );
-    expect(new Set(FILING_CATALOG.map((item) => item.name)).size).toBe(205);
+    expect(new Set(FILING_CATALOG.map((item) => item.name)).size).toBe(206);
     for (const group of FILING_GROUPS) {
       for (const area of group.areas) expect(LEGAL_AREA_KEYS).toContain(area);
     }
