@@ -41,14 +41,21 @@ describe("notícias", () => {
           ? JSON.stringify({
               items: [
                 {
-                  n: 1,
+                  original: "Tribunal decide caso 1 & mais",
                   category: "juridico_brasil",
                   title: "Corte decide disputa antiga",
                   summary:
-                    "A corte tomou uma decisão sobre o caso. O resultado vale para as partes do processo.",
+                    "O tribunal tomou uma decisão sobre a matéria do caso. O resultado vale para as partes do processo.",
                 },
                 {
-                  n: 99,
+                  original: "Tribunal decide caso 1 & mais",
+                  category: "economia",
+                  title: "Bancos mudam o cartão de crédito",
+                  summary:
+                    "Este resumo fala de outro assunto e precisa ser descartado antes de ganhar link errado.",
+                },
+                {
+                  original: "Outro título",
                   category: "economia",
                   title: "Número que não existe",
                   summary:

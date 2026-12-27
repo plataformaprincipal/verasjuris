@@ -51,7 +51,7 @@ import {
   bodyAvailable,
   collect,
   coverage,
-  proofKey,
+  isOpen,
   type Decision,
   type SourceDeps,
 } from "./sources.js";
@@ -192,12 +192,7 @@ export async function profileDesk(deps: ProfileDeps, who: Who) {
   ]);
   return {
     items,
-    available: Object.fromEntries(
-      JURIMETRY_BODIES.map((body) => [
-        body.key,
-        body.source === "web" || body.source === "stj" || known[proofKey(body)]?.ok === true,
-      ]),
-    ),
+    available: Object.fromEntries(JURIMETRY_BODIES.map((body) => [body.key, isOpen(body, known)])),
   };
 }
 

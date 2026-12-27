@@ -655,9 +655,10 @@ export async function buildApp(options: BuildAppOptions) {
   };
   deps.datajud = datajud;
   const inpiProvider = options.inpiProvider ?? new InpiRpiProvider();
-  // Trabalhos longos se revezam: um por rodada de cinco minutos, cada um a cada vinte.
+  // Trabalhos longos se revezam: um por rodada de cinco minutos, cada um a cada trinta.
   const knowledge = async (deadlineAt: number) => {
     if (!hubContext.liveCalls) return "desligado";
+    const publicFetch = options.publicFetch ?? fetch;
     const turns = [
       ["fontes", () => checkCoverage(sourceDeps)],
       ["processos", () => trackProcesses(options.db, datajud, deadlineAt - 40_000)],
@@ -667,9 +668,11 @@ export async function buildApp(options: BuildAppOptions) {
           syncNews({
             db: options.db,
             studio: options.studio ?? null,
-            fetchImpl: options.publicFetch ?? fetch,
+            fetchImpl: publicFetch,
           }),
       ],
+      ["editais", () => syncNotices(options.db, { fetchImpl: publicFetch as never })],
+      ["entendimentos", () => syncInsights(options.db, publicFetch)],
       ["gêmeos", () => refreshTwins(strategicDeps, deadlineAt - 60_000)],
     ] as const;
     const [name, run] = turns[Math.floor(Date.now() / 300_000) % turns.length]!;
@@ -746,7 +749,6 @@ export async function buildApp(options: BuildAppOptions) {
           studio: null,
           team: { db: options.db, email: deps.email, webOrigin: deps.webOrigin },
         }),
-        notices: hubContext.liveCalls ? await syncNotices(options.db) : "desligado",
         alerts: await sendNoticeAlerts({
           db: options.db,
           email: deps.email,
@@ -757,7 +759,6 @@ export async function buildApp(options: BuildAppOptions) {
           email: deps.email,
           webOrigin: deps.webOrigin,
         }),
-        insights: hubContext.liveCalls ? await syncInsights(options.db) : "desligado",
         translations: await fillUiTranslations(
           { db: options.db, studio: options.studio ?? null },
           { deadlineAt: Date.now() + 90_000 },
